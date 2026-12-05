@@ -1,0 +1,5 @@
+# Ember (Afterglow OS system monitor) defaults. A user's own
+# ~/.config/systemmonitorrc wins over these.
+[General]
+# KDE's pre-6.x "Old Version" pages: Ember's Overview and History replace them.
+hiddenPages=old-overview.page,old-history.page
