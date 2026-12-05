@@ -1,0 +1,46 @@
+#!/usr/bin/bash
+# Hide the system tray's own network, volume, Bluetooth and battery icons: Quick Settings
+# (next to the tray) already shows them. They stay one click away under the tray's arrow.
+#
+# The panel layout script also sets this for new accounts; this runs after login, once
+# Plasma is up, to cover accounts whose layout came from an older version.
+set -u
+
+# Wait (up to a minute) for Plasma's desktop shell.
+for _ in $(seq 60); do
+    busctl --user status org.kde.plasmashell >/dev/null 2>&1 && break
+    sleep 1
+done
+sleep 3   # let the panel finish loading
+
+read -r -d '' JS <<'EOF'
+var hide = ["org.kde.plasma.networkmanagement", "org.kde.plasma.volume",
+            "org.kde.plasma.bluetooth", "org.kde.plasma.battery"];
+function list(v) {
+    if (!v) return [];
+    if (typeof v === "string") v = v.split(",");
+    var out = [];
+    for (var i = 0; i < v.length; i++) if (v[i]) out.push(String(v[i]));
+    return out;
+}
+var done = 0;
+panels().forEach(function (panel) {
+    panel.widgets("org.kde.plasma.systemtray").forEach(function (applet) {
+        // Plasma 6.8+: the tray's settings live on the tray widget itself. Older
+        // Plasma kept them in a separate inner container.
+        var inner = applet.readConfig("SystrayContainmentId");
+        var tray = (inner && desktopById(inner)) || applet;
+        tray.currentConfigGroup = ["General"];
+        var hidden = list(tray.readConfig("hiddenItems"));
+        hide.forEach(function (id) { if (hidden.indexOf(id) < 0) hidden.push(id); });
+        tray.writeConfig("hiddenItems", hidden);
+        var shown = list(tray.readConfig("shownItems")).filter(function (id) { return hide.indexOf(id) < 0; });
+        tray.writeConfig("shownItems", shown);
+        tray.reloadConfig();
+        done++;
+    });
+});
+print("trays tidied: " + done);
+EOF
+
+busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "$JS"

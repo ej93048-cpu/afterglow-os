@@ -60,6 +60,9 @@ grep -q '^LOGO=' /usr/lib/os-release || echo "LOGO=afterglow-logo" >> /usr/lib/o
 # Brave comes from Flathub on first boot (flatpaks.list); Firefox goes, and every
 # "open a web page" default points at Brave.
 dnf5 remove -y firefox firefox-langpacks
+# KDE's Welcome Center would open on top of Afterglow Welcome (and again after Plasma
+# upgrades); Afterglow Welcome replaces it.
+dnf5 remove -y plasma-welcome
 for f in /usr/share/applications/mimeapps.list /usr/share/kde-settings/kde-profile/default/xdg/kde-mimeapps.list; do
     test -f "$f" || continue; sed -i 's/org\.mozilla\.firefox\.desktop/com.brave.Browser.desktop/g' "$f"
 done

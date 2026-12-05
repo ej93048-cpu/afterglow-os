@@ -49,12 +49,13 @@ if (["ja", "ko", "zh_CN", "zh_TW", "vi", "th", "hi"].indexOf(languageId) != -1) 
 // one click away under the tray's arrow).
 panel.addWidget("org.afterglow.quicksettings");
 var trayApplet = panel.addWidget("org.kde.plasma.systemtray");
-var tray = desktopById(trayApplet.readConfig("SystrayContainmentId"));
-if (tray) {
-    tray.currentConfigGroup = ["General"];
-    tray.writeConfig("hiddenItems", ["org.kde.plasma.networkmanagement", "org.kde.plasma.volume",
-                                     "org.kde.plasma.bluetooth", "org.kde.plasma.battery"].join(","));
-}
+// Plasma 6.8+ keeps the tray's settings on the tray widget itself; older Plasma used a
+// separate inner container.
+var trayInner = trayApplet.readConfig("SystrayContainmentId");
+var tray = (trayInner && desktopById(trayInner)) || trayApplet;
+tray.currentConfigGroup = ["General"];
+tray.writeConfig("hiddenItems", ["org.kde.plasma.networkmanagement", "org.kde.plasma.volume",
+                                 "org.kde.plasma.bluetooth", "org.kde.plasma.battery"]);
 
 // Compact two-line clock: fixed small font instead of filling the panel height.
 var clock = panel.addWidget("org.kde.plasma.digitalclock");

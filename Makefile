@@ -30,7 +30,7 @@ OUT := output
 endif
 IMAGE := localhost/$(IMAGE_NAME):latest
 DISK  := output/test-disk.qcow2
-ISO   := output/bootiso/install.iso   # the VM always tests the main edition
+ISO   := $(OUT)/bootiso/install.iso   # make vm NVIDIA=1 tests the NVIDIA ISO
 
 # Shared QEMU settings for the test VM.
 QEMU := qemu-system-x86_64 \

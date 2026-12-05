@@ -33,4 +33,11 @@ if [ "$applied" = 0 ] && [ "$have" -lt "$LAYOUT_VERSION" ] 2>/dev/null; then
 fi
 mkdir -p "$(dirname "$LAYOUT_FILE")"; echo "$LAYOUT_VERSION" > "$LAYOUT_FILE"
 
+# Tray icons that Quick Settings replaces: hidden once per layout version, for accounts
+# whose layout predates the fix (see afterglow-tray-tidy). Later changes by the user are kept.
+TRAY_FILE="$CONF/afterglow/tray-tidied"
+if [ "$(cat "$TRAY_FILE" 2>/dev/null)" != "$LAYOUT_VERSION" ]; then
+    ( /usr/libexec/afterglow-tray-tidy >/dev/null 2>&1 && echo "$LAYOUT_VERSION" > "$TRAY_FILE" ) &
+fi
+
 /usr/bin/afterglow-welcome --first-login &
