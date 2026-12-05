@@ -15,15 +15,21 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
 | `system_files/usr/share/afterglow/flatpaks.list` | Apps installed from Flathub on first boot |
 | `Makefile` | `make image`, `make iso`, `make vm`, `make run`, `make release` |
 
-## What's in it so far
+## What's in it
 
-- **Base:** Universal Blue `kinoite-main` (Fedora KDE Plasma, codecs included)
-- **Gaming:** Steam, Gamescope, GameMode, MangoHud, vkBasalt, GOverlay, Lutris, 32-bit Mesa/Vulkan
-- **First boot:** Heroic Games Launcher, ProtonUp-Qt, Flatseal from Flathub
+- **Base:** Universal Blue `kinoite-main` (Fedora KDE Plasma 6, codecs included)
+- **Gaming:** Steam, Gamescope, GameMode, MangoHud, vkBasalt, GOverlay, Lutris, 32-bit Mesa/Vulkan,
+  and an **Afterglow Game Mode** session (Steam Big Picture, full screen, for a controller)
+- **First boot:** Brave, Discord, Heroic Games Launcher, ProtonUp-Qt and Flatseal from Flathub
 - **Tuning:** split-lock mitigation off, high `vm.max_map_count`, low swappiness
 - **Desktop:** Afterglow Neon theme, centered floating taskbar, custom Start menu with a Servers tab
-  (`~/.config/afterglow/servers.json`: status, web UI, SSH, wake and shut down)
-- **Branding:** shows as "Afterglow OS 26.12 (Amethyst)" (`ID` and `VERSION_ID` stay Fedora's for compatibility)
+  (`~/.config/afterglow/servers.json`: status, web UI, SSH, wake and shut down), Quick Settings
+- **Look and sound:** Afterglow login screen (SDDM), boot splash, installer, cursors, violet folders,
+  and Afterglow notification sounds for every app (Discord included)
+- **Afterglow Welcome:** first-run setup: accent colour, Steam sign-in and your servers
+- **Afterglow Updates:** OS and app updates in one place, with a taskbar icon that appears when
+  something is waiting; installed PCs follow the images published by GitHub Actions
+- **Branding:** shows as "Afterglow OS 26.12.3 (Amethyst)" (`ID` and `VERSION_ID` stay Fedora's for compatibility)
 - **NVIDIA edition:** open kernel driver (RTX 20-series and newer, incl. RTX 50) built in
 
 ## Build
@@ -41,15 +47,22 @@ make iso NVIDIA=1     # make output/nvidia/bootiso/install.iso
 
 ## Versions
 
-Releases are `YY.MM` plus a codename, e.g. **26.12 "Amethyst"**. `make release` starts the next one:
-a new month gets the next codename (27.01 "Byzantium"), a second release in the same month is a
-point release with the same codename (26.12.1). Images are tagged both `latest` and the version.
+Releases are `YY.MM` plus a codename, e.g. **26.12 "Amethyst"**. Every published change gets a new
+version: `make release` makes the next point release with the same codename (26.12.1, 26.12.2, ...),
+or `YY.MM` in a new month. Only major releases get a new codename: `make release MAJOR=1`
+(next up: 27.01 "Byzantium"). Images are tagged `latest` and the version.
 
 ## Roadmap
 
 1. ~~Base image + gaming stack~~
-2. ~~Theme and branding~~ (boot splash still to do)
-3. Console mode (Gamescope + Steam Big Picture session)
-4. ~~NVIDIA edition~~ (needs a bare-metal test)
-5. Welcome app / first-run setup
-6. CI on GitHub Actions to publish images so installed systems update automatically
+2. ~~Theme and branding~~: login screen, boot splash, installer, sounds
+3. ~~Console mode~~ (Afterglow Game Mode session)
+4. ~~NVIDIA edition~~ (bare-metal test in progress)
+5. ~~Welcome app / first-run setup~~
+6. ~~CI on GitHub Actions publishing images, so installed systems update~~
+7. **27.01 "Byzantium"** (in progress): Glow (file explorer), Ember (system monitor), Lumen
+   (settings, with a friendlier Display page), Proton VPN, an Epic Games entry (via Heroic), a set of
+   Afterglow wallpapers, the codename under the branding, and an optional Afterglow Update Server
+   for your own network (local mirror, approve updates, dashboard of your PCs)
+8. After 27.01: automatic VM test of every build in CI, a one-click rollback in Afterglow Updates,
+   and a desktop Game Mode toggle in Quick Settings
