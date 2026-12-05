@@ -8,6 +8,15 @@
     afterglow-quicksettings mute
     afterglow-quicksettings profile power-saver|balanced|performance
     afterglow-quicksettings mode <output> <mode-id>     change a screen's refresh rate
+
+  Screens in detail (used by Lumen's Display page):
+    afterglow-quicksettings screens                JSON: every connected screen, its modes
+                                                   grouped by resolution, scale, rotation,
+                                                   position, VRR, HDR, brightness, tearing
+    afterglow-quicksettings screen-set output.<name>.<setting>.<value> ...
+                                                   apply settings in one go (checked against
+                                                   a list of allowed settings); prints JSON
+    afterglow-quicksettings tearing on|off         allow tearing in full-screen games
 """
 import glob
 import json
@@ -72,14 +81,48 @@ def profile():
     return {"available": True, "active": active, "choices": choices}
 
 
-def displays():
+ROTATIONS = {1: "none", 2: "left", 4: "inverted", 8: "right"}
+ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+# What `screen-set` passes on to kscreen-doctor. Everything else is refused.
+SETTING_RES = [re.compile(r) for r in (
+    r"^output\.[A-Za-z0-9_.\-]+\.(enable|disable)$",
+    r"^output\.[A-Za-z0-9_.\-]+\.mode\.[A-Za-z0-9@.x]+$",
+    r"^output\.[A-Za-z0-9_.\-]+\.position\.-?\d{1,6},-?\d{1,6}$",
+    r"^output\.[A-Za-z0-9_.\-]+\.scale\.(0\.[5-9]\d*|[1-3](\.\d+)?)$",
+    r"^output\.[A-Za-z0-9_.\-]+\.rotation\.(none|left|right|inverted)$",
+    r"^output\.[A-Za-z0-9_.\-]+\.vrrpolicy\.(never|always|automatic)$",
+    r"^output\.[A-Za-z0-9_.\-]+\.hdr\.(enable|disable)$",
+    r"^output\.[A-Za-z0-9_.\-]+\.brightness\.(\d{1,2}|100)$",
+    r"^output\.[A-Za-z0-9_.\-]+\.priority\.\d{1,2}$",
+)]
+
+
+def kscreen():
     code, out = run(["kscreen-doctor", "-j"], timeout=8)
     try:
-        data = json.loads(out)
+        return json.loads(out).get("outputs", [])
     except ValueError:
         return []
+
+
+def rate_choices(o, size):
+    """One mode per whole-number refresh rate at this size, fastest first."""
+    cur = str(o.get("currentModeId"))
+    rates = {}
+    for m in o.get("modes", []):
+        mid = str(m["id"])
+        if (m["size"]["width"], m["size"]["height"]) == size:
+            hz = round(m["refreshRate"])
+            # keep the current mode, else the exact-est rate (60.00 over 59.94)
+            if hz not in rates or mid == cur or (rates[hz][1] != cur and
+                    abs(m["refreshRate"] - hz) < abs(rates[hz][0] - hz)):
+                rates[hz] = (m["refreshRate"], mid)
+    return [{"hz": hz, "id": mid} for hz, (_, mid) in sorted(rates.items(), reverse=True)]
+
+
+def displays():
     result = []
-    for o in data.get("outputs", []):
+    for o in kscreen():
         if not o.get("enabled") or not o.get("connected", True):
             continue
         modes = {str(m["id"]): m for m in o.get("modes", [])}
@@ -87,21 +130,144 @@ def displays():
         if not cur:
             continue
         size = (cur["size"]["width"], cur["size"]["height"])
-        rates = {}
-        for mid, m in modes.items():
-            if (m["size"]["width"], m["size"]["height"]) == size:
-                hz = round(m["refreshRate"])
-                # keep one mode per whole-number rate (prefer the current one)
-                if hz not in rates or mid == str(o.get("currentModeId")):
-                    rates[hz] = mid
         result.append({
             "name": o["name"],
             "label": o.get("name"),
             "width": size[0], "height": size[1],
             "current": round(cur["refreshRate"]), "currentId": str(o.get("currentModeId")),
-            "rates": [{"hz": hz, "id": mid} for hz, mid in sorted(rates.items(), reverse=True)],
+            "rates": rate_choices(o, size),
         })
     return result
+
+
+def kscreen_extras(text=None):
+    """VRR, HDR and brightness: only `kscreen-doctor -o` (text) shows them."""
+    if text is None:
+        code, text = run(["kscreen-doctor", "-o"], timeout=8)
+    extras, cur = {}, None
+    for line in ANSI_RE.sub("", text).splitlines():
+        line = line.strip()
+        if line.startswith("Output:"):
+            parts = line.split()
+            cur = extras.setdefault(parts[2], {}) if len(parts) > 2 else None
+        elif cur is not None and ":" in line:
+            key, val = (x.strip() for x in line.split(":", 1))
+            cur[key.lower()] = val
+    result = {}
+    for name, e in extras.items():
+        vrr = e.get("vrr", "incapable").lower()
+        hdr = e.get("hdr", "incapable").lower()
+        bright = e.get("brightness control", "unsupported").lower()
+        # "supported, set to 80%" (some versions print a 0-1 fraction)
+        m = re.search(r"set to\s*(\d+(?:\.\d+)?)\s*(%?)", bright)
+        level = float(m.group(1)) if m else 100.0
+        if m and not m.group(2) and level <= 1.0:
+            level *= 100
+        result[name] = {
+            "vrrCapable": vrr in ("never", "always", "automatic"),
+            "vrr": vrr if vrr in ("never", "always", "automatic") else "never",
+            "hdrCapable": hdr not in ("incapable", "unsupported", ""),
+            "hdr": hdr.startswith("enabled") or hdr == "enable",
+            "brightnessCapable": not bright.startswith(("unsupported", "incapable")) and bright != "",
+            "brightness": round(level),
+        }
+    return result
+
+
+def edid_model(connector):
+    """The monitor's own name (e.g. "LG ULTRAGEAR") from its EDID, if it has one."""
+    for path in glob.glob(f"/sys/class/drm/card*-{connector}/edid"):
+        try:
+            edid = open(path, "rb").read()
+        except OSError:
+            continue
+        for off in (54, 72, 90, 108):            # the four 18-byte descriptors
+            d = edid[off:off + 18]
+            if len(d) == 18 and d[:3] == b"\0\0\0" and d[3] == 0xFC:
+                return d[5:].split(b"\n")[0].decode("ascii", "replace").strip()
+    return ""
+
+
+def friendly_name(connector, model):
+    if model:
+        return model
+    if connector.startswith(("eDP", "LVDS", "DSI")):
+        return "Built-in screen"
+    for prefix, label in (("HDMI", "HDMI screen"), ("DP", "DisplayPort screen"),
+                          ("DVI", "DVI screen"), ("VGA", "VGA screen"), ("Virtual", "Virtual screen")):
+        if connector.startswith(prefix):
+            return label
+    return connector
+
+
+def tearing():
+    code, out = run(["kreadconfig6", "--file", "kwinrc", "--group", "Compositing",
+                     "--key", "AllowTearing", "--default", "true"])
+    return out.strip().lower() != "false"
+
+
+def screens(outputs=None, extras=None):
+    outputs = kscreen() if outputs is None else outputs
+    extras = kscreen_extras() if extras is None else extras
+    result = []
+    for o in outputs:
+        if not o.get("connected", True):
+            continue
+        modes = {str(m["id"]): m for m in o.get("modes", [])}
+        cur = modes.get(str(o.get("currentModeId")))
+        preferred = [str(p) for p in o.get("preferredModes", [])]
+        pref = modes.get(preferred[0]) if preferred else None
+        sizes = sorted({(m["size"]["width"], m["size"]["height"]) for m in modes.values()},
+                       key=lambda s: (s[0] * s[1], s[0]), reverse=True)
+        resolutions = [{"width": w, "height": h,
+                        "preferred": bool(pref) and (w, h) == (pref["size"]["width"], pref["size"]["height"]),
+                        "rates": rate_choices(o, (w, h))} for w, h in sizes]
+        ex = extras.get(o["name"], {})
+        model = edid_model(o["name"])
+        result.append({
+            "name": o["name"],
+            "label": friendly_name(o["name"], model),
+            "enabled": bool(o.get("enabled")),
+            "primary": o.get("priority") == 1,
+            "priority": o.get("priority", 0),
+            "modeId": str(o.get("currentModeId", "")),
+            "width": cur["size"]["width"] if cur else 0,
+            "height": cur["size"]["height"] if cur else 0,
+            "hz": round(cur["refreshRate"]) if cur else 0,
+            "preferredModeId": preferred[0] if preferred else "",
+            "x": o.get("pos", {}).get("x", 0),
+            "y": o.get("pos", {}).get("y", 0),
+            "scale": o.get("scale", 1),
+            "rotation": ROTATIONS.get(o.get("rotation", 1), "none"),
+            "resolutions": resolutions,
+            "vrrCapable": ex.get("vrrCapable", False),
+            "vrr": ex.get("vrr", "never"),
+            "hdrCapable": ex.get("hdrCapable", False),
+            "hdr": ex.get("hdr", False),
+            "brightnessCapable": ex.get("brightnessCapable", False),
+            "brightness": ex.get("brightness", 100),
+        })
+    result.sort(key=lambda s: (not s["enabled"], s["x"], s["y"]))
+    return {"screens": result, "tearing": tearing()}
+
+
+def screen_set(settings):
+    bad = [s for s in settings if not any(r.match(s) for r in SETTING_RES)]
+    if bad or not settings:
+        return {"ok": False, "error": "Not allowed: " + " ".join(bad or ["(nothing)"])}
+    try:
+        p = subprocess.run(["kscreen-doctor"] + settings, capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return {"ok": False, "error": str(e)}
+    err = ANSI_RE.sub("", p.stderr).strip()
+    return {"ok": p.returncode == 0, "error": "" if p.returncode == 0 else err[-400:]}
+
+
+def set_tearing(on):
+    run(["kwriteconfig6", "--file", "kwinrc", "--group", "Compositing",
+         "--key", "AllowTearing", "true" if on else "false"])
+    run(["dbus-send", "--session", "--type=method_call", "--dest=org.kde.KWin",
+         "/KWin", "org.kde.KWin.reconfigure"])
 
 
 def battery():
@@ -140,6 +306,14 @@ def main():
         run(["busctl", "--system", "set-property"] + PPD_OBJ + ["ActiveProfile", "s", a[1]])
     elif a[0] == "mode" and len(a) == 3 and NAME_RE.match(a[1]) and NAME_RE.match(a[2]):
         run(["kscreen-doctor", f"output.{a[1]}.mode.{a[2]}"], timeout=15)
+    elif a[0] == "screens":
+        print(json.dumps(screens()))
+    elif a[0] == "screen-set" and len(a) > 1:
+        r = screen_set(a[1:])
+        print(json.dumps(r))
+        sys.exit(0 if r["ok"] else 1)
+    elif a[0] == "tearing" and a[1:] in (["on"], ["off"]):
+        set_tearing(a[1] == "on")
     else:
         sys.exit(__doc__)
 
