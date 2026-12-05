@@ -50,7 +50,7 @@ jobs:
           for tag in latest "$RELEASE" "$RELEASE.$(date -u +%Y%m%d)"; do
             # Large layers sometimes fail to upload to ghcr.io; try again before giving up.
             for attempt in 1 2 3 4; do
-              podman push --retry 3 --compression-format=zstd:chunked "localhost/$name:latest" "docker://ghcr.io/$owner/$name:$tag" && break
+              podman push --compression-format=zstd:chunked "localhost/$name:latest" "docker://ghcr.io/$owner/$name:$tag" && break
               if [ "$attempt" = 4 ]; then exit 1; fi
               echo "Upload failed (attempt $attempt), retrying in 60 s"; sleep 60
             done
