@@ -1,0 +1,134 @@
+#!/usr/bin/python3 -I
+"""Glow (Afterglow OS file explorer): the sidebar for a new account.
+
+Writes ~/.local/share/user-places.xbel, the sidebar shared by Glow, file dialogs and
+Plasma, unless the account already has one (then nothing changes, so users' own edits
+always win). Run at login from /etc/xdg/plasma-workspace/env/afterglow-glow-places.sh,
+before anything in the session creates KDE's stock sidebar.
+
+    Places:   Home, Desktop, Documents, Downloads, Pictures, Music, Videos, Games, Trash
+    Remote:   Network
+    Devices:  drives, USB sticks and phones appear on their own (KDE adds them live)
+
+KDE's stock extras (Recent Files/Locations, Modified Today/Yesterday, the Search For
+group, Tags) are left out and marked as already offered, so KDE doesn't add them back.
+Games is Steam's library folder (~/.local/share/Steam/steamapps/common), created if needed.
+
+--force rewrites the sidebar even if one exists (for testing); --print writes to stdout.
+"""
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+from urllib.parse import quote
+from xml.sax.saxutils import escape, quoteattr
+
+HOME = Path.home()
+DATA = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local" / "share")
+PLACES = DATA / "user-places.xbel"
+STEAM_GAMES = DATA / "Steam" / "steamapps" / "common"
+
+
+def user_dir(name, fallback):
+    """The account's XDG folder (localized names included), or None if it's switched off."""
+    try:
+        out = subprocess.run(["xdg-user-dir", name], capture_output=True, text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        out = ""
+    path = Path(out) if out else HOME / fallback
+    if path == HOME:
+        return None
+    return path
+
+
+def file_url(path):
+    return "file://" + quote(str(path))
+
+
+def main():
+    force = "--force" in sys.argv
+    to_stdout = "--print" in sys.argv
+    if PLACES.exists() and not force and not to_stdout:
+        return
+
+    # Create the standard folders now (the session would do it a moment later anyway).
+    try:
+        subprocess.run(["xdg-user-dirs-update"], timeout=10, check=False)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+    # (url, title, icon, system item?) System items keep KDE's English titles, which KDE
+    # translates; Games is an ordinary bookmark people can rename or remove.
+    places = [(file_url(HOME), "Home", "user-home", True)]
+    for key, fallback, title, icon in [
+        ("DESKTOP", "Desktop", "Desktop", "user-desktop"),
+        ("DOCUMENTS", "Documents", "Documents", "folder-documents"),
+        ("DOWNLOAD", "Downloads", "Downloads", "folder-downloads"),
+        ("PICTURES", "Pictures", "Pictures", "folder-pictures"),
+        ("MUSIC", "Music", "Music", "folder-music"),
+        ("VIDEOS", "Videos", "Videos", "folder-videos"),
+    ]:
+        path = user_dir(key, fallback)
+        if path is not None:
+            path.mkdir(parents=True, exist_ok=True)
+            places.append((file_url(path), title, icon, True))
+    try:
+        if not to_stdout:
+            STEAM_GAMES.mkdir(parents=True, exist_ok=True)
+        places.append((file_url(STEAM_GAMES), "Games", "folder-games", False))
+    except OSError:
+        pass
+    places.append(("trash:/", "Trash", "user-trash", True))
+    places.append(("remote:/", "Network", "folder-network", True))
+
+    stamp = int(time.time())
+    out = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        "<!DOCTYPE xbel>",
+        '<xbel xmlns:bookmark="http://www.freedesktop.org/standards/desktop-bookmarks"'
+        ' xmlns:kdepriv="http://www.kde.org/kdepriv"'
+        ' xmlns:mime="http://www.freedesktop.org/standards/shared-mime-info">',
+        " <info>",
+        '  <metadata owner="http://www.kde.org">',
+        "   <kde_places_version>4</kde_places_version>",
+        "   <withBaloo>true</withBaloo>",
+        "   <withRecentlyUsed>true</withRecentlyUsed>",
+        "   <GroupState-Places-IsHidden>false</GroupState-Places-IsHidden>",
+        "   <GroupState-Remote-IsHidden>false</GroupState-Remote-IsHidden>",
+        "   <GroupState-Devices-IsHidden>false</GroupState-Devices-IsHidden>",
+        "   <GroupState-RemovableDevices-IsHidden>false</GroupState-RemovableDevices-IsHidden>",
+        "   <GroupState-Tags-IsHidden>true</GroupState-Tags-IsHidden>",
+        "   <GroupState-SearchFor-IsHidden>true</GroupState-SearchFor-IsHidden>",
+        "   <GroupState-RecentlySaved-IsHidden>true</GroupState-RecentlySaved-IsHidden>",
+        "  </metadata>",
+        " </info>",
+    ]
+    for n, (url, title, icon, system) in enumerate(places):
+        out += [
+            f" <bookmark href={quoteattr(url)}>",
+            f"  <title>{escape(title)}</title>",
+            "  <info>",
+            '   <metadata owner="http://freedesktop.org">',
+            f"    <bookmark:icon name={quoteattr(icon)}/>",
+            "   </metadata>",
+            '   <metadata owner="http://www.kde.org">',
+            f"    <ID>{stamp}/{n}</ID>",
+        ]
+        if system:
+            out.append("    <isSystemItem>true</isSystemItem>")
+        out += ["   </metadata>", "  </info>", " </bookmark>"]
+    out.append("</xbel>")
+    text = "\n".join(out) + "\n"
+
+    if to_stdout:
+        sys.stdout.write(text)
+        return
+    PLACES.parent.mkdir(parents=True, exist_ok=True)
+    tmp = PLACES.with_name(PLACES.name + ".afterglow-tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, PLACES)
+
+
+if __name__ == "__main__":
+    main()

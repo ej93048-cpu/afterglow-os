@@ -1,0 +1,111 @@
+#!/usr/bin/python3 -I
+"""Glow right-click → "Copy to my server": copy files to one of your servers over SFTP.
+
+The servers are the ones the Start menu's Servers tab shows: ~/.config/afterglow/servers.json
+(entries with "type": "service" are web apps, not machines, and are skipped). Per server:
+    "host"       name or address (required)
+    "sshUser"    SSH user, default root (as in the Start menu)
+    "sshPort"    optional, default 22
+    "uploadDir"  optional folder on the server; default: the user's home folder there
+The copy runs through KDE's file transfer (progress, conflicts and password prompts in
+Plasma), using your SSH keys like the Start menu does.
+
+Usage: afterglow-copy-to-server FILE...
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+from urllib.parse import quote
+
+CONF = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "afterglow" / "servers.json"
+HOST_RE = re.compile(r"^[A-Za-z0-9.:_-]+$")
+USER_RE = re.compile(r"^[a-z_][a-z0-9_.-]*\$?$")
+TITLE = "Copy to my server"
+
+
+def tell(kind, text):
+    subprocess.run(["kdialog", "--title", TITLE, f"--{kind}", text], check=False)
+
+
+def load_servers():
+    try:
+        data = json.loads(CONF.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError) as e:
+        tell("error", f"Couldn't read {CONF}:\n{e}")
+        sys.exit(1)
+    servers = []
+    for s in data.get("servers", []) if isinstance(data, dict) else []:
+        if not isinstance(s, dict) or s.get("type") == "service":
+            continue
+        host = str(s.get("host", ""))
+        if not HOST_RE.match(host):
+            continue
+        user = str(s.get("sshUser") or "root")
+        if not USER_RE.match(user):
+            user = "root"
+        servers.append({
+            "name": str(s.get("name") or host),
+            "host": host,
+            "user": user,
+            "port": int(s["sshPort"]) if str(s.get("sshPort", "")).isdigit() else None,
+            "dir": str(s.get("uploadDir") or ""),
+        })
+    return servers
+
+
+def remote_home(s):
+    """The user's home folder on the server, asked over SSH (keys only, no prompt)."""
+    cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=6", "-o", "StrictHostKeyChecking=accept-new"]
+    if s["port"]:
+        cmd += ["-p", str(s["port"])]
+    cmd += [f"{s['user']}@{s['host']}", 'printf %s "$HOME"']
+    try:
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=15).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        out = ""
+    if out.startswith("/"):
+        return out
+    return "/root" if s["user"] == "root" else f"/home/{s['user']}"
+
+
+def main():
+    files = [f for f in sys.argv[1:] if f]
+    if not files:
+        print(__doc__)
+        return 2
+    servers = load_servers()
+    if not servers:
+        tell("sorry", "You haven't added any servers yet.\n\n"
+                      f"Add them to {CONF} (the Start menu's Servers tab uses the same list).")
+        return 1
+
+    if len(servers) == 1:
+        s = servers[0]
+    else:
+        menu = ["kdialog", "--title", TITLE, "--menu", f"Copy {len(files)} item(s) to:"]
+        for i, srv in enumerate(servers):
+            menu += [str(i), f"{srv['name']}  ({srv['user']}@{srv['host']})"]
+        choice = subprocess.run(menu, capture_output=True, text=True).stdout.strip()
+        if not choice.isdigit():
+            return 0
+        s = servers[int(choice)]
+
+    folder = s["dir"] or remote_home(s)
+    if not folder.startswith("/"):
+        folder = remote_home(s).rstrip("/") + "/" + folder
+    host = f"[{s['host']}]" if ":" in s["host"] else s["host"]
+    port = f":{s['port']}" if s["port"] else ""
+    dest = f"sftp://{quote(s['user'])}@{host}{port}{quote(folder.rstrip('/'))}/"
+
+    # kioclient shows KDE's own progress notification, asks before overwriting and
+    # asks for a password if the server needs one.
+    return subprocess.run(["kioclient", "copy", *files, dest]).returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main())
