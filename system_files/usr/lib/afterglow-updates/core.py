@@ -9,6 +9,8 @@ import subprocess
 import time
 from pathlib import Path
 
+import updateserver
+
 CONF = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "afterglow" / "updates.json"
 FREQUENCIES = {          # key -> seconds between checks
     "6h": 6 * 3600,
@@ -169,6 +171,7 @@ def save_state(result):
 
 
 def check_all():
+    updateserver.refresh_source()    # update server or GitHub (no-op without a server)
     os_ver, os_err = check_os()
     result = {
         "current": current_version(),
@@ -179,6 +182,7 @@ def check_all():
         "time": time.time(),
     }
     save_state(result)
+    updateserver.checkin(result)     # tell the update server, if one is set
     return result
 
 

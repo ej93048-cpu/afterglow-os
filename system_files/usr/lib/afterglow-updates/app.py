@@ -5,6 +5,7 @@
     afterglow-updates --check    background check (run hourly by a user timer); notifies
                                  when updates are waiting, as often as the user chose
 """
+import json
 import os
 import subprocess
 import sys
@@ -65,6 +66,8 @@ def window():
             self._log = ""
             self._checked = False
             self._auto = core.auto_download_enabled()
+            self._server = core.updateserver.status()
+            self._serverMsg = ""
             self._done.connect(self._finish)
 
         # --- properties for QML
@@ -98,6 +101,12 @@ def window():
         def frequency(self): return self._conf["frequency"]
         @pyqtProperty(bool, notify=changed)
         def autoDownload(self): return self._auto
+        @pyqtProperty(str, notify=changed)
+        def serverAddress(self): return self._server["server"]
+        @pyqtProperty(str, notify=changed)
+        def serverStatus(self):
+            return self._serverMsg or self._server["text"] or ("Not set: updates come straight from GitHub."
+                                                              if not self._server["server"] else "")
 
         # --- actions
         def _start(self, phase, fn):
@@ -168,6 +177,30 @@ def window():
             def work():
                 core.run(["pkexec", "/usr/libexec/afterglow-updates-admin", "auto-download", "on" if on else "off"])
                 self._auto = core.auto_download_enabled()
+                return None
+            self._start("settings", work)
+
+        @pyqtSlot(str, str)
+        def setServer(self, address, key):
+            """Empty address: stop using an update server. Needs admin rights (pkexec)."""
+            def work():
+                if address.strip():
+                    cmd = ["pkexec", "/usr/libexec/afterglow-updates-admin", "update-server", "set", address.strip()]
+                else:
+                    cmd = ["pkexec", "/usr/libexec/afterglow-updates-admin", "update-server", "clear"]
+                try:
+                    p = subprocess.run(cmd, input=key.strip() + "\n", capture_output=True, text=True, timeout=600)
+                    reply = json.loads(p.stdout.strip().splitlines()[-1]) if p.stdout.strip() else {}
+                except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+                    reply = {"error": str(e)}
+                self._server = core.updateserver.status()
+                if reply.get("error"):
+                    self._serverMsg = "Couldn't set the update server: " + reply["error"]
+                elif reply.get("fingerprint"):
+                    self._serverMsg = (f'{reply.get("text", "")} Server certificate: {reply["fingerprint"]}'
+                                       + (f' (check-in: {reply["checkin_error"]})' if reply.get("checkin_error") else ""))
+                else:
+                    self._serverMsg = reply.get("text", "") or (p.stderr.strip().splitlines() or [""])[-1]
                 return None
             self._start("settings", work)
 

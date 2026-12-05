@@ -1,6 +1,5 @@
 [Unit]
-Description=Afterglow OS: use the published image for updates
-ConditionPathExists=!/var/lib/afterglow/update-source-set
+Description=Afterglow OS: choose where updates come from (update server or GitHub)
 After=network-online.target
 Wants=network-online.target
 
