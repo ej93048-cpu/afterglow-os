@@ -1,0 +1,20 @@
+#!/usr/bin/python3
+"""Send a Wake-on-LAN magic packet.  Usage: afterglow-wake MAC [BROADCAST_ADDRESS]"""
+import re
+import socket
+import sys
+
+if len(sys.argv) < 2:
+    sys.exit(__doc__)
+
+mac = re.sub(r"[^0-9A-Fa-f]", "", sys.argv[1])
+if len(mac) != 12:
+    sys.exit(f"afterglow-wake: not a MAC address: {sys.argv[1]}")
+broadcast = sys.argv[2] if len(sys.argv) > 2 else "255.255.255.255"
+
+packet = b"\xff" * 6 + bytes.fromhex(mac) * 16
+with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+    for port in (9, 7):
+        s.sendto(packet, (broadcast, port))
+print(f"Wake-on-LAN sent to {sys.argv[1]} via {broadcast}")

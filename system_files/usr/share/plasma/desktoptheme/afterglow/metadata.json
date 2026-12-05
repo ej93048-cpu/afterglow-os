@@ -1,0 +1,17 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Afterglow OS"
+            }
+        ],
+        "Category": "",
+        "Description": "Dark violet glass with rounded corners and a soft glowing rim",
+        "EnabledByDefault": true,
+        "Id": "afterglow",
+        "License": "GPL-2.0+",
+        "Name": "Afterglow",
+        "Version": "1.0"
+    },
+    "X-Plasma-API": "5.0"
+}

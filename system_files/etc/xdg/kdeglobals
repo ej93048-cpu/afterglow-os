@@ -1,0 +1,15 @@
+# Afterglow OS system-wide KDE defaults. /etc/xdg is read before Fedora's
+# /usr/share/kde-settings profile, so these win for every new user.
+[General]
+ColorScheme=Afterglow
+AccentColor=139,92,246
+
+[Icons]
+Theme=Papirus-Dark
+
+[KDE]
+LookAndFeelPackage=org.afterglow.desktop
+DefaultLightLookAndFeel=org.afterglow.desktop
+DefaultDarkLookAndFeel=org.afterglow.desktop
+ColorScheme=Afterglow
+widgetStyle=Breeze

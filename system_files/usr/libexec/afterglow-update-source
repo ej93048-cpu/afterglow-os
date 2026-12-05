@@ -1,0 +1,16 @@
+#!/usr/bin/bash
+# Point this install at the published Afterglow OS image so updates work.
+# PCs installed from a locally built ISO start out tracking "localhost/...", which has
+# no updates. --mutate-in-place only changes where updates come from; nothing is
+# downloaded or changed until the next update.
+set -euo pipefail
+info=/usr/share/afterglow/image-info.json
+want="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("image-ref",""))' "$info" 2>/dev/null || true)"
+case "$want" in ""|*OWNER*) echo "No update source in this build; nothing to do."; exit 0;; esac
+
+have="$(bootc status --format json | python3 -c 'import json,sys; d=json.load(sys.stdin); print(((d.get("spec") or {}).get("image") or {}).get("image",""))')"
+if [ "$have" != "$want" ]; then
+    echo "Updates: switching source from '${have:-none}' to '$want'"
+    bootc switch --mutate-in-place --transport registry "$want"
+fi
+mkdir -p /var/lib/afterglow && touch /var/lib/afterglow/update-source-set

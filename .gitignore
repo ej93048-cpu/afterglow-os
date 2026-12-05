@@ -1,0 +1,5 @@
+output/
+*.qcow2
+__pycache__/
+# Personal migration scripts (contain this PC's drive IDs)
+scripts/migrate/

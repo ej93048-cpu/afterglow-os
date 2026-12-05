@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Afterglow Updates
+GenericName=Software Updates
+Comment=Update Afterglow OS and your apps
+Exec=afterglow-updates
+Icon=afterglow-updates
+Categories=System;Settings;PackageManager;
+Keywords=update;upgrade;software;system;
+StartupNotify=true

@@ -1,0 +1,15 @@
+#!/usr/bin/bash
+# First-boot: add Flathub and install the default launchers/tools system-wide.
+set -euo pipefail
+
+flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
+# Strip comments (whole-line and trailing) and blank lines from the list.
+mapfile -t apps < <(sed -e 's/#.*//' -e 's/[[:space:]]*$//' /usr/share/afterglow/flatpaks.list | grep -v '^$')
+
+if (( ${#apps[@]} )); then
+    flatpak install --system --noninteractive --or-update flathub "${apps[@]}"
+fi
+
+mkdir -p /var/lib/afterglow
+touch /var/lib/afterglow/flatpaks-installed

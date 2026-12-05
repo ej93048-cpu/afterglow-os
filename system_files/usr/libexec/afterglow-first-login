@@ -1,0 +1,20 @@
+#!/usr/bin/bash
+# Runs once per user at their first Plasma login.
+# Fedora's first-boot wizard (plasma-setup) gives new accounts a stock Fedora/Breeze
+# global theme. If that's what this account has, switch it to Afterglow Neon.
+# Accounts still on the old Ed OS theme (pre-rename test builds) are moved over too.
+# Accounts that already picked something else are left alone.
+set -u
+
+MARKER="${XDG_CONFIG_HOME:-$HOME/.config}/afterglow-first-login-done"
+[ -e "$MARKER" ] && exit 0
+
+current=$(kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage 2>/dev/null)
+case "$current" in
+    ""|org.fedoraproject.*|org.edos.*|org.kde.breeze.desktop|org.kde.breezedark.desktop|org.kde.breezetwilight.desktop)
+        plasma-apply-lookandfeel --apply org.afterglow.desktop --resetLayout
+        ;;
+esac
+
+mkdir -p "$(dirname "$MARKER")"
+touch "$MARKER"

@@ -1,0 +1,14 @@
+[Unit]
+Description=Install Afterglow OS default apps from Flathub
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=!/var/lib/afterglow/flatpaks-installed
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/afterglow-flatpak-setup
+Restart=on-failure
+RestartSec=60
+
+[Install]
+WantedBy=multi-user.target

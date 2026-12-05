@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Afterglow OS first-login setup
+Comment=Applies the Afterglow Neon theme to new accounts
+Exec=/usr/libexec/afterglow-first-login
+OnlyShowIn=KDE;
+NoDisplay=true
+X-KDE-autostart-phase=2
+X-KDE-AutostartScript=true

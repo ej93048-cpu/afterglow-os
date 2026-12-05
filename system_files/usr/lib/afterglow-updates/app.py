@@ -1,0 +1,193 @@
+#!/usr/bin/python3
+"""Afterglow Updates.
+
+    afterglow-updates            open the window
+    afterglow-updates --check    background check (run hourly by a user timer); notifies
+                                 when updates are waiting, as often as the user chose
+"""
+import os
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import core  # noqa: E402
+
+
+# ---------------------------------------------------------------- background check
+def background_check(force=False):
+    conf = core.load()
+    if not conf["notify"] and not force:
+        return 0
+    if not force and time.time() - conf["last_check"] < core.FREQUENCIES[conf["frequency"]]:
+        return 0
+    result = core.check_all()
+    conf["last_check"] = result["time"]
+    text = core.summary(result)
+    # Same updates as last time: don't nag again.
+    key = f'{result["os"]}|{result["staged"]}|' + ",".join(sorted(a["id"] + a["version"] for a in result["apps"]))
+    if text and key != conf["last_notified"]:
+        conf["last_notified"] = key
+        core.save(conf)
+        title = "Restart to finish updating" if result["staged"] and not result["os"] else "Updates available"
+        p = subprocess.run(
+            ["notify-send", "--app-name=Afterglow Updates", "--icon=afterglow-updates",
+             "--action=open=View updates", "--wait", "--expire-time=0", title, text],
+            capture_output=True, text=True)
+        if p.stdout.strip() == "open":
+            subprocess.Popen(["afterglow-updates"], start_new_session=True)
+    else:
+        if not text:
+            conf["last_notified"] = ""
+        core.save(conf)
+    return 0
+
+
+# ---------------------------------------------------------------- window
+def window():
+    from PyQt6.QtCore import QObject, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
+    from PyQt6.QtGui import QGuiApplication, QIcon
+    from PyQt6.QtQml import QQmlApplicationEngine
+
+    class Backend(QObject):
+        changed = pyqtSignal()
+        logChanged = pyqtSignal()
+        _done = pyqtSignal(object)      # results from worker threads -> main thread
+
+        def __init__(self):
+            super().__init__()
+            self._conf = core.load()
+            self._busy = False
+            self._phase = ""             # "checking" | "updating" | ""
+            self._result = {"current": core.current_version(), "os": "", "staged": "",
+                            "apps": [], "error": "", "time": self._conf["last_check"]}
+            self._log = ""
+            self._checked = False
+            self._auto = core.auto_download_enabled()
+            self._done.connect(self._finish)
+
+        # --- properties for QML
+        @pyqtProperty(bool, notify=changed)
+        def busy(self): return self._busy
+        @pyqtProperty(str, notify=changed)
+        def phase(self): return self._phase
+        @pyqtProperty(bool, notify=changed)
+        def checked(self): return self._checked
+        @pyqtProperty(str, notify=changed)
+        def currentVersion(self): return self._result["current"]
+        @pyqtProperty(str, notify=changed)
+        def osUpdate(self): return self._result["os"]
+        @pyqtProperty(str, notify=changed)
+        def staged(self): return self._result["staged"]
+        @pyqtProperty("QVariantList", notify=changed)
+        def apps(self): return self._result["apps"]
+        @pyqtProperty(str, notify=changed)
+        def error(self): return self._result["error"]
+        @pyqtProperty(str, notify=changed)
+        def summary(self): return core.summary(self._result)
+        @pyqtProperty(str, notify=changed)
+        def lastChecked(self):
+            t = self._result["time"]
+            return time.strftime("%-d %b, %H:%M", time.localtime(t)) if t else "never"
+        @pyqtProperty(str, notify=logChanged)
+        def log(self): return self._log
+        @pyqtProperty(bool, notify=changed)
+        def notify(self): return self._conf["notify"]
+        @pyqtProperty(str, notify=changed)
+        def frequency(self): return self._conf["frequency"]
+        @pyqtProperty(bool, notify=changed)
+        def autoDownload(self): return self._auto
+
+        # --- actions
+        def _start(self, phase, fn):
+            if self._busy:
+                return
+            self._busy, self._phase = True, phase
+            self.changed.emit()
+            threading.Thread(target=lambda: self._done.emit(fn()), daemon=True).start()
+
+        def _finish(self, result):
+            self._busy, self._phase = False, ""
+            if isinstance(result, dict):
+                self._result = result
+                self._checked = True
+                self._conf["last_check"] = result["time"]
+                core.save(self._conf)
+            self.changed.emit()
+
+        def _append(self, line):
+            self._log = (self._log + line + "\n")[-6000:]
+            self.logChanged.emit()
+
+        def _stream(self, cmd):
+            self._append("$ " + " ".join(cmd))
+            p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+            for line in p.stdout:
+                line = line.rstrip()
+                if line:
+                    self._append(line)
+            return p.wait()
+
+        @pyqtSlot()
+        def check(self):
+            self._start("checking", core.check_all)
+
+        @pyqtSlot()
+        def updateAll(self):
+            def work():
+                self._log = ""
+                if self._result["os"]:
+                    self._stream(["rpm-ostree", "upgrade"])
+                if any(a["scope"] == "system" for a in self._result["apps"]):
+                    self._stream(["flatpak", "update", "--system", "-y", "--noninteractive"])
+                if any(a["scope"] == "user" for a in self._result["apps"]):
+                    self._stream(["flatpak", "update", "--user", "-y", "--noninteractive"])
+                return core.check_all()
+            self._start("updating", work)
+
+        @pyqtSlot()
+        def restart(self):
+            subprocess.Popen(["systemctl", "reboot"])
+
+        @pyqtSlot(bool)
+        def setNotify(self, on):
+            self._conf["notify"] = bool(on)
+            core.save(self._conf)
+            self.changed.emit()
+
+        @pyqtSlot(str)
+        def setFrequency(self, key):
+            if key in core.FREQUENCIES:
+                self._conf["frequency"] = key
+                core.save(self._conf)
+                self.changed.emit()
+
+        @pyqtSlot(bool)
+        def setAutoDownload(self, on):
+            def work():
+                core.run(["pkexec", "/usr/libexec/afterglow-updates-admin", "auto-download", "on" if on else "off"])
+                self._auto = core.auto_download_enabled()
+                return None
+            self._start("settings", work)
+
+    os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "org.kde.desktop")
+    app = QGuiApplication(sys.argv)
+    app.setApplicationName("Afterglow Updates")
+    app.setDesktopFileName("org.afterglow.Updates")
+    app.setWindowIcon(QIcon.fromTheme("afterglow-updates"))
+    backend = Backend()
+    engine = QQmlApplicationEngine()
+    engine.rootContext().setContextProperty("backend", backend)
+    engine.load(QUrl.fromLocalFile(str(Path(__file__).resolve().parent / "main.qml")))
+    if not engine.rootObjects():
+        return 1
+    backend.check()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    if "--check" in sys.argv:
+        sys.exit(background_check(force="--force" in sys.argv))
+    sys.exit(window())

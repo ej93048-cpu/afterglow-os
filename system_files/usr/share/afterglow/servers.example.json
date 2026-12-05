@@ -1,0 +1,21 @@
+{
+    "servers": [
+        {
+            "name": "pve",
+            "host": "192.168.1.10",
+            "role": "Proxmox node",
+            "mac": "aa:bb:cc:dd:ee:ff",
+            "sshUser": "root",
+            "shutdownWarning": "Optional: extra warning shown before shutting this one down.",
+            "shutdownCommand": "systemd-run --on-active=3 systemctl poweroff"
+        },
+        {
+            "name": "Jellyfin",
+            "type": "service",
+            "host": "192.168.1.20",
+            "port": 8096,
+            "webui": "http://192.168.1.20:8096",
+            "role": "Media server"
+        }
+    ]
+}

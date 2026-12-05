@@ -1,0 +1,5 @@
+# Afterglow OS default pinned apps for new accounts (Start menu "Pinned").
+# Overrides Fedora's list in /usr/share/kde-settings/kde-profile/default/xdg/.
+[General]
+Prepend=steam.desktop;net.lutris.Lutris.desktop;preferred://browser;org.kde.dolphin.desktop;org.kde.konsole.desktop;org.kde.discover.desktop;systemsettings.desktop
+IgnoreDefaults=true

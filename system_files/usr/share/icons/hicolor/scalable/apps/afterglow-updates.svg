@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Afterglow Updates: the Afterglow tile with a glowing refresh ring. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a78bfa"/>
+      <stop offset="0.55" stop-color="#7c3aed"/>
+      <stop offset="1" stop-color="#c026d3"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="3"/>
+    </filter>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="30" fill="url(#bg)"/>
+  <g fill="none" stroke-linecap="round" stroke-width="11">
+    <path d="M93 52 A31 31 0 0 0 37 46" stroke="#f5d0fe" filter="url(#glow)"/>
+    <path d="M93 52 A31 31 0 0 0 37 46" stroke="#ffffff"/>
+    <path d="M35 76 A31 31 0 0 0 91 82" stroke="#ffffff"/>
+  </g>
+  <path d="M28 30 L30 56 L54 47 Z" fill="#ffffff" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M100 98 L98 72 L74 81 Z" fill="#ffffff" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>
+</svg>

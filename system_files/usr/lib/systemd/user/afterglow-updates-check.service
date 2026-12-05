@@ -1,0 +1,7 @@
+[Unit]
+Description=Afterglow Updates: check for updates and notify
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/afterglow-updates --check

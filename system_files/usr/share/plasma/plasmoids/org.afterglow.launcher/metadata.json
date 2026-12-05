@@ -1,0 +1,21 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Afterglow OS"
+            }
+        ],
+        "Category": "Application Launchers",
+        "Description": "Afterglow OS start menu: pinned apps, all apps, search, power and servers",
+        "Icon": "afterglow-logo",
+        "Id": "org.afterglow.launcher",
+        "License": "GPL-2.0+",
+        "Name": "Afterglow OS Launcher",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-Provides": [
+        "org.kde.plasma.launchermenu"
+    ]
+}

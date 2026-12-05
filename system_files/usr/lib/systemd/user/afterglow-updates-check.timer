@@ -1,0 +1,10 @@
+[Unit]
+Description=Afterglow Updates: hourly check (actual frequency is set in the app)
+
+[Timer]
+OnStartupSec=3min
+OnUnitActiveSec=1h
+Persistent=false
+
+[Install]
+WantedBy=timers.target

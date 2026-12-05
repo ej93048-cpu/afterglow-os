@@ -1,0 +1,9 @@
+#!/usr/bin/bash
+# Root half of Afterglow Updates (run through pkexec). Only does these fixed things.
+set -euo pipefail
+timers=(rpm-ostreed-automatic.timer flatpak-system-update.timer)
+case "${1:-} ${2:-}" in
+    "auto-download on")  systemctl enable --now "${timers[@]}" ;;
+    "auto-download off") systemctl disable --now "${timers[@]}" ;;
+    *) echo "usage: $0 auto-download on|off" >&2; exit 2 ;;
+esac

@@ -1,0 +1,8 @@
+// Administrators at the PC can switch background downloads on/off without a password,
+// the same way Fedora lets them run updates.
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.afterglow.updates.admin" &&
+        subject.active && subject.local && subject.isInGroup("wheel")) {
+        return polkit.Result.YES;
+    }
+});

@@ -1,0 +1,12 @@
+[Unit]
+Description=Afterglow OS: use the published image for updates
+ConditionPathExists=!/var/lib/afterglow/update-source-set
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/afterglow-update-source
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,18 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Afterglow OS"
+            }
+        ],
+        "Category": "Miscellaneous",
+        "Description": "Greets the signed-in user by first name on the taskbar",
+        "Icon": "user-identity",
+        "Id": "org.afterglow.welcome",
+        "License": "GPL-2.0+",
+        "Name": "Afterglow Welcome",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
