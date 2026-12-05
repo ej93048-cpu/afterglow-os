@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Epic Games
+GenericName=Game library
+Comment=Your Epic Games library and free games, through Heroic
+Exec=afterglow-epic-games
+Icon=afterglow-epic-games
+Categories=Game;
+Keywords=epic;games;store;fortnite;free;heroic;

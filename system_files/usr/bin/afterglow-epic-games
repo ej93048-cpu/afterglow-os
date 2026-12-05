@@ -1,0 +1,11 @@
+#!/usr/bin/bash
+# "Epic Games" in the Start menu: Afterglow plays Epic games through Heroic, which
+# signs in to your Epic account, installs your games and claims the free ones.
+APP=com.heroicgameslauncher.hgl
+if flatpak info "$APP" >/dev/null 2>&1; then
+    exec flatpak run "$APP" "$@"
+fi
+# Heroic is installed on first boot; if that hasn't finished (or it was removed),
+# say so instead of failing silently.
+exec kdialog --title "Epic Games" --icon afterglow-epic-games \
+    --sorry "Epic Games runs through Heroic, which isn't installed yet.\n\nIf you've just set up Afterglow OS, it's still downloading. Give it a few minutes, or install \"Heroic Games Launcher\" from Discover."

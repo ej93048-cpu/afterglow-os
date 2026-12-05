@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Afterglow OS"
+            }
+        ],
+        "Id": "Afterglow-Nebula",
+        "License": "CC-BY-SA-4.0",
+        "Name": "Afterglow Nebula"
+    }
+}

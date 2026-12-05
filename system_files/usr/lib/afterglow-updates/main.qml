@@ -29,6 +29,13 @@ Kirigami.ApplicationWindow {
                 ColumnLayout {
                     spacing: 0
                     Kirigami.Heading { text: "Afterglow Updates"; level: 1 }
+                    QQC2.Label {
+                        visible: codename.length > 0
+                        text: codename.toUpperCase()
+                        color: "#a78bfa"
+                        font.letterSpacing: 3
+                        font.pointSize: Kirigami.Theme.smallFont.pointSize
+                    }
                     QQC2.Label { text: backend.currentVersion; opacity: 0.7 }
                 }
             }

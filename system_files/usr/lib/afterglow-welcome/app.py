@@ -33,6 +33,16 @@ def load_servers():
         return {"servers": []}
 
 
+
+def release_codename():
+    """The release codename (e.g. "Byzantium"), shown under the Afterglow name."""
+    try:
+        import json
+        with open("/usr/share/afterglow/image-info.json") as f:
+            return str(json.load(f).get("codename", ""))
+    except (OSError, ValueError):
+        return ""
+
 class Backend(QObject):
     changed = pyqtSignal()
 
@@ -134,6 +144,7 @@ def main():
     backend = Backend()
     engine = QQmlApplicationEngine()
     engine.rootContext().setContextProperty("backend", backend)
+    engine.rootContext().setContextProperty("codename", release_codename())
     engine.load(QUrl.fromLocalFile(str(Path(__file__).resolve().parent / "main.qml")))
     if not engine.rootObjects():
         return 1
