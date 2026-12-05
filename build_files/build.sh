@@ -114,6 +114,14 @@ chmod 0755 /usr/libexec/afterglow-first-login /usr/libexec/afterglow-wake
 
 gtk-update-icon-cache -f /usr/share/icons/hicolor || true
 
+### 5b. Feature drop-ins #####################################################
+# Each feature that needs build steps (packages, settings) has its own script in
+# build_files/build.d/, run here in name order (e.g. 20-glow.sh, 30-ember.sh). Keeps
+# features independent of each other and of this file. Same environment as this script.
+for part in /ctx/build.d/*.sh; do
+    if [ -f "$part" ]; then echo "==> build.d: ${part##*/}"; source "$part"; fi
+done
+
 ### 6. NVIDIA (only for the NVIDIA build) ####################################
 # Universal Blue's prebuilt open kernel driver + their install script, the same way
 # their own -nvidia images do it. Needed for RTX 20-series and newer (incl. RTX 50).

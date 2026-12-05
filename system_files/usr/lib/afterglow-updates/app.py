@@ -19,8 +19,7 @@ import core  # noqa: E402
 # ---------------------------------------------------------------- background check
 def background_check(force=False):
     conf = core.load()
-    if not conf["notify"] and not force:
-        return 0
+    # Checks run even with notifications off: the taskbar icon still shows what's waiting.
     if not force and time.time() - conf["last_check"] < core.FREQUENCIES[conf["frequency"]]:
         return 0
     result = core.check_all()
@@ -28,7 +27,7 @@ def background_check(force=False):
     text = core.summary(result)
     # Same updates as last time: don't nag again.
     key = f'{result["os"]}|{result["staged"]}|' + ",".join(sorted(a["id"] + a["version"] for a in result["apps"]))
-    if text and key != conf["last_notified"]:
+    if text and key != conf["last_notified"] and conf["notify"]:
         conf["last_notified"] = key
         core.save(conf)
         title = "Restart to finish updating" if result["staged"] and not result["os"] else "Updates available"

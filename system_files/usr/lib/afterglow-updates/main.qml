@@ -163,13 +163,15 @@ Kirigami.ApplicationWindow {
                 QQC2.Switch {
                     Kirigami.FormData.label: "Notifications:"
                     text: "Tell me when updates are available"
+                    QQC2.ToolTip.text: "With this off, updates still show as an icon on the taskbar, without a pop-up."
+                    QQC2.ToolTip.visible: hovered
+                    QQC2.ToolTip.delay: 600
                     checked: backend.notify
                     onToggled: backend.setNotify(checked)
                 }
                 QQC2.ComboBox {
                     id: freq
                     Kirigami.FormData.label: "Check for updates:"
-                    enabled: backend.notify
                     textRole: "text"
                     valueRole: "value"
                     model: [

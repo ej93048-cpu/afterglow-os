@@ -151,9 +151,26 @@ def check_apps():
     return apps
 
 
+STATE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "afterglow" / "updates-state.json"
+
+
+def save_state(result):
+    """What the taskbar's Afterglow Updates icon shows (it only reads this file)."""
+    text = summary(result)
+    state = {"available": bool(text), "restart": bool(result["staged"] and not result["os"]),
+             "summary": text, "time": result["time"]}
+    try:
+        STATE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = STATE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(state) + "\n")
+        tmp.replace(STATE)
+    except OSError:
+        pass
+
+
 def check_all():
     os_ver, os_err = check_os()
-    return {
+    result = {
         "current": current_version(),
         "os": os_ver,
         "staged": staged_version(),
@@ -161,6 +178,8 @@ def check_all():
         "error": os_err,
         "time": time.time(),
     }
+    save_state(result)
+    return result
 
 
 def auto_download_enabled():
