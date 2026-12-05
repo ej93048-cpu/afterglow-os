@@ -1,0 +1,27 @@
+[Desktop Entry]
+Type=Application
+Name=Lumen
+GenericName=Settings
+Comment=Display, sound, network, games and every other setting
+Exec=lumen %U
+Icon=afterglow-lumen
+Categories=Settings;System;
+Keywords=settings;system settings;control panel;preferences;configure;options;display;screen;monitor;refresh rate;resolution;sound;network;wifi;bluetooth;appearance;theme;games;power;accounts;
+StartupNotify=true
+SingleMainWindow=true
+Actions=display;games;all;
+
+[Desktop Action display]
+Name=Display
+Icon=video-display
+Exec=lumen display
+
+[Desktop Action games]
+Name=Games
+Icon=input-gaming
+Exec=lumen games
+
+[Desktop Action all]
+Name=All KDE settings
+Icon=preferences-system
+Exec=systemsettings
