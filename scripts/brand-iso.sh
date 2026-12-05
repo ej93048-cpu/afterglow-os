@@ -61,6 +61,13 @@ cp "$SRC/installer/anaconda.conf" "$O/etc/anaconda/conf.d/95-afterglow.conf"
 # (clearpart --all + autopart). Keep only the image to install and the network, and let
 # the person installing choose the rest.
 sed -i -E '/^(clearpart|autopart|reboot|lang|keyboard|timezone)( |$)/d' "$W/osbuild.ks" "$W/osbuild-base.ks"
+# Updates: the installed system should follow the published image, not the local
+# build the ISO was made from (localhost/...), which has no updates.
+ref="$(python3 -c 'import json; print(json.load(open("/usr/share/afterglow/image-info.json")).get("image-ref", ""))' 2>/dev/null || true)"
+if [ -n "$ref" ]; then
+    sed -i -E "s#^(bootc switch --mutate-in-place --transport registry) .*#\1 ${ref}#" "$W/osbuild-base.ks"
+    grep -q "registry ${ref}\$" "$W/osbuild-base.ks" || { echo "Couldn't set the update source in the kickstart" >&2; exit 1; }
+fi
 if grep -qE '^(clearpart|autopart|zerombr|ignoredisk)' "$W/osbuild.ks" "$W/osbuild-base.ks"; then
     echo "Refusing to continue: the kickstart still chooses disks" >&2; exit 1
 fi

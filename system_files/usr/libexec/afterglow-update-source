@@ -11,6 +11,9 @@ case "$want" in ""|*OWNER*) echo "No update source in this build; nothing to do.
 have="$(bootc status --format json | python3 -c 'import json,sys; d=json.load(sys.stdin); print(((d.get("spec") or {}).get("image") or {}).get("image",""))')"
 if [ "$have" != "$want" ]; then
     echo "Updates: switching source from '${have:-none}' to '$want'"
-    bootc switch --mutate-in-place --transport registry "$want"
+    # On a running system /sysroot (where the update source is recorded) is mounted
+    # read-only; make it writable only inside a private mount namespace for this command.
+    unshare --mount -- sh -c 'mount -o remount,rw /sysroot && exec bootc switch --mutate-in-place --transport registry "$1"' sh "$want"
+    rpm-ostree reload || true    # so rpm-ostree (and Afterglow Updates) see the new source now
 fi
 mkdir -p /var/lib/afterglow && touch /var/lib/afterglow/update-source-set

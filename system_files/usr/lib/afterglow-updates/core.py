@@ -78,8 +78,49 @@ def staged_version():
     return ""
 
 
+def _deployments():
+    code, out, _ = run(["rpm-ostree", "status", "--json"], timeout=60)
+    try:
+        return json.loads(out).get("deployments", []) if code == 0 else []
+    except ValueError:
+        return []
+
+
 def check_os():
-    """Returns (version or '', error or '')."""
+    """Returns (version or '', error or '').
+
+    Compares the newest published image with the running one (and any update already
+    downloaded). `rpm-ostree upgrade --check` can't be trusted for container images, and
+    `bootc upgrade --check` needs root; reading the public registry needs neither."""
+    deps = _deployments()
+    booted = next((d for d in deps if d.get("booted")), None)
+    origin = (booted or {}).get("container-image-reference", "")
+    digest = (booted or {}).get("container-image-reference-digest", "")
+    if origin and digest:
+        ref = origin.split(":", 1)[1] if origin.startswith("ostree-") else origin
+        if ref.startswith("localhost/"):
+            return "", "This PC isn't connected to Afterglow OS updates yet. Restart once to finish setting it up."
+        code, out, err = run(["skopeo", "inspect", "--no-tags", f"docker://{ref}"], timeout=180)
+        if code != 0:
+            msg = (err or out).strip().splitlines()
+            return "", ("Couldn't reach the update server: " + msg[-1]) if msg else "Couldn't reach the update server."
+        try:
+            info = json.loads(out)
+        except ValueError:
+            return "", "The update server sent an unexpected reply."
+        have = {d.get("container-image-reference-digest") for d in deps}
+        if info.get("Digest") in have:
+            return "", ""
+        version = (info.get("Labels") or {}).get("org.opencontainers.image.version", "")
+        built = (info.get("Created") or "")[:10]
+        if built:
+            try:
+                built = time.strftime("%-d %b %Y", time.strptime(built, "%Y-%m-%d"))
+            except ValueError:
+                pass
+        return " ".join(p for p in (version, f"(built {built})" if built else "") if p) or "new version", ""
+
+    # Not a container-image install: fall back to rpm-ostree's own check.
     code, out, err = run(["rpm-ostree", "upgrade", "--check"])
     if code == 77 or "No updates available" in out:
         return "", ""
