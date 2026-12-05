@@ -206,6 +206,35 @@ Kirigami.ApplicationWindow {
                         ? "Updates download in the background and install the next time you restart. You'll still be told when one is ready."
                         : "Nothing downloads until you press Update."
                 }
+                // Afterglow Update Server (server/README.md): approved updates from your own network.
+                RowLayout {
+                    Kirigami.FormData.label: "Update server:"
+                    QQC2.TextField {
+                        id: serverField
+                        placeholderText: "Not set (use GitHub)"
+                        text: backend.serverAddress
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 10
+                    }
+                    QQC2.TextField {
+                        id: serverKey
+                        placeholderText: "Key"
+                        echoMode: TextInput.Password
+                        visible: serverField.text.length > 0
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 7
+                    }
+                    QQC2.Button {
+                        text: serverField.text.length > 0 ? "Connect" : "Use GitHub"
+                        enabled: !backend.busy && (serverField.text !== backend.serverAddress || serverKey.text.length > 0)
+                        onClicked: backend.setServer(serverField.text, serverKey.text)
+                    }
+                }
+                QQC2.Label {
+                    Layout.maximumWidth: Kirigami.Units.gridUnit * 20
+                    wrapMode: Text.Wrap
+                    opacity: 0.6
+                    font: Kirigami.Theme.smallFont
+                    text: backend.serverStatus
+                }
             }
         }
     }

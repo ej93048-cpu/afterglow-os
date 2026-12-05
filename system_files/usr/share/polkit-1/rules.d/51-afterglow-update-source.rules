@@ -1,0 +1,10 @@
+// Afterglow Updates (running as the user at the PC) re-picks the update source before
+// each check by starting this one fixed service. It only reads root-owned settings.
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.freedesktop.systemd1.manage-units" &&
+        action.lookup("unit") == "afterglow-update-source.service" &&
+        action.lookup("verb") == "start" &&
+        subject.active && subject.local) {
+        return polkit.Result.YES;
+    }
+});
