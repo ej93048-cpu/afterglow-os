@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Afterglow Welcome
+GenericName=Getting started
+Comment=Pick a colour, sign in to Steam and add your servers
+Exec=afterglow-welcome
+Icon=afterglow-logo
+Categories=System;Settings;
+Keywords=welcome;setup;tour;servers;accent;

@@ -56,9 +56,41 @@ printf 'IMAGE_VERSION="%s"\nBUILD_ID="%s"\n' "${RELEASE}" "${BUILD_ID}" >> /usr/
 sed -i "s|^LOGO=.*|LOGO=afterglow-logo|" /usr/lib/os-release
 grep -q '^LOGO=' /usr/lib/os-release || echo "LOGO=afterglow-logo" >> /usr/lib/os-release
 
+### 4b. Brave is the browser ################################################
+# Brave comes from Flathub on first boot (flatpaks.list); Firefox goes, and every
+# "open a web page" default points at Brave.
+dnf5 remove -y firefox firefox-langpacks
+for f in /usr/share/applications/mimeapps.list /usr/share/kde-settings/kde-profile/default/xdg/kde-mimeapps.list; do
+    test -f "$f" || continue; sed -i 's/org\.mozilla\.firefox\.desktop/com.brave.Browser.desktop/g' "$f"
+done
+
 ### 5. Desktop theme #########################################################
 # Colours, wallpaper, logo and the "Afterglow Neon" global theme come from system_files/.
-dnf5 install -y papirus-icon-theme
+dnf5 install -y papirus-icon-theme rsms-inter-fonts jetbrains-mono-fonts-all
+
+# Violet folders: point Papirus's folder icons at its violet set (what papirus-folders does).
+for theme in /usr/share/icons/Papirus /usr/share/icons/Papirus-Dark /usr/share/icons/Papirus-Light; do
+    find "$theme" -path '*/places/*' -type l -lname '*folder-blue*' | while read -r link; do
+        target="$(readlink "$link")"
+        violet="${target//folder-blue/folder-violet}"
+        if [ -e "$(dirname "$link")/$violet" ]; then ln -sfn "$violet" "$link"; fi
+    done
+done
+
+# Afterglow cursor: Breeze's crisp shapes with the loading spinner in Afterglow violet and
+# magenta instead of teal and pink. Bitmap (X11) cursors stay Breeze's.
+cp -a /usr/share/icons/breeze_cursors /usr/share/icons/Afterglow
+find /usr/share/icons/Afterglow/cursors_scalable -name '*.svg' -exec \
+    sed -i -e 's/#46a7ac/#8b5cf6/g' -e 's/#d4497f/#d946ef/g' -e 's/#3daee9/#8b5cf6/g' {} +
+sed -i -e 's/^Name=.*/Name=Afterglow/' -e '/^Name\[/d' -e '/^Comment\[/d' \
+    -e 's/^Comment=.*/Comment=Afterglow OS cursors (based on Breeze by the KDE VDG)/' /usr/share/icons/Afterglow/index.theme
+printf '[Icon Theme]\nInherits=Afterglow\n' > /usr/share/icons/default/index.theme
+
+# Boot splash (shown when kargs include rhgb/splash: see /usr/lib/bootc/kargs.d).
+for f in entry.png bullet.png lock.png capslock.png keyboard.png keymap-render.png; do
+    if [ -f "/usr/share/plymouth/themes/spinner/$f" ]; then cp "/usr/share/plymouth/themes/spinner/$f" /usr/share/plymouth/themes/afterglow/; fi
+done
+plymouth-set-default-theme afterglow
 
 # Fedora's own KDE default profile also names a theme; point it at Afterglow OS too, so
 # anything that reads Fedora's profile instead of /etc/xdg still gets Afterglow OS.
@@ -80,13 +112,17 @@ if [ "${VARIANT:-main}" = "nvidia" ]; then
     mkdir -p /tmp/akmods-rpms && cp -r /nvidia-rpms/. /tmp/akmods-rpms/
     chmod +x /tmp/akmods-rpms/ublue-os/nvidia-install.sh
     IMAGE_NAME=kinoite AKMODNV_PATH=/tmp/akmods-rpms /tmp/akmods-rpms/ublue-os/nvidia-install.sh
-    # The driver must be in the early-boot image (initramfs), or NVIDIA desktops boot to black.
-    dracut --no-hostonly --kver "${KVER}" --reproducible --zstd -v --add ostree \
-        -f "/usr/lib/modules/${KVER}/initramfs.img"
-    chmod 0600 "/usr/lib/modules/${KVER}/initramfs.img"
     sed -i "s/^VARIANT=\"\(.*\)\"/VARIANT=\"\1 · NVIDIA\"/" /usr/lib/os-release
 fi
 
-### 7. Clean up ##############################################################
+### 7. Early-boot image ######################################################
+# Rebuilt so it carries the Afterglow boot splash (and, on NVIDIA, the driver: without it
+# NVIDIA desktops boot to black).
+KVER="$(rpm -q --queryformat '%{VERSION}-%{RELEASE}.%{ARCH}' kernel)"
+dracut --no-hostonly --kver "${KVER}" --reproducible --zstd -v --add "ostree plymouth" \
+    -f "/usr/lib/modules/${KVER}/initramfs.img"
+chmod 0600 "/usr/lib/modules/${KVER}/initramfs.img"
+
+### 8. Clean up ##############################################################
 dnf5 clean all
 rm -rf /var/log/dnf5.log* /var/lib/dnf

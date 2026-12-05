@@ -5,6 +5,10 @@ widgetStyle=Breeze
 ColorScheme=Afterglow
 AccentColor=139,92,246
 
+[kdeglobals][Sounds]
+Theme=afterglow
+Enable=true
+
 [kdeglobals][Icons]
 Theme=Papirus-Dark
 
@@ -15,13 +19,17 @@ name=afterglow
 Image=Afterglow
 
 [kcminputrc][Mouse]
-cursorTheme=breeze_cursors
+cursorTheme=Afterglow
 
 [kwinrc][org.kde.kdecoration2]
 library=org.kde.breeze
 theme=Breeze
 ButtonsOnLeft=
 ButtonsOnRight=IAX
+# A thin border lets Breeze round all four window corners
+BorderSize=Tiny
+BorderSizeAuto=false
 
 [ksplashrc][KSplash]
-Theme=org.kde.breeze.desktop
+Engine=KSplashQML
+Theme=org.afterglow.desktop

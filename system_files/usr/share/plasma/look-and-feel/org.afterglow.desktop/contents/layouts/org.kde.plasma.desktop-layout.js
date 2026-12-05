@@ -5,9 +5,9 @@
 var desktopsArray = desktopsForActivity(currentActivity());
 for (var j = 0; j < desktopsArray.length; j++) {
     var desk = desktopsArray[j];
-    desk.wallpaperPlugin = "org.kde.image";
-    desk.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
-    desk.writeConfig("Image", "file:///usr/share/wallpapers/Afterglow/");
+    // "Afterglow (living)": the Afterglow wallpaper with a slowly breathing glow that
+    // follows the time of day. Pick "Image" in wallpaper settings for a still picture.
+    desk.wallpaperPlugin = "org.afterglow.living";
 }
 
 var panel = new Panel;
@@ -33,7 +33,7 @@ tasks.currentConfigGroup = ["General"];
 tasks.writeConfig("launchers", [
     "applications:steam.desktop",
     "applications:net.lutris.Lutris.desktop",
-    "applications:org.mozilla.firefox.desktop",
+    "applications:com.brave.Browser.desktop",
     "applications:org.kde.dolphin.desktop",
     "applications:org.kde.konsole.desktop",
     "applications:systemsettings.desktop"
@@ -44,13 +44,23 @@ panel.addWidget("org.kde.plasma.panelspacer");
 if (["ja", "ko", "zh_CN", "zh_TW", "vi", "th", "hi"].indexOf(languageId) != -1) {
     panel.addWidget("org.kde.plasma.kimpanel");
 }
-panel.addWidget("org.kde.plasma.systemtray");
+// Quick Settings (Wi-Fi, Bluetooth, performance, volume, refresh rate) sits before the
+// tray, so the tray doesn't also show its own network/volume/Bluetooth icons (they stay
+// one click away under the tray's arrow).
+panel.addWidget("org.afterglow.quicksettings");
+var trayApplet = panel.addWidget("org.kde.plasma.systemtray");
+var tray = desktopById(trayApplet.readConfig("SystrayContainmentId"));
+if (tray) {
+    tray.currentConfigGroup = ["General"];
+    tray.writeConfig("hiddenItems", ["org.kde.plasma.networkmanagement", "org.kde.plasma.volume",
+                                     "org.kde.plasma.bluetooth", "org.kde.plasma.battery"].join(","));
+}
 
 // Compact two-line clock: fixed small font instead of filling the panel height.
 var clock = panel.addWidget("org.kde.plasma.digitalclock");
 clock.currentConfigGroup = ["Appearance"];
 clock.writeConfig("autoFontAndSize", false);
-clock.writeConfig("fontFamily", "Noto Sans");
+clock.writeConfig("fontFamily", "Inter");
 clock.writeConfig("fontWeight", 500);        // Qt 6 scale: 400 normal, 500 medium
 clock.writeConfig("fontStyleName", "Medium");
 clock.writeConfig("boldText", false);

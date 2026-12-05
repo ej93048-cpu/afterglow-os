@@ -1,0 +1,148 @@
+#!/usr/bin/python3
+"""Back end of the Quick Settings flyout on the taskbar.
+
+    afterglow-quicksettings status                 JSON with everything the flyout shows
+    afterglow-quicksettings wifi on|off
+    afterglow-quicksettings bluetooth on|off
+    afterglow-quicksettings volume <0-150>
+    afterglow-quicksettings mute
+    afterglow-quicksettings profile power-saver|balanced|performance
+    afterglow-quicksettings mode <output> <mode-id>     change a screen's refresh rate
+"""
+import glob
+import json
+import re
+import subprocess
+import sys
+
+NAME_RE = re.compile(r"^[A-Za-z0-9_.\-]+$")
+PPD = ["busctl", "--system", "--json=short"]
+PPD_OBJ = ["net.hadess.PowerProfiles", "/net/hadess/PowerProfiles", "net.hadess.PowerProfiles"]
+
+
+def run(cmd, timeout=6):
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return p.returncode, p.stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return 1, ""
+
+
+def wifi():
+    code, out = run(["nmcli", "-t", "-f", "WIFI", "radio"])
+    enabled = out.strip() == "enabled"
+    ssid, signal = "", 0
+    code, out = run(["nmcli", "-t", "-f", "ACTIVE,SSID,SIGNAL", "device", "wifi"])
+    for line in out.splitlines():
+        parts = line.split(":")
+        if parts[0] == "yes" and len(parts) >= 3:
+            ssid, signal = ":".join(parts[1:-1]), int(parts[-1] or 0)
+    code, out = run(["nmcli", "-t", "-f", "TYPE,STATE", "device"])
+    wired = any(l.startswith("ethernet:connected") for l in out.splitlines())
+    has_wifi = any(l.startswith("wifi:") for l in out.splitlines())
+    return {"available": has_wifi, "enabled": enabled, "ssid": ssid, "signal": signal, "wired": wired}
+
+
+def bluetooth():
+    code, out = run(["bluetoothctl", "show"])
+    if code != 0 or "Controller" not in out:
+        return {"available": False, "powered": False}
+    return {"available": True, "powered": "Powered: yes" in out}
+
+
+def volume():
+    code, out = run(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])
+    m = re.search(r"Volume:\s*([\d.]+)", out)
+    return {"available": bool(m), "level": round(float(m.group(1)) * 100) if m else 0, "muted": "MUTED" in out}
+
+
+def profile():
+    code, out = run(PPD + ["get-property"] + PPD_OBJ + ["ActiveProfile"])
+    try:
+        active = json.loads(out)["data"]
+    except (ValueError, KeyError):
+        return {"available": False, "active": "", "choices": []}
+    code, out = run(PPD + ["get-property"] + PPD_OBJ + ["Profiles"])
+    choices = []
+    try:
+        for p in json.loads(out)["data"]:
+            choices.append(p["Profile"]["data"])
+    except (ValueError, KeyError, TypeError):
+        choices = ["power-saver", "balanced", "performance"]
+    return {"available": True, "active": active, "choices": choices}
+
+
+def displays():
+    code, out = run(["kscreen-doctor", "-j"], timeout=8)
+    try:
+        data = json.loads(out)
+    except ValueError:
+        return []
+    result = []
+    for o in data.get("outputs", []):
+        if not o.get("enabled") or not o.get("connected", True):
+            continue
+        modes = {str(m["id"]): m for m in o.get("modes", [])}
+        cur = modes.get(str(o.get("currentModeId")))
+        if not cur:
+            continue
+        size = (cur["size"]["width"], cur["size"]["height"])
+        rates = {}
+        for mid, m in modes.items():
+            if (m["size"]["width"], m["size"]["height"]) == size:
+                hz = round(m["refreshRate"])
+                # keep one mode per whole-number rate (prefer the current one)
+                if hz not in rates or mid == str(o.get("currentModeId")):
+                    rates[hz] = mid
+        result.append({
+            "name": o["name"],
+            "label": o.get("name"),
+            "width": size[0], "height": size[1],
+            "current": round(cur["refreshRate"]), "currentId": str(o.get("currentModeId")),
+            "rates": [{"hz": hz, "id": mid} for hz, mid in sorted(rates.items(), reverse=True)],
+        })
+    return result
+
+
+def battery():
+    for bat in sorted(glob.glob("/sys/class/power_supply/BAT*")):
+        try:
+            cap = int(open(f"{bat}/capacity").read().strip())
+            status = open(f"{bat}/status").read().strip()
+        except (OSError, ValueError):
+            continue
+        return {"present": True, "percent": cap, "charging": status in ("Charging", "Full")}
+    return {"present": False, "percent": 0, "charging": False}
+
+
+def status():
+    print(json.dumps({"wifi": wifi(), "bluetooth": bluetooth(), "volume": volume(),
+                      "profile": profile(), "displays": displays(), "battery": battery()}))
+
+
+def main():
+    a = sys.argv[1:]
+    if not a or a[0] == "status":
+        status()
+    elif a[0] == "wifi" and a[1:] in (["on"], ["off"]):
+        run(["nmcli", "radio", "wifi", a[1]])
+    elif a[0] == "bluetooth" and a[1:] in (["on"], ["off"]):
+        if a[1] == "on":
+            run(["rfkill", "unblock", "bluetooth"])
+        run(["bluetoothctl", "power", a[1]])
+    elif a[0] == "volume" and len(a) == 2 and a[1].isdigit():
+        level = max(0, min(150, int(a[1])))
+        run(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "0"])
+        run(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f"{level / 100:.2f}"])
+    elif a[0] == "mute":
+        run(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"])
+    elif a[0] == "profile" and len(a) == 2 and a[1] in ("power-saver", "balanced", "performance"):
+        run(["busctl", "--system", "set-property"] + PPD_OBJ + ["ActiveProfile", "s", a[1]])
+    elif a[0] == "mode" and len(a) == 3 and NAME_RE.match(a[1]) and NAME_RE.match(a[2]):
+        run(["kscreen-doctor", f"output.{a[1]}.mode.{a[2]}"], timeout=15)
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

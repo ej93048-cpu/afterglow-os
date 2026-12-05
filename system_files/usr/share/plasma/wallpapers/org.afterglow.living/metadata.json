@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Authors": [{ "Name": "Afterglow OS" }],
+        "Description": "The Afterglow wallpaper, alive: its neon glow slowly breathes and the scene follows the time of day",
+        "EnabledByDefault": true,
+        "Icon": "preferences-desktop-wallpaper",
+        "Id": "org.afterglow.living",
+        "License": "GPL-2.0+",
+        "Name": "Afterglow (living)",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

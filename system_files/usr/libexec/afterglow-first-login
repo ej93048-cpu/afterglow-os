@@ -1,20 +1,36 @@
 #!/usr/bin/bash
-# Runs once per user at their first Plasma login.
-# Fedora's first-boot wizard (plasma-setup) gives new accounts a stock Fedora/Breeze
-# global theme. If that's what this account has, switch it to Afterglow Neon.
-# Accounts still on the old Ed OS theme (pre-rename test builds) are moved over too.
-# Accounts that already picked something else are left alone.
+# Runs at every Plasma login; each step only does something once per account.
+#
+# 1. New accounts: Fedora's first-boot wizard (plasma-setup) gives them a stock Fedora/
+#    Breeze global theme. If that's what this account has, switch it to Afterglow.
+#    Accounts still on the old Ed OS theme (pre-rename test builds) are moved over too.
+#    Accounts that picked something else are left alone.
+# 2. Afterglow accounts made with an older taskbar layout get the current one once
+#    (bump LAYOUT_VERSION when the default layout gains something people should see).
+# 3. The Welcome tour opens at the first login.
 set -u
 
-MARKER="${XDG_CONFIG_HOME:-$HOME/.config}/afterglow-first-login-done"
-[ -e "$MARKER" ] && exit 0
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}"
+MARKER="$CONF/afterglow-first-login-done"
+LAYOUT_FILE="$CONF/afterglow/layout-version"
+LAYOUT_VERSION=2     # 2: Quick Settings, living wallpaper, bigger Welcome
 
 current=$(kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage 2>/dev/null)
-case "$current" in
-    ""|org.fedoraproject.*|org.edos.*|org.kde.breeze.desktop|org.kde.breezedark.desktop|org.kde.breezetwilight.desktop)
-        plasma-apply-lookandfeel --apply org.afterglow.desktop --resetLayout
-        ;;
-esac
+applied=0
+if [ ! -e "$MARKER" ]; then
+    case "$current" in
+        ""|org.fedoraproject.*|org.edos.*|org.kde.breeze.desktop|org.kde.breezedark.desktop|org.kde.breezetwilight.desktop)
+            plasma-apply-lookandfeel --apply org.afterglow.desktop --resetLayout
+            applied=1 ;;
+    esac
+    mkdir -p "$CONF"; touch "$MARKER"
+fi
 
-mkdir -p "$(dirname "$MARKER")"
-touch "$MARKER"
+have=$(cat "$LAYOUT_FILE" 2>/dev/null || echo 0)
+if [ "$applied" = 0 ] && [ "$have" -lt "$LAYOUT_VERSION" ] 2>/dev/null; then
+    current=$(kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage 2>/dev/null)
+    [ "$current" = "org.afterglow.desktop" ] && plasma-apply-lookandfeel --apply org.afterglow.desktop --resetLayout
+fi
+mkdir -p "$(dirname "$LAYOUT_FILE")"; echo "$LAYOUT_VERSION" > "$LAYOUT_FILE"
+
+/usr/bin/afterglow-welcome --first-login &

@@ -1,0 +1,178 @@
+#!/usr/bin/python3
+"""List the VMs and containers running on your Proxmox nodes, for the Start menu's Servers tab.
+
+Reads the nodes from ~/.config/afterglow/servers.json, asks each one over SSH (the same
+key login used for Shut down) what's running and on which IP, then checks which of
+those answer on a web port so the Start menu can offer a Web UI button.
+
+Prints JSON and keeps a copy in ~/.cache/afterglow/services.json, which the Start menu
+shows straight away next time while a fresh scan runs.
+
+Optional, in servers.json:
+    "discovery": false                      turn discovery off
+    "services": { "<name or vmid>": {"webui": "http://...", "hidden": true, "name": "..."} }
+"""
+import concurrent.futures as cf
+import json
+import os
+import re
+import socket
+import ssl
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+CONF = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "afterglow" / "servers.json"
+CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "afterglow" / "services.json"
+HOST_RE = re.compile(r"^[A-Za-z0-9.:\-]+$")
+USER_RE = re.compile(r"^[a-z_][a-z0-9_\-]*$")
+
+# Runs on the Proxmox node (sent over SSH). Lists this node's running guests and their IPs.
+REMOTE = r'''
+import json, subprocess, socket
+def pvesh(path):
+    try:
+        out = subprocess.run(["pvesh", "get", path, "--output-format", "json"],
+                             capture_output=True, text=True, timeout=20).stdout
+        return json.loads(out or "null")
+    except Exception:
+        return None
+node = socket.gethostname()
+guests = []
+for kind in ("lxc", "qemu"):
+    for g in pvesh(f"/nodes/{node}/{kind}") or []:
+        ips = []
+        if g.get("status") == "running":
+            if kind == "lxc":
+                for i in pvesh(f"/nodes/{node}/lxc/{g['vmid']}/interfaces") or []:
+                    ip = (i.get("inet") or "").split("/")[0]
+                    if ip and i.get("name") != "lo": ips.append(ip)
+            else:
+                res = pvesh(f"/nodes/{node}/qemu/{g['vmid']}/agent/network-get-interfaces") or {}
+                for i in res.get("result", []) if isinstance(res, dict) else []:
+                    if i.get("name") == "lo": continue
+                    for a in i.get("ip-addresses", []):
+                        if a.get("ip-address-type") == "ipv4": ips.append(a["ip-address"])
+        guests.append({"vmid": g.get("vmid"), "name": g.get("name") or str(g.get("vmid")),
+                       "kind": "vm" if kind == "qemu" else "lxc", "status": g.get("status"),
+                       "ips": [ip for ip in ips if not ip.startswith(("127.", "169.254.", "172.17."))]})
+print(json.dumps({"node": node, "guests": guests}))
+'''
+
+# Checked in this order; the first that answers like a web server wins.
+WEB_PORTS = [(443, "https"), (80, "http"), (8006, "https"), (8080, "http"), (8443, "https"),
+             (8096, "http"), (8123, "http"), (32400, "http"), (3000, "http"), (9443, "https"),
+             (9000, "http"), (5000, "http"), (8000, "http"), (8081, "http"), (2283, "http"),
+             (5055, "http"), (8989, "http"), (7878, "http"), (9696, "http"), (9091, "http"),
+             (8112, "http"), (3001, "http"), (8920, "https"), (5001, "https"), (7575, "http"),
+             (8090, "http"), (1411, "http"), (8088, "http"), (9090, "http"), (8888, "http"), (8200, "http")]
+
+
+def ask_node(node):
+    user = node.get("sshUser") or "root"
+    host = node.get("host", "")
+    if not HOST_RE.match(host) or not USER_RE.match(user):
+        return node, None, "bad host"
+    try:
+        p = subprocess.run(
+            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", "-o", "StrictHostKeyChecking=accept-new",
+             f"{user}@{host}", "python3", "-"],
+            input=REMOTE, capture_output=True, text=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        return node, None, "timed out"
+    if p.returncode != 0:
+        err = (p.stderr or "").strip().splitlines()
+        msg = err[-1] if err else "ssh failed"
+        if "Permission denied" in msg or "publickey" in msg:
+            msg = f"SSH key login isn't set up. Run: ssh-copy-id {user}@{host}"
+        return node, None, msg
+    try:
+        return node, json.loads(p.stdout.strip().splitlines()[-1]), ""
+    except (ValueError, IndexError):
+        return node, None, "unexpected reply"
+
+
+def web_url(ip):
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    for port, scheme in WEB_PORTS:
+        try:
+            with socket.create_connection((ip, port), timeout=0.6):
+                pass
+        except OSError:
+            continue
+        # Try the usual scheme first, then the other one (e.g. Vaultwarden serves https on 8000).
+        for sch in (scheme, "https" if scheme == "http" else "http"):
+            url = f"{sch}://{ip}" + ("" if (port, sch) in ((443, "https"), (80, "http")) else f":{port}")
+            try:
+                req = urllib.request.Request(url, method="GET", headers={"User-Agent": "afterglow-discover"})
+                with urllib.request.urlopen(req, timeout=2, context=ctx if sch == "https" else None) as r:
+                    if r.status < 500:
+                        return url
+            except urllib.error.HTTPError as e:      # 401/403/404 still means a web UI is there
+                if e.code < 500:
+                    return url
+            except Exception:
+                continue
+    return ""
+
+
+def main():
+    try:
+        conf = json.loads(CONF.read_text())
+    except (OSError, ValueError):
+        conf = {}
+    if conf.get("discovery") is False:
+        out = {"time": time.time(), "services": [], "errors": []}
+        print(json.dumps(out))
+        return
+    overrides = conf.get("services") if isinstance(conf.get("services"), dict) else {}
+    entries = conf.get("servers") if isinstance(conf.get("servers"), list) else []
+    nodes = [s for s in entries if s.get("type") != "service" and s.get("discover", True) is not False]
+    manual_hosts = {s.get("host") for s in entries if s.get("type") == "service"}
+
+    services, errors, seen = [], [], set()
+    with cf.ThreadPoolExecutor(max_workers=8) as pool:
+        for node, data, err in pool.map(ask_node, nodes):
+            if data is None:
+                errors.append({"host": node.get("host"), "name": node.get("name") or node.get("host"), "error": err})
+                continue
+            for g in data["guests"]:
+                key = (data["node"], g["vmid"])
+                if key in seen or g["status"] != "running":
+                    continue
+                seen.add(key)
+                o = overrides.get(str(g["vmid"])) or overrides.get(g["name"]) or {}
+                if o.get("hidden"):
+                    continue
+                ip = g["ips"][0] if g["ips"] else ""
+                if ip in manual_hosts:          # already listed by hand in servers.json
+                    continue
+                services.append({
+                    "name": o.get("name") or g["name"], "type": "service", "discovered": True,
+                    "host": ip, "node": data["node"], "vmid": g["vmid"], "kind": g["kind"],
+                    "role": ("VM" if g["kind"] == "vm" else "Container") + f" {g['vmid']} on {data['node']}",
+                    "webui": o.get("webui", ""),
+                })
+        # Find web UIs for the ones without one set by hand.
+        todo = [s for s in services if s["host"] and not s["webui"]]
+        for s, url in zip(todo, pool.map(lambda s: web_url(s["host"]), todo)):
+            s["webui"] = url
+    services.sort(key=lambda s: s["name"].lower())
+    out = {"time": time.time(), "services": services, "errors": errors}
+    CACHE.parent.mkdir(parents=True, exist_ok=True)
+    CACHE.write_text(json.dumps(out))
+    print(json.dumps(out))
+
+
+if __name__ == "__main__":
+    if "--cached" in sys.argv:
+        try:
+            print(CACHE.read_text())
+        except OSError:
+            print('{"services": [], "errors": []}')
+    else:
+        main()

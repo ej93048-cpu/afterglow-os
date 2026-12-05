@@ -1,15 +1,26 @@
 #!/usr/bin/bash
-# First-boot: add Flathub and install the default launchers/tools system-wide.
+# Install Afterglow OS's default apps from Flathub, system-wide. Runs at every boot but
+# only installs apps it hasn't offered before, so an app added to the list in an
+# update (e.g. Brave) arrives on existing PCs too, and an app you removed stays removed.
 set -euo pipefail
 
-flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+list=/usr/share/afterglow/flatpaks.list
+offered=/var/lib/afterglow/flatpaks-offered
+mkdir -p /var/lib/afterglow
 
 # Strip comments (whole-line and trailing) and blank lines from the list.
-mapfile -t apps < <(sed -e 's/#.*//' -e 's/[[:space:]]*$//' /usr/share/afterglow/flatpaks.list | grep -v '^$')
+mapfile -t apps < <(sed -e 's/#.*//' -e 's/[[:space:]]*$//' "$list" | grep -v '^$')
 
-if (( ${#apps[@]} )); then
-    flatpak install --system --noninteractive --or-update flathub "${apps[@]}"
+# PCs set up before this list was tracked: count what they already have as offered.
+if [ ! -f "$offered" ] && [ -f /var/lib/afterglow/flatpaks-installed ]; then
+    for a in "${apps[@]}"; do flatpak info --system "$a" >/dev/null 2>&1 && echo "$a"; done > "$offered"
 fi
+touch "$offered"
 
-mkdir -p /var/lib/afterglow
-touch /var/lib/afterglow/flatpaks-installed
+new=()
+for a in "${apps[@]}"; do grep -qxF "$a" "$offered" || new+=("$a"); done
+(( ${#new[@]} )) || exit 0
+
+flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install --system --noninteractive --or-update flathub "${new[@]}"
+printf '%s\n' "${new[@]}" >> "$offered"

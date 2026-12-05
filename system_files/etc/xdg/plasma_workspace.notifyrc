@@ -1,0 +1,8 @@
+# Afterglow OS: play the Afterglow chime on login and logout
+[Event/startkde]
+Action=Sound
+Sound=desktop-login
+
+[Event/exitkde]
+Action=Sound
+Sound=desktop-logout

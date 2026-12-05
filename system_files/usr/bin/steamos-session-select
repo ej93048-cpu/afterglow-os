@@ -1,0 +1,7 @@
+#!/usr/bin/bash
+# Called by Steam's "Switch to Desktop". In Afterglow Game Mode it closes Steam, which
+# ends the session and returns to the login screen, where the desktop can be picked.
+case "${1:-}" in
+    plasma|desktop|plasma-wayland|plasma-x11) steam -shutdown ;;
+    *) steam -shutdown ;;
+esac

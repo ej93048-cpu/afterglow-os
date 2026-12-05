@@ -1,0 +1,55 @@
+
+/* ---- Afterglow OS installer theme (appended by scripts/brand-iso.sh) ---- */
+@define-color fedora #8b5cf6;
+@define-color anaconda_bg_color #120f1c;
+
+.logo-sidebar {
+    background-image: url('/usr/share/anaconda/pixmaps/sidebar-bg.png');
+    background-color: #0d0f14;
+    background-size: cover;
+    background-position: 50% 50%;
+    background-repeat: no-repeat;
+}
+.logo {
+    background-image: url('/usr/share/anaconda/pixmaps/sidebar-logo.png');
+    background-position: 50% 36px;
+    background-repeat: no-repeat;
+    background-color: transparent;
+}
+AnacondaSpokeWindow #nav-box {
+    background-color: #120f1c;
+    background-image: url('/usr/share/anaconda/pixmaps/topbar-bg.png');
+    background-size: cover;
+    background-repeat: no-repeat;
+    color: white;
+}
+/* Violet highlights instead of Fedora blue */
+@define-color theme_selected_bg_color #8b5cf6;
+@define-color theme_selected_fg_color #ffffff;
+button.suggested-action, .suggested-action {
+    background-image: none;
+    background-color: #8b5cf6;
+    border-color: #7c3aed;
+    color: #ffffff;
+}
+button.suggested-action:hover { background-color: #9d74f7; }
+progressbar progress, levelbar block.filled {
+    background-image: none;
+    background-color: #8b5cf6;
+    border-color: #7c3aed;
+}
+/* Selections, focus rings, ticks and switches: violet instead of Adwaita blue */
+*:selected, row:selected, .view:selected, treeview.view:selected, flowboxchild:selected,
+iconview:selected, selection, menuitem:hover {
+    background-color: #8b5cf6;
+    color: #ffffff;
+}
+entry:focus, spinbutton:focus, textview:focus { border-color: #8b5cf6; box-shadow: inset 0 0 0 1px #8b5cf6; }
+checkbutton check:checked, radiobutton radio:checked, check:checked, radio:checked {
+    background-image: none;
+    background-color: #8b5cf6;
+    border-color: #7c3aed;
+    color: #ffffff;
+}
+switch:checked { background-image: none; background-color: #8b5cf6; border-color: #7c3aed; }
+scale highlight, scale trough highlight { background-image: none; background-color: #8b5cf6; border-color: #7c3aed; }

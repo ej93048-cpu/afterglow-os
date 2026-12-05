@@ -87,6 +87,10 @@ iso:
 		quay.io/centos-bootc/bootc-image-builder:latest \
 		--type anaconda-iso --rootfs btrfs \
 		$(IMAGE)
+	# Afterglow look for the installer + boot menu (see scripts/brand-iso.sh).
+	sudo podman run --rm --security-opt label=disable \
+		-v ./$(OUT):/output -v "$(CURDIR)":/src:ro \
+		$(IMAGE) /src/scripts/brand-iso.sh /output/bootiso/install.iso
 
 vm:
 	@test -f $(ISO) || { echo "No ISO yet — run 'make iso' first"; exit 1; }

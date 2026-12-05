@@ -1,0 +1,20 @@
+# Afterglow OS window manager defaults
+[org.kde.kdecoration2]
+library=org.kde.breeze
+theme=Breeze
+ButtonsOnLeft=
+ButtonsOnRight=IAX
+# A thin border lets Breeze round all four window corners
+BorderSize=Tiny
+BorderSizeAuto=false
+
+[Plugins]
+# Windows glide in and out instead of the stock zoom
+glideEnabled=true
+scaleEnabled=false
+blurEnabled=true
+contrastEnabled=true
+
+[Effect-blur]
+BlurStrength=12
+NoiseStrength=3

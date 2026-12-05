@@ -1,0 +1,143 @@
+#!/usr/bin/python3
+"""Recently played games for the Start menu's "Jump back in" row.
+
+    afterglow-recent-games                 JSON list, most recent first (Steam + Heroic)
+    afterglow-recent-games --launch steam 1091500
+    afterglow-recent-games --launch heroic <appName> <runner>
+
+Reads Steam's local play history (only installed games; Proton/runtimes skipped) and
+Heroic's (Epic/GOG/Amazon), with their cover art when it's on disk.
+"""
+import glob
+import json
+import os
+import re
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+HOME = Path.home()
+STEAM_DIRS = [HOME / ".local/share/Steam", HOME / ".steam/debian-installation",
+              HOME / ".var/app/com.valvesoftware.Steam/.local/share/Steam"]
+HEROIC = HOME / ".var/app/com.heroicgameslauncher.hgl/config/heroic"
+NOT_GAMES = re.compile(r"Proton|Steam Linux Runtime|Steamworks Common|Steam VR|SteamVR|Redistributable", re.I)
+ID_RE = re.compile(r"^[A-Za-z0-9_.\-]+$")
+
+
+def vdf_values(text, key):
+    return re.findall(r'"%s"\s+"([^"]*)"' % key, text)
+
+
+def steam_games():
+    root = next((d for d in STEAM_DIRS if (d / "steamapps").is_dir()), None)
+    if not root:
+        return []
+    # installed games and their names, across all library folders
+    libraries = {root}
+    try:
+        lf = (root / "steamapps/libraryfolders.vdf").read_text(errors="ignore")
+        libraries |= {Path(p) for p in vdf_values(lf, "path")}
+    except OSError:
+        pass
+    names = {}
+    for lib in libraries:
+        for m in glob.glob(str(lib / "steamapps/appmanifest_*.acf")):
+            try:
+                t = Path(m).read_text(errors="ignore")
+            except OSError:
+                continue
+            appid = (vdf_values(t, "appid") or [""])[0]
+            name = (vdf_values(t, "name") or [""])[0]
+            if appid and name and not NOT_GAMES.search(name):
+                names[appid] = name
+    # last played times (the most recently used Steam account wins)
+    played = {}
+    for cfg in glob.glob(str(root / "userdata/*/config/localconfig.vdf")):
+        try:
+            t = Path(cfg).read_text(errors="ignore")
+        except OSError:
+            continue
+        for appid, ts in re.findall(r'"(\d+)"\s*\{[^{}]*?"LastPlayed"\s*"(\d+)"', t):
+            played[appid] = max(played.get(appid, 0), int(ts))
+    games = []
+    for appid, ts in played.items():
+        if appid in names and ts > 0:
+            games.append({"title": names[appid], "source": "steam", "id": appid, "runner": "",
+                          "lastPlayed": ts, "art": steam_art(root, appid)})
+    return games
+
+
+def steam_art(root, appid):
+    base = root / "appcache/librarycache"
+    for pattern in (f"{appid}/library_600x900*.jpg", f"{appid}/*/library_600x900*.jpg",
+                    f"{appid}_library_600x900.jpg", f"{appid}/header.jpg", f"{appid}/library_header.jpg",
+                    f"{appid}_header.jpg", f"{appid}/*.jpg"):
+        hits = sorted(glob.glob(str(base / pattern)))
+        if hits:
+            return hits[0]
+    return ""
+
+
+def heroic_games():
+    try:
+        stamps = json.loads((HEROIC / "store/timestamp.json").read_text())
+    except (OSError, ValueError):
+        return []
+    titles, runners, covers = {}, {}, {}
+    for runner, fname, key in (("legendary", "legendary_library.json", "library"),
+                               ("gog", "gog_library.json", "games"),
+                               ("nile", "nile_library.json", "library")):
+        try:
+            data = json.loads((HEROIC / "store_cache" / fname).read_text())
+        except (OSError, ValueError):
+            continue
+        items = data.get(key, []) if isinstance(data, dict) else data
+        for g in items if isinstance(items, list) else []:
+            if isinstance(g, dict) and g.get("app_name"):
+                titles[g["app_name"]] = g.get("title") or g["app_name"]
+                runners[g["app_name"]] = g.get("runner") or runner
+    try:   # games added by hand ("sideloaded") in Heroic
+        side = json.loads((HEROIC / "sideload_apps/library.json").read_text())
+        for g in side.get("games", []):
+            titles[g["app_name"]] = g.get("title") or g["app_name"]
+            runners[g["app_name"]] = "sideload"
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    games = []
+    for app, info in stamps.items():
+        if app not in titles or not isinstance(info, dict) or not info.get("lastPlayed"):
+            continue
+        try:
+            ts = datetime.fromisoformat(info["lastPlayed"].replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            continue
+        art = next((str(p) for p in (HEROIC / "icons").glob(f"{app}.*")), "") if (HEROIC / "icons").is_dir() else ""
+        games.append({"title": titles[app], "source": "heroic", "id": app, "runner": runners[app],
+                      "lastPlayed": int(ts), "art": art})
+    return games
+
+
+def launch(source, gid, runner=""):
+    if not ID_RE.match(gid) or (runner and not ID_RE.match(runner)):
+        sys.exit("bad id")
+    if source == "steam":
+        cmd = ["steam", f"steam://rungameid/{gid}"]
+    elif source == "heroic":
+        cmd = ["xdg-open", f"heroic://launch?appName={gid}&runner={runner or 'legendary'}"]
+    else:
+        sys.exit("unknown source")
+    subprocess.Popen(cmd, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def main():
+    if len(sys.argv) >= 4 and sys.argv[1] == "--launch":
+        launch(sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else "")
+        return
+    games = steam_games() + heroic_games()
+    games.sort(key=lambda g: -g["lastPlayed"])
+    print(json.dumps(games[:8]))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,8 @@
+[Sound Theme]
+Name=Afterglow
+Comment=Soft, warm chimes for Afterglow OS
+Inherits=freedesktop
+Directories=stereo
+
+[stereo]
+OutputProfile=stereo

@@ -1,4 +1,5 @@
 # Apps installed from Flathub on first boot (one ID per line).
+com.brave.Browser               # Brave: the default web browser
 com.heroicgameslauncher.hgl     # Epic, GOG and Amazon games
 net.davidotek.pupgui2           # ProtonUp-Qt: install Proton-GE and friends
 com.github.tchx84.Flatseal      # Manage app permissions

@@ -1,0 +1,18 @@
+#!/usr/bin/bash
+# Afterglow Game Mode: Steam's Big Picture running full screen under gamescope, the same
+# way a Steam Deck boots. Choose "Switch to Desktop" in Steam's power menu to go back
+# to the login screen and pick the desktop session.
+export XDG_CURRENT_DESKTOP=gamescope
+export XDG_SESSION_DESKTOP=gamescope
+export STEAM_MULTIPLE_XWAYLANDS=1
+export STEAM_ENABLE_VOLUME_HANDLER=1
+export STEAM_DISABLE_AUDIO_DEVICE_SWITCHING=1
+export SRT_URLOPEN_PREFER_STEAM=1           # links open inside Steam's browser
+export QT_IM_MODULE=steam GTK_IM_MODULE=steam  # Steam's on-screen keyboard
+
+exec gamescope \
+    --steam \
+    --xwayland-count 2 \
+    --adaptive-sync \
+    --hide-cursor-delay 3000 \
+    -- steam -gamepadui -steamos3 -steampal

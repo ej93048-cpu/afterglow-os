@@ -1,0 +1,240 @@
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+
+Kirigami.ApplicationWindow {
+    id: win
+    title: "Welcome to Afterglow OS"
+    width: Kirigami.Units.gridUnit * 38
+    height: Kirigami.Units.gridUnit * 30
+    minimumWidth: Kirigami.Units.gridUnit * 30
+    minimumHeight: Kirigami.Units.gridUnit * 26
+    pageStack.globalToolBar.style: Kirigami.ApplicationHeaderStyle.None
+
+    readonly property color accent: Kirigami.Theme.highlightColor
+    property int page: 0
+    readonly property int pages: 5
+
+    pageStack.initialPage: Kirigami.Page {
+        padding: 0
+
+        // Soft violet glow in the corner, like the wallpaper.
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: Qt.rgba(0.545, 0.361, 0.965, 0.10) }
+                GradientStop { position: 0.6; color: "transparent" }
+            }
+        }
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: Kirigami.Units.gridUnit * 2
+            spacing: Kirigami.Units.largeSpacing * 2
+
+            StackLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                currentIndex: win.page
+
+                // 0 — Hello
+                ColumnLayout {
+                    spacing: Kirigami.Units.largeSpacing * 2
+                    Item { Layout.fillHeight: true }
+                    Kirigami.Icon {
+                        Layout.alignment: Qt.AlignHCenter
+                        source: "afterglow-logo"
+                        implicitWidth: Kirigami.Units.gridUnit * 6
+                        implicitHeight: implicitWidth
+                    }
+                    Kirigami.Heading {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: backend.userName ? "Welcome, " + backend.userName : "Welcome"
+                        level: 1
+                    }
+                    QQC2.Label {
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.maximumWidth: Kirigami.Units.gridUnit * 24
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.Wrap
+                        opacity: 0.75
+                        text: "Afterglow OS is ready to play. Let's take a minute to make it yours: a colour, your games and your servers."
+                    }
+                    Item { Layout.fillHeight: true }
+                }
+
+                // 1 — Accent colour
+                ColumnLayout {
+                    spacing: Kirigami.Units.largeSpacing * 2
+                    Kirigami.Heading { text: "Pick your glow"; level: 2 }
+                    QQC2.Label {
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.75
+                        text: "The accent colour lights up buttons, highlights and the taskbar. It changes as soon as you click."
+                    }
+                    GridLayout {
+                        columns: 3
+                        rowSpacing: Kirigami.Units.largeSpacing * 2
+                        columnSpacing: Kirigami.Units.largeSpacing * 2
+                        Repeater {
+                            model: [
+                                { name: "Afterglow violet", colour: "#8b5cf6" },
+                                { name: "Neon magenta", colour: "#d946ef" },
+                                { name: "Electric blue", colour: "#3b82f6" },
+                                { name: "Cyber teal", colour: "#14b8a6" },
+                                { name: "Sunset amber", colour: "#f59e0b" },
+                                { name: "Rose", colour: "#f43f5e" }
+                            ]
+                            delegate: ColumnLayout {
+                                required property var modelData
+                                spacing: Kirigami.Units.smallSpacing
+                                MouseArea {
+                                    id: swatch
+                                    Layout.alignment: Qt.AlignHCenter
+                                    implicitWidth: Kirigami.Units.gridUnit * 3.2
+                                    implicitHeight: implicitWidth
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: backend.setAccent(modelData.colour)
+                                    Rectangle {
+                                        anchors.centerIn: parent
+                                        width: parent.width * (swatch.containsMouse ? 1.0 : 0.88)
+                                        height: width
+                                        radius: width / 2
+                                        color: modelData.colour
+                                        border.width: Qt.colorEqual(win.accent, modelData.colour) ? 3 : 0
+                                        border.color: "white"
+                                        Behavior on width { NumberAnimation { duration: Kirigami.Units.shortDuration } }
+                                    }
+                                }
+                                QQC2.Label { Layout.alignment: Qt.AlignHCenter; text: modelData.name; font: Kirigami.Theme.smallFont; opacity: 0.8 }
+                            }
+                        }
+                    }
+                    Item { Layout.fillHeight: true }
+                }
+
+                // 2 — Games
+                ColumnLayout {
+                    spacing: Kirigami.Units.largeSpacing * 2
+                    Kirigami.Heading { text: "Your games"; level: 2 }
+                    QQC2.Label {
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.75
+                        text: "Steam is built in. Sign in once and your library is here; games you play show up under \"Jump back in\" in the Start menu."
+                    }
+                    QQC2.Button {
+                        text: "Open Steam to sign in"
+                        icon.name: "steam"
+                        onClicked: backend.openSteam()
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.75
+                        text: "Epic, GOG and Amazon games: open Heroic Games Launcher from the Start menu. For other Proton versions (e.g. Proton-GE), use ProtonUp-Qt."
+                    }
+                    Item { Layout.fillHeight: true }
+                }
+
+                // 3 — Servers
+                ColumnLayout {
+                    spacing: Kirigami.Units.largeSpacing
+                    Kirigami.Heading { text: "Your servers"; level: 2 }
+                    QQC2.Label {
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.75
+                        text: "Got Proxmox at home? Add your nodes and the Start menu's Servers tab shows their status, wakes and shuts them down, and lists the services running on them. Skip this if you don't."
+                    }
+                    Repeater {
+                        model: backend.nodes
+                        delegate: RowLayout {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Kirigami.Icon { source: "network-server"; implicitWidth: Kirigami.Units.iconSizes.smallMedium; implicitHeight: implicitWidth }
+                            QQC2.Label { Layout.fillWidth: true; text: modelData.name + "  ·  " + modelData.host + (modelData.mac ? "  ·  " + modelData.mac : ""); elide: Text.ElideRight }
+                            QQC2.Button { text: "Set up key login"; icon.name: "dialog-password"; onClicked: backend.setupKey(modelData.host) }
+                            QQC2.ToolButton { icon.name: "edit-delete"; onClicked: backend.removeNode(modelData.host)
+                                QQC2.ToolTip.text: "Remove"; QQC2.ToolTip.visible: hovered }
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        QQC2.TextField { id: nName; placeholderText: "Name (pve)"; Layout.preferredWidth: Kirigami.Units.gridUnit * 6 }
+                        QQC2.TextField { id: nHost; placeholderText: "IP address"; Layout.fillWidth: true }
+                        QQC2.TextField { id: nMac; placeholderText: "MAC (for Wake, optional)"; Layout.fillWidth: true }
+                        QQC2.Button {
+                            text: "Add"
+                            icon.name: "list-add"
+                            enabled: nHost.text.length > 0
+                            onClicked: { backend.addNode(nName.text, nHost.text, nMac.text); if (backend.message.indexOf("Added") === 0) { nName.text = ""; nHost.text = ""; nMac.text = ""; } }
+                        }
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        visible: backend.message.length > 0
+                        text: backend.message
+                        wrapMode: Text.Wrap
+                        color: backend.message.indexOf("Added") === 0 ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.neutralTextColor
+                    }
+                    Item { Layout.fillHeight: true }
+                }
+
+                // 4 — Tips
+                ColumnLayout {
+                    spacing: Kirigami.Units.largeSpacing * 1.5
+                    Kirigami.Heading { text: "You're all set"; level: 2 }
+                    Repeater {
+                        model: [
+                            { icon: "afterglow-updates", title: "Afterglow Updates", text: "Tells you when updates are ready. Choose how often it checks in its settings." },
+                            { icon: "configure", title: "Quick Settings", text: "Click the network/volume icons on the taskbar for Wi-Fi, Bluetooth, performance mode and refresh rate." },
+                            { icon: "input-gaming", title: "Jump back in", text: "Your recently played games sit at the top of the Start menu." },
+                            { icon: "preferences-desktop-wallpaper", title: "Living wallpaper", text: "The glow breathes and follows the time of day. Right-click the desktop to change it." }
+                        ]
+                        delegate: RowLayout {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            spacing: Kirigami.Units.largeSpacing
+                            Kirigami.Icon { source: modelData.icon; implicitWidth: Kirigami.Units.iconSizes.medium; implicitHeight: implicitWidth }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 0
+                                QQC2.Label { text: modelData.title; font.weight: Font.DemiBold }
+                                QQC2.Label { Layout.fillWidth: true; text: modelData.text; wrapMode: Text.Wrap; opacity: 0.75 }
+                            }
+                        }
+                    }
+                    Item { Layout.fillHeight: true }
+                }
+            }
+
+            // Navigation
+            RowLayout {
+                Layout.fillWidth: true
+                QQC2.Button {
+                    text: "Back"
+                    icon.name: "go-previous"
+                    visible: win.page > 0
+                    onClicked: win.page--
+                }
+                Item { Layout.fillWidth: true }
+                Row {
+                    spacing: Kirigami.Units.smallSpacing * 1.5
+                    Repeater {
+                        model: win.pages
+                        Rectangle {
+                            required property int index
+                            width: index === win.page ? 18 : 7; height: 7; radius: 3.5
+                            color: index === win.page ? win.accent : Qt.rgba(1, 1, 1, 0.25)
+                            Behavior on width { NumberAnimation { duration: Kirigami.Units.shortDuration } }
+                        }
+                    }
+                }
+                Item { Layout.fillWidth: true }
+                QQC2.Button {
+                    highlighted: true
+                    text: win.page === win.pages - 1 ? "Start playing" : "Next"
+                    icon.name: win.page === win.pages - 1 ? "dialog-ok-apply" : "go-next"
+                    onClicked: win.page === win.pages - 1 ? backend.finish() : win.page++
+                }
+            }
+        }
+    }
+    onClosing: backend.finish()
+}

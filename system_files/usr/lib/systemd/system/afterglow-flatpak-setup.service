@@ -2,7 +2,6 @@
 Description=Install Afterglow OS default apps from Flathub
 Wants=network-online.target
 After=network-online.target
-ConditionPathExists=!/var/lib/afterglow/flatpaks-installed
 
 [Service]
 Type=oneshot

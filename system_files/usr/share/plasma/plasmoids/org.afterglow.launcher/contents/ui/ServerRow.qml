@@ -82,8 +82,9 @@ Rectangle {
                 }
                 PlasmaComponents3.Label {
                     Layout.fillWidth: true
-                    text: (card.server.role ? card.server.role + " · " : "") + card.server.host
-                          + (card.checked ? (card.online ? i18n(" · online") : i18n(" · offline")) : i18n(" · checking…"))
+                    text: (card.server.role ? card.server.role + " · " : "")
+                          + (card.server.host || i18n("no IP address"))
+                          + (card.server.discovered ? "" : card.checked ? (card.online ? i18n(" · online") : i18n(" · offline")) : i18n(" · checking…"))
                     font: Kirigami.Theme.smallFont
                     opacity: 0.65
                     elide: Text.ElideRight
@@ -103,6 +104,8 @@ Rectangle {
                 text: i18n("Web UI")
                 display: PlasmaComponents3.AbstractButton.IconOnly
                 enabled: card.online
+                // Services only get the button when they actually have a web page.
+                visible: !card.isService || !!card.server.webui || Number.isInteger(card.server.port)
                 PlasmaComponents3.ToolTip.text: card.isService ? i18n("Open %1", card.label)
                                                                : i18n("Open Proxmox web interface")
                 PlasmaComponents3.ToolTip.visible: hovered

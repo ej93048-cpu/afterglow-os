@@ -1,0 +1,237 @@
+/*
+ * Quick Settings: one taskbar button (network / volume / battery icons) that opens a
+ * flyout with toggles and sliders. Everything goes through afterglow-quicksettings.
+ */
+import QtQuick
+import QtQuick.Layouts
+import org.kde.plasma.plasmoid
+import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.components as PlasmaComponents3
+import org.kde.plasma.extras as PlasmaExtras
+import org.kde.plasma.plasma5support as P5Support
+import org.kde.kirigami as Kirigami
+import org.kde.kcmutils as KCMUtils
+
+PlasmoidItem {
+    id: root
+
+    readonly property string helper: "/usr/libexec/afterglow-quicksettings"
+    readonly property string statusCommand: helper + " status"
+    property var st: ({ wifi: {}, bluetooth: {}, volume: {}, profile: {}, displays: [], battery: {} })
+    property bool volumeDragging: false
+
+    function refresh() { exec.connectSource(statusCommand) }
+    function act(args) {
+        exec.connectSource(helper + " " + args);
+    }
+
+    switchWidth: Kirigami.Units.gridUnit * 10
+    switchHeight: Kirigami.Units.gridUnit * 10
+    hideOnWindowDeactivate: true
+    toolTipMainText: i18n("Quick Settings")
+    toolTipSubText: netText + (st.volume.available ? " · " + i18n("Volume %1%", st.volume.level) : "")
+                    + (st.battery.present ? " · " + i18n("Battery %1%", st.battery.percent) : "")
+
+    readonly property string netIcon: st.wifi.wired ? "network-wired-activated"
+        : !st.wifi.enabled ? "network-wireless-disconnected"
+        : st.wifi.ssid ? (st.wifi.signal > 75 ? "network-wireless-signal-excellent" : st.wifi.signal > 50 ? "network-wireless-signal-good"
+                          : st.wifi.signal > 25 ? "network-wireless-signal-ok" : "network-wireless-signal-weak")
+        : "network-wireless-disconnected"
+    readonly property string netText: st.wifi.wired ? i18n("Wired") : st.wifi.ssid ? st.wifi.ssid
+        : st.wifi.enabled ? i18n("Not connected") : i18n("Wi-Fi off")
+    readonly property string volIcon: st.volume.muted || st.volume.level === 0 ? "audio-volume-muted"
+        : st.volume.level < 34 ? "audio-volume-low" : st.volume.level < 67 ? "audio-volume-medium" : "audio-volume-high"
+    readonly property string batIcon: {
+        const p = st.battery.percent || 0;
+        const lvl = p >= 90 ? "100" : p >= 70 ? "080" : p >= 50 ? "060" : p >= 30 ? "040" : p >= 15 ? "020" : "010";
+        return "battery-" + lvl + (st.battery.charging ? "-charging" : "");
+    }
+    readonly property var profileNames: ({ "power-saver": i18n("Power saver"), "balanced": i18n("Balanced"), "performance": i18n("Performance") })
+
+    P5Support.DataSource {
+        id: exec
+        engine: "executable"
+        onNewData: (source, data) => {
+            if (source === root.statusCommand) {
+                try { root.st = JSON.parse(data.stdout); } catch (e) {}
+            } else {
+                // an action finished: show its effect
+                root.refresh();
+            }
+            disconnectSource(source);
+        }
+    }
+    Timer { interval: root.expanded ? 3000 : 20000; repeat: true; running: true; triggeredOnStart: true; onTriggered: root.refresh() }
+    onExpandedChanged: if (expanded) refresh()
+
+    compactRepresentation: MouseArea {
+        id: button
+        hoverEnabled: true
+        property bool wasExpanded: false
+        onPressed: wasExpanded = root.expanded
+        onClicked: root.expanded = !wasExpanded
+        Layout.minimumWidth: icons.implicitWidth + Kirigami.Units.largeSpacing * 2
+        Layout.preferredWidth: Layout.minimumWidth
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.topMargin: Kirigami.Units.smallSpacing
+            anchors.bottomMargin: Kirigami.Units.smallSpacing
+            radius: Kirigami.Units.cornerRadius * 2
+            color: Qt.rgba(1, 1, 1, button.containsMouse || root.expanded ? 0.08 : 0)
+            Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
+        }
+        RowLayout {
+            id: icons
+            anchors.centerIn: parent
+            spacing: Kirigami.Units.smallSpacing * 1.5
+            readonly property int size: Kirigami.Units.iconSizes.small
+            Kirigami.Icon { source: root.netIcon; implicitWidth: icons.size; implicitHeight: icons.size }
+            Kirigami.Icon { source: root.volIcon; implicitWidth: icons.size; implicitHeight: icons.size; visible: !!root.st.volume.available }
+            Kirigami.Icon { source: root.batIcon; implicitWidth: icons.size; implicitHeight: icons.size; visible: !!root.st.battery.present }
+        }
+        // Scroll over the button to change the volume, like the stock volume icon.
+        onWheel: wheel => {
+            const step = wheel.angleDelta.y > 0 ? 5 : -5;
+            root.act("volume " + Math.max(0, Math.min(100, (root.st.volume.level || 0) + step)));
+        }
+    }
+
+    fullRepresentation: ColumnLayout {
+        Layout.preferredWidth: Kirigami.Units.gridUnit * 22
+        Layout.minimumWidth: Kirigami.Units.gridUnit * 18
+        spacing: Kirigami.Units.largeSpacing
+
+        GridLayout {
+            Layout.fillWidth: true
+            columns: 2
+            rowSpacing: Kirigami.Units.largeSpacing
+            columnSpacing: Kirigami.Units.largeSpacing
+
+            Tile {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                icon: "network-wireless"
+                title: i18n("Wi-Fi")
+                available: !!root.st.wifi.available
+                on: !!root.st.wifi.enabled && !!root.st.wifi.available
+                subtitle: !root.st.wifi.available ? i18n("No Wi-Fi adapter") : !root.st.wifi.enabled ? i18n("Off")
+                          : root.st.wifi.ssid ? root.st.wifi.ssid : i18n("Not connected")
+                onToggled: root.act("wifi " + (on ? "off" : "on"))
+            }
+            Tile {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                icon: "network-bluetooth"
+                title: i18n("Bluetooth")
+                available: !!root.st.bluetooth.available
+                on: !!root.st.bluetooth.powered
+                subtitle: !root.st.bluetooth.available ? i18n("Not available") : on ? i18n("On") : i18n("Off")
+                onToggled: root.act("bluetooth " + (on ? "off" : "on"))
+            }
+            Tile {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                icon: "speedometer"
+                title: i18n("Performance")
+                available: !!root.st.profile.available
+                on: root.st.profile.active === "performance"
+                subtitle: root.profileNames[root.st.profile.active] || ""
+                // Click cycles: balanced -> performance -> power saver -> balanced
+                onToggled: {
+                    const order = ["balanced", "performance", "power-saver"].filter(p => (root.st.profile.choices || []).indexOf(p) >= 0);
+                    const next = order[(order.indexOf(root.st.profile.active) + 1) % order.length];
+                    if (next) root.act("profile " + next);
+                }
+            }
+            Tile {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                icon: "input-gaming"
+                title: i18n("Big Picture")
+                subtitle: i18n("Steam, controller-friendly")
+                onToggled: {
+                    exec.connectSource("steam steam://open/bigpicture");
+                    root.expanded = false;
+                }
+            }
+        }
+
+        // Volume
+        RowLayout {
+            Layout.fillWidth: true
+            visible: !!root.st.volume.available
+            spacing: Kirigami.Units.smallSpacing
+            PlasmaComponents3.ToolButton {
+                icon.name: root.volIcon
+                onClicked: root.act("mute")
+                PlasmaComponents3.ToolTip.text: root.st.volume.muted ? i18n("Unmute") : i18n("Mute")
+                PlasmaComponents3.ToolTip.visible: hovered
+            }
+            PlasmaComponents3.Slider {
+                id: vol
+                Layout.fillWidth: true
+                from: 0; to: 100; stepSize: 1
+                value: root.st.volume.level || 0
+                onMoved: volTimer.restart()
+                Timer { id: volTimer; interval: 60; onTriggered: root.act("volume " + Math.round(vol.value)) }
+            }
+            PlasmaComponents3.Label {
+                text: Math.round(vol.value) + "%"
+                Layout.minimumWidth: Kirigami.Units.gridUnit * 2
+                horizontalAlignment: Text.AlignRight
+                opacity: 0.8
+            }
+        }
+
+        // Refresh rate per screen (only screens that offer more than one rate)
+        Repeater {
+            model: (root.st.displays || []).filter(d => d.rates.length > 1)
+            delegate: RowLayout {
+                required property var modelData
+                Layout.fillWidth: true
+                Kirigami.Icon { source: "video-display"; implicitWidth: Kirigami.Units.iconSizes.small; implicitHeight: implicitWidth }
+                PlasmaComponents3.Label {
+                    Layout.fillWidth: true
+                    text: i18n("%1 refresh rate", modelData.name)
+                    elide: Text.ElideRight
+                }
+                PlasmaComponents3.ComboBox {
+                    model: modelData.rates.map(r => r.hz + " Hz")
+                    currentIndex: modelData.rates.findIndex(r => r.id === modelData.currentId)
+                    onActivated: index => root.act("mode " + modelData.name + " " + modelData.rates[index].id)
+                }
+            }
+        }
+
+        Kirigami.Separator { Layout.fillWidth: true; opacity: 0.5 }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Kirigami.Icon {
+                visible: !!root.st.battery.present
+                source: root.batIcon
+                implicitWidth: Kirigami.Units.iconSizes.small; implicitHeight: implicitWidth
+            }
+            PlasmaComponents3.Label {
+                visible: !!root.st.battery.present
+                text: (root.st.battery.percent || 0) + "%" + (root.st.battery.charging ? i18n(" · charging") : "")
+                opacity: 0.8
+            }
+            Item { Layout.fillWidth: true }
+            PlasmaComponents3.ToolButton {
+                icon.name: "network-wired"
+                text: i18n("Network")
+                display: PlasmaComponents3.AbstractButton.IconOnly
+                PlasmaComponents3.ToolTip.text: i18n("Network settings")
+                PlasmaComponents3.ToolTip.visible: hovered
+                onClicked: { KCMUtils.KCMLauncher.openSystemSettings("kcm_networkmanagement"); root.expanded = false; }
+            }
+            PlasmaComponents3.ToolButton {
+                icon.name: "configure"
+                text: i18n("All settings")
+                onClicked: { KCMUtils.KCMLauncher.openSystemSettings(""); root.expanded = false; }
+            }
+        }
+    }
+}

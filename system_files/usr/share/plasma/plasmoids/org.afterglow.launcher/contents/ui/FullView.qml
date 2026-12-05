@@ -29,7 +29,7 @@ Item {
                                          ? launcher.runnerModel.modelForRow(0) : null
 
     Layout.preferredWidth: Kirigami.Units.gridUnit * 32
-    Layout.preferredHeight: Kirigami.Units.gridUnit * 34
+    Layout.preferredHeight: Kirigami.Units.gridUnit * 38
     Layout.minimumWidth: Kirigami.Units.gridUnit * 26
     Layout.minimumHeight: Kirigami.Units.gridUnit * 26
 
@@ -47,6 +47,8 @@ Item {
         // Re-read servers.json on every open so edits show up without a re-login;
         // the result handler then refreshes each server's status.
         loadServers();
+        discover();
+        runner.connectSource(recentCommand);
     }
 
     Connections {
@@ -72,6 +74,18 @@ Item {
         function onCentreAnchorChanged() { view.centrePopup() }
     }
 
+    // ── Jump back in: recently played games (Steam + Heroic) ──────────────
+    property var recentGames: []
+    readonly property string recentCommand: "/usr/libexec/afterglow-recent-games"
+    readonly property var gameIdPattern: /^[A-Za-z0-9_.\-]+$/
+    function launchGame(g) {
+        if (!gameIdPattern.test(g.id) || (g.runner && !gameIdPattern.test(g.runner))) return;
+        if (g.source !== "steam" && g.source !== "heroic") return;
+        runner.connectSource("/usr/libexec/afterglow-recent-games --launch " + g.source + " " + g.id
+                             + (g.runner ? " " + g.runner : ""));
+        launcher.expanded = false;
+    }
+
     // ── Servers (optional) ────────────────────────────────────────────────
     // Read from ~/.config/afterglow/servers.json; with no servers the tab says so.
     property var servers: []
@@ -80,11 +94,35 @@ Item {
     readonly property var groupedServers: {
         const isSvc = s => s.type === "service";
         const nodes = servers.filter(s => !isSvc(s));
-        const svcs = servers.filter(isSvc);
+        // Services listed by hand first, then the ones found running on the nodes.
+        const svcs = servers.filter(isSvc).concat(discovered);
         const tag = (list, title) => list.map((s, i) => ({ server: s, heading: i === 0 ? title : "" }));
         return tag(nodes, i18n("Proxmox nodes")).concat(tag(svcs, i18n("Services")));
     }
     property var serverOnline: ({})
+
+    // VMs/containers running on the Proxmox nodes, found by afterglow-discover over SSH.
+    // The last scan is shown at once (--cached) while a fresh one runs in the background.
+    property var discovered: []
+    property var discoveryErrors: []
+    readonly property string discoverCommand: "/usr/libexec/afterglow-discover"
+    readonly property string discoverCachedCommand: "/usr/libexec/afterglow-discover --cached"
+    property bool discovering: false
+    function discover() {
+        if (discovering) return;
+        discovering = true;
+        runner.connectSource(discoverCachedCommand);
+        runner.connectSource(discoverCommand);
+    }
+    function applyDiscovery(stdout) {
+        try {
+            const d = JSON.parse(stdout || "{}");
+            discovered = Array.isArray(d.services) ? d.services : [];
+            discoveryErrors = Array.isArray(d.errors) ? d.errors : [];
+        } catch (e) {
+            console.warn("afterglow-launcher: bad discovery output:", e);
+        }
+    }
     readonly property string loadCommand: "cat \"$HOME/.config/afterglow/servers.json\" 2>/dev/null; true"
 
     readonly property var hostPattern: /^[A-Za-z0-9.:\-]+$/
@@ -176,6 +214,11 @@ Item {
     }
 
     function openWebUi(s) {
+        if (typeof s.webui === "string" && /^https?:\/\//.test(s.webui)) {
+            Qt.openUrlExternally(s.webui);
+            launcher.expanded = false;
+            return;
+        }
         if (!hostPattern.test(s.host)) return;
         Qt.openUrlExternally(s.webui || ("https://" + s.host + ":" + (Number.isInteger(s.port) ? s.port : 8006)));
         launcher.expanded = false;
@@ -186,7 +229,20 @@ Item {
         engine: "executable"
         connectedSources: []
         onNewData: (source, data) => {
-            if (source === view.loadCommand) {
+            if (source === view.recentCommand) {
+                try {
+                    const games = JSON.parse(data.stdout || "[]");
+                    view.recentGames = Array.isArray(games) ? games : [];
+                } catch (e) {
+                    view.recentGames = [];
+                }
+            } else if (source === view.discoverCachedCommand) {
+                // Only fills the list if the fresh scan hasn't already come back.
+                if (view.discovering) view.applyDiscovery(data.stdout);
+            } else if (source === view.discoverCommand) {
+                view.discovering = false;
+                view.applyDiscovery(data.stdout);
+            } else if (source === view.loadCommand) {
                 try {
                     const parsed = JSON.parse(data.stdout || "{}");
                     view.servers = Array.isArray(parsed.servers) ? parsed.servers : [];
@@ -224,6 +280,13 @@ Item {
         repeat: true
         running: view.launcher.expanded && tabs.currentIndex === 2 && !view.searching
         onTriggered: view.refreshServers()
+    }
+    // Look for new/stopped services every minute while the Servers tab is open.
+    Timer {
+        interval: 60000
+        repeat: true
+        running: view.launcher.expanded && tabs.currentIndex === 2 && !view.searching
+        onTriggered: view.discover()
     }
 
     Sessions.SessionManagement { id: session }
@@ -275,9 +338,46 @@ Item {
             Layout.fillHeight: true
             currentIndex: view.searching ? 3 : tabs.currentIndex
 
-            // 0: Pinned
+            // 0: Pinned, with "Jump back in" (recent games) above it
+            ColumnLayout {
+                spacing: Kirigami.Units.smallSpacing
+
+                PlasmaExtras.Heading {
+                    visible: view.recentGames.length > 0
+                    level: 5
+                    text: i18n("JUMP BACK IN")
+                    color: Kirigami.Theme.highlightColor
+                    leftPadding: Kirigami.Units.smallSpacing
+                }
+                ListView {
+                    id: recentRow
+                    visible: view.recentGames.length > 0
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Kirigami.Units.gridUnit * 7.4
+                    orientation: ListView.Horizontal
+                    spacing: Kirigami.Units.largeSpacing
+                    clip: true
+                    model: view.recentGames
+                    boundsBehavior: Flickable.StopAtBounds
+                    delegate: GameCard {
+                        required property var modelData
+                        game: modelData
+                        height: recentRow.height
+                        onActivated: view.launchGame(modelData)
+                    }
+                }
+                Kirigami.Separator {
+                    visible: view.recentGames.length > 0
+                    Layout.fillWidth: true
+                    Layout.topMargin: Kirigami.Units.smallSpacing
+                    Layout.bottomMargin: Kirigami.Units.smallSpacing
+                    opacity: 0.5
+                }
+
             GridView {
                 id: pinnedGrid
+                Layout.fillWidth: true
+                Layout.fillHeight: true
                 clip: true
                 model: view.launcher.favoritesModel
                 readonly property int columns: Math.max(3, Math.floor(width / (Kirigami.Units.gridUnit * 5.5)))
@@ -301,6 +401,7 @@ Item {
                     text: i18n("Nothing pinned yet")
                     explanation: i18n("Right-click an app in All apps to pin it here.")
                 }
+            }
             }
 
             // 1: All apps, A–Z
@@ -353,8 +454,9 @@ Item {
                             Layout.fillWidth: true
                             server: entry.srv
                             isService: entry.srv.type === "service"
-                            online: view.serverOnline[entry.srv.host] === true
-                            checked: view.serverOnline[entry.srv.host] !== undefined
+                            // Discovered services are only listed while running.
+                            online: entry.srv.discovered === true || view.serverOnline[entry.srv.host] === true
+                            checked: entry.srv.discovered === true || view.serverOnline[entry.srv.host] !== undefined
                             canWake: view.macPattern.test(entry.srv.mac || "")
                             canShutdown: entry.srv.type !== "service" && entry.srv.shutdown !== false
                             note: view.serverNotes[entry.srv.host] ? view.serverNotes[entry.srv.host].text : ""
@@ -369,19 +471,37 @@ Item {
                     PlasmaExtras.PlaceholderMessage {
                         anchors.centerIn: parent
                         width: parent.width - Kirigami.Units.gridUnit * 4
-                        visible: view.servers.length === 0
+                        visible: view.servers.length === 0 && view.discovered.length === 0
                         iconName: "network-server-symbolic"
                         text: i18n("No servers are available")
                         explanation: i18n("Add your servers to ~/.config/afterglow/servers.json")
                     }
-                    footer: PlasmaComponents3.Label {
-                        visible: view.servers.length > 0
+                    footer: ColumnLayout {
                         width: serverList.width
-                        topPadding: Kirigami.Units.largeSpacing
-                        horizontalAlignment: Text.AlignHCenter
-                        opacity: 0.6
-                        font: Kirigami.Theme.smallFont
-                        text: i18n("Status refreshes every 15 s · edit ~/.config/afterglow/servers.json")
+                        visible: view.servers.length > 0
+                        spacing: Kirigami.Units.smallSpacing
+                        // Nodes that couldn't be asked for their services (offline nodes are skipped quietly).
+                        Repeater {
+                            model: view.discoveryErrors.filter(e => !/No route|timed out|Connection refused|Connection timed out/.test(e.error))
+                            delegate: PlasmaComponents3.Label {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                Layout.topMargin: Kirigami.Units.smallSpacing
+                                text: i18n("Couldn't list services on %1: %2", modelData.name, modelData.error)
+                                color: Kirigami.Theme.neutralTextColor
+                                font: Kirigami.Theme.smallFont
+                                wrapMode: Text.Wrap
+                            }
+                        }
+                        PlasmaComponents3.Label {
+                            Layout.fillWidth: true
+                            topPadding: Kirigami.Units.largeSpacing
+                            horizontalAlignment: Text.AlignHCenter
+                            opacity: 0.6
+                            font: Kirigami.Theme.smallFont
+                            text: view.discovering ? i18n("Looking for services on your nodes…")
+                                                   : i18n("Status refreshes every 15 s · edit ~/.config/afterglow/servers.json")
+                        }
                     }
                 }
             }

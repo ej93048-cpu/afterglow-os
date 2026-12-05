@@ -1,0 +1,2 @@
+# Show the Afterglow boot splash instead of scrolling text
+kargs = ["rhgb", "quiet", "splash"]

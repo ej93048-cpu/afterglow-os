@@ -1,0 +1,9 @@
+# Afterglow OS: a soft deep-violet glow around windows instead of a black shadow
+[Common]
+ShadowColor=76,29,149
+ShadowSize=ShadowVeryLarge
+ShadowStrength=200
+OutlineEnabled=true
+
+[Windeco]
+TitleAlignment=AlignCenterFullWidth
