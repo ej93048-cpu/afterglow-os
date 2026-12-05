@@ -1,0 +1,14 @@
+[SddmGreeterTheme]
+Name=Afterglow
+Description=Afterglow OS login screen: glass card, glowing avatar ring, breathing violet light
+Author=Afterglow OS
+License=GPL-3.0-or-later
+Type=sddm-theme
+Version=1.0
+Website=https://github.com/ej93048-cpu/afterglow-os
+MainScript=Main.qml
+ConfigFile=theme.conf
+TranslationsDirectory=translations
+Theme-Id=afterglow
+Theme-API=2.0
+QtVersion=6

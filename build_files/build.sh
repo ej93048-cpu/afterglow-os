@@ -29,7 +29,7 @@ systemctl enable afterglow-flatpak-setup.service
 systemctl enable afterglow-update-source.service
 # Afterglow Updates: PyQt6 runs its window; the user timer does the background checks.
 dnf5 install -y python3-pyqt6
-systemctl --global enable afterglow-updates-check.timer
+systemctl --global enable afterglow-updates-check.timer afterglow-notify-sound.service
 
 # Which published image this edition updates from (read by afterglow-update-source
 # and Afterglow Updates).
@@ -66,6 +66,15 @@ dnf5 remove -y plasma-welcome
 for f in /usr/share/applications/mimeapps.list /usr/share/kde-settings/kde-profile/default/xdg/kde-mimeapps.list; do
     test -f "$f" || continue; sed -i 's/org\.mozilla\.firefox\.desktop/com.brave.Browser.desktop/g' "$f"
 done
+
+### 4c. Login screen ########################################################
+# SDDM with the Afterglow theme (/usr/share/sddm/themes/afterglow) instead of KDE's
+# Plasma Login Manager, whose layout can't be themed. Installed PCs switch over with
+# their next update: the display-manager link in /etc follows the image unless changed.
+dnf5 remove -y plasma-login-manager kcm-plasmalogin kde-settings-plasmalogin
+dnf5 install -y sddm sddm-wayland-plasma sddm-kcm
+rm -f /etc/systemd/system/display-manager.service
+systemctl enable sddm.service
 
 ### 5. Desktop theme #########################################################
 # Colours, wallpaper, logo and the "Afterglow Neon" global theme come from system_files/.

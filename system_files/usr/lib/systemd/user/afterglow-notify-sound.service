@@ -1,0 +1,12 @@
+[Unit]
+Description=Afterglow OS: notification sounds for apps without their own (Discord, Steam, browsers)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/libexec/afterglow-notify-sound
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

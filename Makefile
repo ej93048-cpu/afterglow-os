@@ -40,7 +40,8 @@ QEMU := qemu-system-x86_64 \
 	-drive if=pflash,format=raw,file=output/OVMF_VARS.fd \
 	-drive file=$(DISK),if=virtio \
 	-device virtio-vga \
-	-nic user,model=virtio-net-pci
+	-nic user,model=virtio-net-pci \
+	-audiodev pipewire,id=snd0 -device intel-hda -device hda-duplex,audiodev=snd0
 
 # Display: use SPICE (shared clipboard, via spice-vdagent in the guest) when the
 # SPICE viewer is installed (sudo apt install virt-viewer); otherwise plain GTK.
@@ -72,9 +73,9 @@ image:
 		-t $(IMAGE) -t localhost/$(IMAGE_NAME):$(RELEASE) .
 	@echo 'Built $(OS_NAME) $(RELEASE) "$(CODENAME)" ($(VARIANT)) as $(IMAGE)'
 
-# Start the next release: new month -> YY.MM + next codename, same month -> point release.
+# Next version for every change pushed to GitHub; MAJOR=1 also moves to the next codename.
 release:
-	@scripts/bump-release.sh
+	@scripts/bump-release.sh $(if $(filter 1,$(MAJOR)),major)
 
 iso:
 	mkdir -p $(OUT)
