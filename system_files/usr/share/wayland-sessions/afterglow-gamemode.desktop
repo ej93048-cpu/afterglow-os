@@ -1,6 +1,0 @@
-[Desktop Entry]
-Name=Afterglow Game Mode
-Comment=Steam Big Picture, full screen, made for a controller (like a Steam Deck)
-Exec=/usr/bin/afterglow-gamemode-session
-Type=Application
-DesktopNames=gamescope

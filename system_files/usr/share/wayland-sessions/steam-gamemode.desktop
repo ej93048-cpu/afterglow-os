@@ -1,0 +1,9 @@
+# Named steam-gamemode.desktop (not afterglow-...) on purpose: the login screen lists
+# sessions by file name and, with no remembered choice, starts the first one, so the
+# Plasma desktop (plasma.desktop) must sort before Game Mode.
+[Desktop Entry]
+Name=Afterglow Game Mode
+Comment=Steam Big Picture, full screen, made for a controller (like a Steam Deck)
+Exec=/usr/bin/afterglow-gamemode-session
+Type=Application
+DesktopNames=gamescope
