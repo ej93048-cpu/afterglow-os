@@ -1,0 +1,37 @@
+#!/usr/bin/bash
+# Signs the user straight into another session after they sign out: Afterglow Game Mode
+# from the desktop, or back to the desktop from Game Mode. Runs as root through pkexec
+# (afterglow-session calls it); only ever signs in the user who asked.
+#
+#   afterglow-session-switch gamemode | desktop | clear
+#
+# Writes a one-time automatic login for SDDM. It's removed a minute later and at every
+# boot (tmpfiles.d), so a restart always comes back to the normal login screen.
+set -eu
+conf=/etc/sddm.conf.d/zz-afterglow-session-switch.conf
+
+uid="${PKEXEC_UID:-}"
+[ -n "$uid" ] && [ "$uid" -ge 1000 ] || { echo "run this through pkexec as a normal user" >&2; exit 1; }
+user=$(id -nu "$uid")
+
+case "${1:-}" in
+    gamemode) session=steam-gamemode.desktop ;;
+    desktop)  session=plasma.desktop ;;
+    clear)    rm -f "$conf"; exit 0 ;;
+    *) echo "usage: $0 gamemode | desktop | clear" >&2; exit 2 ;;
+esac
+
+mkdir -p /etc/sddm.conf.d
+cat > "$conf" <<EOF
+# Written by afterglow-session-switch: signs $user into $session once, on the
+# next sign-out. Removed again a minute later and at every boot.
+[Autologin]
+User=$user
+Session=$session
+Relogin=true
+EOF
+
+# Clear it once the switch has happened, so a later sign-out shows the login screen.
+systemctl stop afterglow-session-switch-clear.timer 2>/dev/null || true
+systemd-run --quiet --collect --on-active=60 --unit=afterglow-session-switch-clear \
+    /usr/bin/rm -f "$conf" || true

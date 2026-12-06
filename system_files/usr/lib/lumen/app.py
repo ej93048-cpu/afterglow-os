@@ -205,6 +205,9 @@ class Backend(QObject):
     @pyqtSlot()
     def signOut(self): core.sign_out()
 
+    @pyqtSlot()
+    def switchToGameMode(self): core.switch_to_game_mode()
+
     @pyqtProperty(bool, notify=changed)
     def mangohud(self): return self._mangohud
 

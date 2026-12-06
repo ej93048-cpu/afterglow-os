@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "Afterglow OS" }],
+        "Category": "System Information",
+        "Description": "A glowing pill above the taskbar while a game downloads or the OS updates, with progress and speed",
+        "EnabledByDefault": true,
+        "Icon": "download",
+        "Id": "org.afterglow.downloads",
+        "License": "GPL-2.0+",
+        "Name": "Afterglow Downloads",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

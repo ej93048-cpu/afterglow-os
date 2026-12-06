@@ -1,7 +1,8 @@
 /*
- * Afterglow Now Playing: a glowing pill that floats just above the middle of the taskbar
- * while music plays (album art, song, artist, previous / play-pause / next and a
- * progress line), then fades away a few seconds after you pause.
+ * Afterglow Now Playing: a glowing pill just above the taskbar at the bottom right while
+ * music plays, laid out like the download pill: round album art, the song with a progress
+ * bar under it, the artist and "1:23 / 3:45", then previous / play-pause / next. It fades
+ * away a few seconds after you pause. A download pill, when there is one, sits above it.
  *
  * It follows whichever player Plasma's media controls are following (MPRIS): Spotify,
  * Celluloid, Brave / YouTube, and Downtify's web player, which Brave passes on with the
@@ -142,10 +143,10 @@ PlasmoidItem {
         hideOnWindowDeactivate: false
         visible: false
 
-        // Centred on the screen, just above the taskbar.
+        // Bottom right, just above the taskbar (where the download pill goes too).
         readonly property rect screen: Plasmoid.containment ? Plasmoid.containment.screenGeometry : Qt.rect(0, 0, 0, 0)
         readonly property rect avail: Plasmoid.containment ? Plasmoid.containment.availableScreenRect : Qt.rect(0, 0, 0, 0)
-        x: screen.x + avail.x + Math.round((avail.width - width) / 2)
+        x: screen.x + avail.x + avail.width - width - Kirigami.Units.gridUnit + root.glow
         y: screen.y + avail.y + avail.height - height + root.glow - Kirigami.Units.smallSpacing
 
         mainItem: Item {
@@ -208,16 +209,18 @@ PlasmoidItem {
 
                 HoverHandler { id: pillHover }
 
+                // Same layout as the download pill: round art | name, progress bar,
+                // artist and time | controls | x
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: Kirigami.Units.smallSpacing + 1
+                    anchors.leftMargin: Kirigami.Units.smallSpacing + 2
                     anchors.rightMargin: Kirigami.Units.largeSpacing
                     spacing: Kirigami.Units.largeSpacing
 
                     // round album art (the Afterglow disc, spinning while playing, if there's none)
                     Item {
                         id: artBox
-                        Layout.preferredWidth: body.height - 2 * (Kirigami.Units.smallSpacing + 1)
+                        Layout.preferredWidth: body.height - 2 * (Kirigami.Units.smallSpacing + 2)
                         Layout.preferredHeight: Layout.preferredWidth
                         Rectangle {
                             anchors.fill: parent
@@ -260,21 +263,60 @@ PlasmoidItem {
 
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 0
-                        Text {
+                        spacing: 3
+                        RowLayout {
                             Layout.fillWidth: true
-                            text: root.title
-                            color: root.textMain
-                            font.pixelSize: Kirigami.Units.gridUnit * 0.8
-                            font.weight: Font.Medium
-                            elide: Text.ElideRight
+                            spacing: Kirigami.Units.smallSpacing
+                            Text {
+                                Layout.fillWidth: true
+                                text: root.title
+                                color: root.textMain
+                                font.pixelSize: Kirigami.Units.gridUnit * 0.75
+                                font.weight: Font.Medium
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                visible: root.source.length > 0
+                                text: root.source
+                                color: root.lilac
+                                font.pixelSize: Kirigami.Units.gridUnit * 0.6
+                            }
                         }
-                        Text {
+                        // progress bar
+                        Rectangle {
                             Layout.fillWidth: true
-                            text: [root.artist, root.source].filter(s => s).join("  ·  ")
-                            color: root.textDim
-                            font.pixelSize: Kirigami.Units.gridUnit * 0.68
-                            elide: Text.ElideRight
+                            Layout.preferredHeight: 4
+                            radius: 2
+                            color: Qt.rgba(1, 1, 1, 0.12)
+                            Rectangle {
+                                height: parent.height
+                                radius: 2
+                                width: root.hasLength ? parent.width * Math.max(0.02, Math.min(1, root.player.position / root.player.length)) : 0
+                                Behavior on width { NumberAnimation { duration: 900 } }
+                                opacity: root.playing ? 1 : 0.45
+                                gradient: Gradient {
+                                    orientation: Gradient.Horizontal
+                                    GradientStop { position: 0; color: root.violet }
+                                    GradientStop { position: 1; color: root.magenta }
+                                }
+                            }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text {
+                                Layout.fillWidth: true
+                                text: root.artist || (root.playing ? "" : i18n("Paused"))
+                                color: root.textDim
+                                font.pixelSize: Kirigami.Units.gridUnit * 0.62
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                visible: root.hasLength
+                                text: root.hasLength ? root.clock(root.player.position) + " / " + root.clock(root.player.length) : ""
+                                color: root.textDim
+                                font.pixelSize: Kirigami.Units.gridUnit * 0.62
+                                font.features: ({ "tnum": 1 })
+                            }
                         }
                         TapHandler { onTapped: root.raisePlayer() }
                         HoverHandler { cursorShape: root.canRaise ? Qt.PointingHandCursor : Qt.ArrowCursor }
@@ -296,39 +338,36 @@ PlasmoidItem {
                         enabled: !!root.player && root.player.canGoNext
                         onClicked: root.player.Next()
                     }
-                }
 
-                // x: hides the pill until the next song
-                Rectangle {
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.rightMargin: body.radius * 0.3
-                    anchors.topMargin: 2
-                    width: Kirigami.Units.gridUnit * 0.8; height: width; radius: width / 2
-                    color: closeHover.hovered ? root.violet : "#2b2740"
-                    opacity: pillHover.hovered ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
-                    Kirigami.Icon { anchors.centerIn: parent; width: parent.width * 0.7; height: width; source: "window-close"; color: root.textMain; isMask: true }
-                    HoverHandler { id: closeHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: root.dismissed = root.trackKey }
-                }
-
-                // progress line along the bottom edge, magenta into violet
-                Rectangle {
-                    anchors.left: parent.left
-                    anchors.bottom: parent.bottom
-                    height: 2
-                    visible: !!root.player && root.player.length > 0
-                    width: visible ? parent.width * Math.min(1, root.player.position / root.player.length) : 0
-                    Behavior on width { NumberAnimation { duration: 900 } }
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: root.magenta }
-                        GradientStop { position: 1; color: root.violet }
+                    // x: hides the pill until the next song
+                    Rectangle {
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 1.2
+                        Layout.preferredHeight: Layout.preferredWidth
+                        radius: width / 2
+                        color: closeHover.hovered ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
+                        opacity: pillHover.hovered ? 1 : 0.5
+                        Kirigami.Icon {
+                            anchors.centerIn: parent
+                            width: parent.width * 0.6; height: width
+                            source: "window-close-symbolic"
+                            color: root.textMain
+                            isMask: true
+                        }
+                        HoverHandler { id: closeHover; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: root.dismissed = root.trackKey }
                     }
                 }
             }
         }
+    }
+
+    readonly property bool hasLength: !!player && player.length > 0
+    // MPRIS times are in microseconds: 3:07, or 1:02:45 for long ones
+    function clock(us) {
+        const s = Math.max(0, Math.floor(us / 1e6));
+        const two = n => (n < 10 ? "0" : "") + n;
+        return s >= 3600 ? Math.floor(s / 3600) + ":" + two(Math.floor(s / 60) % 60) + ":" + two(s % 60)
+                         : Math.floor(s / 60) + ":" + two(s % 60);
     }
 
     readonly property bool canRaise: !!player && player.canRaise

@@ -69,9 +69,10 @@ Kirigami.ScrollablePage {
         SettingRow {
             title: "Play like a console"
             description: "Afterglow Game Mode runs Steam's Big Picture full screen, made for a controller, "
-                       + "like a Steam Deck. To start it, sign out and pick “Afterglow Game Mode” on the "
-                       + "login screen. To come back, choose Switch to Desktop in Steam's power menu."
-            QQC2.Button { text: "Sign out…"; icon.name: "system-log-out"; onClicked: backend.signOut() }
+                       + "like a Steam Deck. Switching signs you out (open apps close) and straight into it; "
+                       + "Quick Settings has the same Game Mode button. To come back, choose Switch to "
+                       + "Desktop in Steam's power menu."
+            QQC2.Button { text: "Switch to Game Mode"; icon.name: "input-gaming"; onClicked: backend.switchToGameMode() }
         }
 
         Kirigami.Heading { text: "Performance overlay"; level: 4; Layout.topMargin: Kirigami.Units.largeSpacing }

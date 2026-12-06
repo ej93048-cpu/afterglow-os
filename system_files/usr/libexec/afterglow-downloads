@@ -1,0 +1,133 @@
+#!/usr/bin/python3
+"""What's downloading right now, for the download pill above the taskbar.
+
+    afterglow-downloads        JSON: {"downloads": [{id, source, name, done, total, paused, art}]}
+
+Steam: games being installed or updated, from each library's appmanifest files (state
+and sizes) plus what has landed in steamapps/downloading so far, which grows live.
+Afterglow OS: an update being downloaded or installed (rpm-ostree busy), no size.
+"""
+import glob
+import json
+import os
+import re
+import subprocess
+from pathlib import Path
+
+HOME = Path.home()
+STEAM_DIRS = [HOME / ".local/share/Steam", HOME / ".steam/debian-installation",
+              HOME / ".var/app/com.valvesoftware.Steam/.local/share/Steam"]
+NOT_GAMES = re.compile(r"Proton|Steam Linux Runtime|Steamworks Common|Redistributable", re.I)
+
+# Steam's app state flags
+UPDATE_RUNNING, UPDATE_PAUSED, UPDATE_STARTED = 256, 512, 1024
+
+
+def vdf(text, key):
+    m = re.search(r'"%s"\s+"([^"]*)"' % key, text)
+    return m.group(1) if m else ""
+
+
+def disk_used(folder):
+    """Bytes actually written under a folder (blocks, so pre-allocated space doesn't count)."""
+    total = 0
+    for dirpath, _, files in os.walk(folder):
+        for f in files:
+            try:
+                total += os.lstat(os.path.join(dirpath, f)).st_blocks * 512
+            except OSError:
+                pass
+    return total
+
+
+def steam_art(root, appid):
+    base = root / "appcache/librarycache"
+    for pattern in (f"{appid}/library_600x900*.jpg", f"{appid}/*/library_600x900*.jpg",
+                    f"{appid}_library_600x900.jpg", f"{appid}/header.jpg", f"{appid}/library_header.jpg",
+                    f"{appid}_header.jpg", f"{appid}/*.jpg"):
+        hits = sorted(glob.glob(str(base / pattern)))
+        if hits:
+            return hits[0]
+    return ""
+
+
+def steam():
+    root = next((d for d in STEAM_DIRS if (d / "steamapps").is_dir()), None)
+    if not root:
+        return []
+    libraries = {root}
+    try:
+        lf = (root / "steamapps/libraryfolders.vdf").read_text(errors="ignore")
+        libraries |= {Path(p) for p in re.findall(r'"path"\s+"([^"]*)"', lf)}
+    except OSError:
+        pass
+    out = []
+    for lib in libraries:
+        for manifest in glob.glob(str(lib / "steamapps/appmanifest_*.acf")):
+            try:
+                t = Path(manifest).read_text(errors="ignore")
+            except OSError:
+                continue
+            try:
+                flags = int(vdf(t, "StateFlags") or 0)
+            except ValueError:
+                continue
+            if not flags & (UPDATE_RUNNING | UPDATE_STARTED | UPDATE_PAUSED):
+                continue
+            appid, name = vdf(t, "appid"), vdf(t, "name")
+            if not appid or NOT_GAMES.search(name):
+                continue
+            try:
+                total = int(vdf(t, "BytesToDownload") or 0)
+                done = int(vdf(t, "BytesDownloaded") or 0)
+            except ValueError:
+                total = done = 0
+            if total and done >= total:
+                continue
+            # Steam only rewrites the manifest now and then; the download folder is live.
+            live = lib / "steamapps/downloading" / appid
+            if live.is_dir():
+                done = max(done, min(disk_used(live), total or 1 << 62))
+            out.append({
+                "id": "steam-" + appid,
+                "source": "steam",
+                "name": name or "Steam game",
+                "done": done,
+                "total": total,
+                "paused": bool(flags & UPDATE_PAUSED) and not flags & UPDATE_RUNNING,
+                "art": steam_art(root, appid),
+            })
+    return out
+
+
+def os_update():
+    """An Afterglow OS update in progress (rpm-ostree working), if any."""
+    try:
+        r = subprocess.run(["busctl", "--system", "get-property", "org.projectatomic.rpmostree1",
+                            "/org/projectatomic/rpmostree1/Sysroot", "org.projectatomic.rpmostree1.Sysroot",
+                            "ActiveTransaction"], capture_output=True, text=True, timeout=3)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    # (sss) "method" "sender" "path": empty strings when idle
+    parts = re.findall(r'"([^"]*)"', r.stdout)
+    if r.returncode != 0 or not parts or not parts[0]:
+        return []
+    method = parts[0].lower()
+    if not any(w in method for w in ("upgrade", "deploy", "rebase", "update")):
+        return []
+    return [{"id": "os", "source": "os", "name": "Afterglow OS update", "done": 0, "total": 0,
+             "paused": False, "art": ""}]
+
+
+def main():
+    downloads = []
+    for find in (os_update, steam):
+        try:
+            downloads += find()
+        except Exception:      # one source failing never hides the others
+            pass
+    print(json.dumps({"downloads": downloads}))
+
+
+if __name__ == "__main__":
+    main()

@@ -49,6 +49,10 @@ panel.addWidget("org.afterglow.nowplaying");
 // its battery runs low.
 panel.addWidget("org.afterglow.controllers");
 
+// Downloads: also no room on the taskbar; a pill at the bottom right while a game
+// downloads in Steam or an OS update is on its way.
+panel.addWidget("org.afterglow.downloads");
+
 if (["ja", "ko", "zh_CN", "zh_TW", "vi", "th", "hi"].indexOf(languageId) != -1) {
     panel.addWidget("org.kde.plasma.kimpanel");
 }

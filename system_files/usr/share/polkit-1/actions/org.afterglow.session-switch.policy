@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Afterglow OS</vendor>
+  <!-- Whoever is at the PC can switch their own session between the desktop and
+       Game Mode: it only signs that same user back in, once. -->
+  <action id="org.afterglow.session-switch">
+    <description>Switch between the desktop and Game Mode</description>
+    <message>Authentication is required to switch between the desktop and Game Mode</message>
+    <icon_name>input-gaming</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/afterglow-session-switch</annotate>
+  </action>
+</policyconfig>

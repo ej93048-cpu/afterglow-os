@@ -273,6 +273,11 @@ def sign_out():
                       "/LogoutPrompt", "org.kde.LogoutPrompt.promptLogout"], start_new_session=True)
 
 
+def switch_to_game_mode():
+    """Sign out and straight back in to Afterglow Game Mode (afterglow-session)."""
+    subprocess.Popen(["afterglow-session", "gamemode"], start_new_session=True)
+
+
 # ---------------------------------------------------------------- MangoHud
 def mangohud_enabled():
     try:

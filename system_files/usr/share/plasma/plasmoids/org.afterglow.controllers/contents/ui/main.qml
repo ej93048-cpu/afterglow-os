@@ -4,7 +4,7 @@
  * or its battery runs low (amber, at the level chosen in Afterglow Controllers).
  *
  * Controllers and batteries come from `afterglow-controllers --json`, read every few
- * seconds. When Now Playing's pill is up, this one sits just above it. Clicking the pill
+ * seconds. Clicking the pill
  * opens Afterglow Controllers; it can be turned off there.
  *
  * The widget itself takes no room on the taskbar; the pill is its own small window.
@@ -16,7 +16,6 @@ import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasma5support as P5Support
 import org.kde.kirigami as Kirigami
-import org.kde.plasma.private.mpris as Mpris
 
 PlasmoidItem {
     id: root
@@ -32,7 +31,6 @@ PlasmoidItem {
     readonly property int glow: 14
     readonly property int pillW: Kirigami.Units.gridUnit * 15
     readonly property int pillH: Kirigami.Units.gridUnit * 2.4
-    readonly property int nowPlayingH: Kirigami.Units.gridUnit * 3     // Now Playing's pill
 
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     preferredRepresentation: compactRepresentation
@@ -112,12 +110,6 @@ PlasmoidItem {
         }
     }
 
-    // Sit above Now Playing's pill while music plays (it's in the same spot).
-    Mpris.Mpris2Model { id: mpris }
-    readonly property bool musicUp: !!mpris.currentPlayer
-                                    && mpris.currentPlayer.playbackStatus === Mpris.PlaybackStatus.Playing
-                                    && !!mpris.currentPlayer.track
-
     // ------------------------------------------------------------------ the pill
     PlasmaCore.Dialog {
         id: pill
@@ -132,7 +124,6 @@ PlasmoidItem {
         readonly property rect avail: Plasmoid.containment ? Plasmoid.containment.availableScreenRect : Qt.rect(0, 0, 0, 0)
         x: screen.x + avail.x + Math.round((avail.width - width) / 2)
         y: screen.y + avail.y + avail.height - height + root.glow - Kirigami.Units.smallSpacing
-           - (root.musicUp ? root.nowPlayingH + Kirigami.Units.largeSpacing : 0)
 
         mainItem: Item {
             id: frame

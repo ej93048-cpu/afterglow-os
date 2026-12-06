@@ -147,12 +147,39 @@ PlasmoidItem {
             Tile {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
-                icon: "input-gaming"
+                icon: "view-fullscreen"
                 title: i18n("Big Picture")
                 subtitle: i18n("Steam, controller-friendly")
                 onToggled: {
                     exec.connectSource("steam steam://open/bigpicture");
                     root.expanded = false;
+                }
+            }
+            // Switch to Afterglow Game Mode (signs out and straight back in to it).
+            // Asks for a second click first, because open apps close.
+            Tile {
+                id: gameModeTile
+                Layout.fillWidth: true
+                Layout.columnSpan: 2
+                property bool confirming: false
+                icon: "input-gaming"
+                title: confirming ? i18n("Click again to switch") : i18n("Game Mode")
+                subtitle: confirming ? i18n("Open apps will close") : i18n("Switch to Steam, full screen, for a controller")
+                on: confirming
+                onToggled: {
+                    if (!confirming) {
+                        confirming = true;
+                        confirmTimer.restart();
+                        return;
+                    }
+                    confirming = false;
+                    root.expanded = false;
+                    exec.connectSource("afterglow-session gamemode");
+                }
+                Timer { id: confirmTimer; interval: 4000; onTriggered: gameModeTile.confirming = false }
+                Connections {
+                    target: root
+                    function onExpandedChanged() { if (!root.expanded) gameModeTile.confirming = false; }
                 }
             }
         }

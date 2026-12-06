@@ -19,24 +19,28 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
 
 - **Base:** Universal Blue `kinoite-main` (Fedora KDE Plasma 6, codecs included)
 - **Gaming:** Steam, Gamescope, GameMode, MangoHud, vkBasalt, GOverlay, Lutris, 32-bit Mesa/Vulkan,
-  and an **Afterglow Game Mode** session (Steam Big Picture, full screen, for a controller)
+  and an **Afterglow Game Mode** session (Steam Big Picture, full screen, for a controller), one click
+  away in Quick Settings; Steam's "Switch to Desktop" goes straight back to the desktop
 - **First boot:** Brave, Discord, Heroic Games Launcher, ProtonUp-Qt and Flatseal from Flathub
 - **Tuning:** split-lock mitigation off, high `vm.max_map_count`, low swappiness, and no crackling sound
   in Windows games or over HDMI/DisplayPort (bigger audio buffers just where they're needed), and
   quick shutdowns (a game that won't close is stopped after 10 s instead of holding things up for a minute)
 - **Desktop:** Afterglow Neon theme, centered floating taskbar, custom Start menu with a Servers tab (right-click an app to pin it to Start or the taskbar)
   (`~/.config/afterglow/servers.json`: status, web UI, SSH, wake and shut down), Quick Settings
-- **Look and sound:** Afterglow login screen (SDDM: wallpaper with a frosted sign-in panel, on the main monitor only), boot splash, installer, cursors, violet folders,
+- **Look and sound:** Afterglow login screen (SDDM: wallpaper with a frosted sign-in panel, on the main monitor only)
+  and a matching lock screen, boot splash, installer, cursors, violet folders,
   and Afterglow notification sounds for every app (Discord included)
-- **Now Playing:** a glowing pill above the taskbar while music plays (art, song, controls), for
-  Spotify, Downtify, YouTube and any other player; fades away when you pause
+- **Now Playing:** a glowing pill at the bottom right while music plays (art, song, progress and
+  time, controls), for Spotify, Downtify, YouTube and any other player; fades away when you pause
 - **Afterglow Welcome:** first-run setup: accent colour, Steam sign-in and your servers
 - **Afterglow Controllers:** connected controllers and their batteries, Bluetooth pairing with
   tips for PlayStation, Xbox, 8BitDo and Switch pads, and a shortcut to Steam's button remapping;
   a pill above the taskbar when a controller connects or runs low
+- **Downloads:** a pill at the bottom right while a Steam game downloads or an OS update is on its
+  way: cover art, progress, speed and time left, then "Ready to play"
 - **Afterglow Updates:** OS and app updates in one place, with a taskbar icon that appears when
   something is waiting; installed PCs follow the images published by GitHub Actions
-- **Branding:** shows as "Afterglow OS 27.01.2 (Byzantium)", imagined by Jones Tech (`ID` and `VERSION_ID` stay Fedora's for compatibility)
+- **Branding:** shows as "Afterglow OS 27.01.3 (Byzantium)", imagined by Jones Tech (`ID` and `VERSION_ID` stay Fedora's for compatibility)
 - **NVIDIA edition:** open kernel driver (RTX 20-series and newer, incl. RTX 50) built in
 
 ## Build
@@ -72,7 +76,7 @@ or `YY.MM` in a new month. Only major releases get a new codename: `make release
    Afterglow wallpapers, the codename under the branding, and an optional Afterglow Update Server
    for your own network (local mirror, approve updates, dashboard of your PCs)
 8. After 27.01: automatic VM test of every build in CI, a one-click rollback in Afterglow Updates,
-   and a desktop Game Mode toggle in Quick Settings
+   and ~~a desktop Game Mode toggle in Quick Settings~~ (27.01.3)
 9. ~~A built-in fix for crackling game audio~~ (26.12.5). ~~Smaller updates~~ (26.12.6: the image is
    split into ~96 layers grouped by package, so an update only downloads the packages that changed;
    the first update after 26.12.6 is still a full download). Also planned:

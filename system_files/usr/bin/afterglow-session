@@ -1,0 +1,21 @@
+#!/usr/bin/bash
+# Switch between the Plasma desktop and Afterglow Game Mode without the login screen.
+#
+#   afterglow-session gamemode     from the desktop (Quick Settings' Game Mode tile)
+#   afterglow-session desktop      from Game Mode (Steam's "Switch to Desktop")
+#
+# Open apps close, the same as signing out.
+set -u
+target="${1:-}"
+case "$target" in
+    gamemode|desktop) ;;
+    *) echo "usage: afterglow-session gamemode | desktop" >&2; exit 2 ;;
+esac
+
+pkexec /usr/libexec/afterglow-session-switch "$target" || exit 1
+
+if [ "${XDG_CURRENT_DESKTOP:-}" = gamescope ]; then
+    steam -shutdown            # ends the Game Mode session
+else
+    qdbus-qt6 org.kde.Shutdown /Shutdown org.kde.Shutdown.logout
+fi
