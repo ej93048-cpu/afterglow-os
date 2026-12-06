@@ -41,6 +41,10 @@ tasks.writeConfig("launchers", [
 
 panel.addWidget("org.kde.plasma.panelspacer");
 
+// Now Playing: takes no room on the taskbar; while music plays it shows a glowing pill
+// centred just above it.
+panel.addWidget("org.afterglow.nowplaying");
+
 if (["ja", "ko", "zh_CN", "zh_TW", "vi", "th", "hi"].indexOf(languageId) != -1) {
     panel.addWidget("org.kde.plasma.kimpanel");
 }

@@ -26,10 +26,12 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
   (`~/.config/afterglow/servers.json`: status, web UI, SSH, wake and shut down), Quick Settings
 - **Look and sound:** Afterglow login screen (SDDM), boot splash, installer, cursors, violet folders,
   and Afterglow notification sounds for every app (Discord included)
+- **Now Playing:** a glowing pill above the taskbar while music plays (art, song, controls), for
+  Spotify, Downtify, YouTube and any other player; fades away when you pause
 - **Afterglow Welcome:** first-run setup: accent colour, Steam sign-in and your servers
 - **Afterglow Updates:** OS and app updates in one place, with a taskbar icon that appears when
   something is waiting; installed PCs follow the images published by GitHub Actions
-- **Branding:** shows as "Afterglow OS 26.12.3 (Amethyst)" (`ID` and `VERSION_ID` stay Fedora's for compatibility)
+- **Branding:** shows as "Afterglow OS 26.12.4 (Amethyst)" (`ID` and `VERSION_ID` stay Fedora's for compatibility)
 - **NVIDIA edition:** open kernel driver (RTX 20-series and newer, incl. RTX 50) built in
 
 ## Build
