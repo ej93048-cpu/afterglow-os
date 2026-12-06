@@ -22,10 +22,11 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
   and an **Afterglow Game Mode** session (Steam Big Picture, full screen, for a controller)
 - **First boot:** Brave, Discord, Heroic Games Launcher, ProtonUp-Qt and Flatseal from Flathub
 - **Tuning:** split-lock mitigation off, high `vm.max_map_count`, low swappiness, and no crackling sound
-  in Windows games or over HDMI/DisplayPort (bigger audio buffers just where they're needed)
+  in Windows games or over HDMI/DisplayPort (bigger audio buffers just where they're needed), and
+  quick shutdowns (a game that won't close is stopped after 10 s instead of holding things up for a minute)
 - **Desktop:** Afterglow Neon theme, centered floating taskbar, custom Start menu with a Servers tab (right-click an app to pin it to Start or the taskbar)
   (`~/.config/afterglow/servers.json`: status, web UI, SSH, wake and shut down), Quick Settings
-- **Look and sound:** Afterglow login screen (SDDM), boot splash, installer, cursors, violet folders,
+- **Look and sound:** Afterglow login screen (SDDM: wallpaper with a frosted sign-in panel, on the main monitor only), boot splash, installer, cursors, violet folders,
   and Afterglow notification sounds for every app (Discord included)
 - **Now Playing:** a glowing pill above the taskbar while music plays (art, song, controls), for
   Spotify, Downtify, YouTube and any other player; fades away when you pause
@@ -35,7 +36,7 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
   a pill above the taskbar when a controller connects or runs low
 - **Afterglow Updates:** OS and app updates in one place, with a taskbar icon that appears when
   something is waiting; installed PCs follow the images published by GitHub Actions
-- **Branding:** shows as "Afterglow OS 27.01.1 (Byzantium)", imagined by Jones Tech (`ID` and `VERSION_ID` stay Fedora's for compatibility)
+- **Branding:** shows as "Afterglow OS 27.01.2 (Byzantium)", imagined by Jones Tech (`ID` and `VERSION_ID` stay Fedora's for compatibility)
 - **NVIDIA edition:** open kernel driver (RTX 20-series and newer, incl. RTX 50) built in
 
 ## Build
