@@ -62,6 +62,12 @@ Kirigami.ApplicationWindow {
                         text: "Afterglow OS is ready to play. Let's take a minute to make it yours: a colour, your games and your servers."
                     }
                     Item { Layout.fillHeight: true }
+                    QQC2.Label {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: "Imagined by Jones Tech"
+                        font: Kirigami.Theme.smallFont
+                        opacity: 0.45
+                    }
                 }
 
                 // 1 — Accent colour

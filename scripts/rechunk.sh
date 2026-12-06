@@ -30,7 +30,7 @@ if [ "$(id -u)" != 0 ]; then
     exit 1
 fi
 
-args=(--bootc --format-version=1 --max-layers "$MAX_LAYERS" --from "$IMAGE" --output "$OUTPUT")
+args=(--bootc --format-version=1 --max-layers "$MAX_LAYERS" --from "$IMAGE")
 if [ -n "$PREVIOUS" ]; then
     # Only a previous image split by rpm-ostree carries its layer plan (the
     # "ostree.components" annotation on each layer).
@@ -51,13 +51,19 @@ fi
 case "$OUTPUT" in
     oci:*)
         # rpm-ostree writes into an existing OCI layout: start with an empty one.
-        dir="${OUTPUT#oci:}"; dir="${dir%%:*}"
+        dir="${OUTPUT#oci:}"; tag=""
+        case "$dir" in *:*) tag=":${dir#*:}"; dir="${dir%%:*}" ;; esac
         mkdir -p "$dir"
         [ -f "$dir/index.json" ] || {
             echo '{"imageLayoutVersion": "1.0.0"}' > "$dir/oci-layout"
             echo '{"schemaVersion": 2, "manifests": []}' > "$dir/index.json"
         }
-        mounts+=(-v "$dir:$dir")
+        # Mounted at a fixed path: inside the image /mnt (and /var/mnt) don't exist.
+        mounts+=(-v "$dir:/rechunk-out")
+        args+=(--output "oci:/rechunk-out$tag")
+        ;;
+    *)
+        args+=(--output "$OUTPUT")
         ;;
 esac
 

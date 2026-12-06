@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Afterglow Controllers
+GenericName=Game Controllers
+Comment=Pair controllers, check their batteries and set up buttons
+Exec=afterglow-controllers
+Icon=afterglow-controllers
+Categories=Game;Settings;HardwareSettings;
+Keywords=controller;gamepad;joystick;dualsense;xbox;8bitdo;bluetooth;battery;pair;
+StartupNotify=true

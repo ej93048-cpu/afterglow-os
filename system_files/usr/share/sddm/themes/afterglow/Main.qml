@@ -471,13 +471,24 @@ Rectangle {
                 sourceSize: Qt.size(64, 64)
                 smooth: true
             }
-            Text {
+            Column {
                 anchors.verticalCenter: parent.verticalCenter
-                text: "AFTERGLOW OS"
-                color: "white"
-                font.family: root.fontFamily
-                font.pixelSize: 13 * root.u
-                font.letterSpacing: 4 * root.u
+                spacing: 2 * root.u
+                Text {
+                    text: "AFTERGLOW OS"
+                    color: "white"
+                    font.family: root.fontFamily
+                    font.pixelSize: 13 * root.u
+                    font.letterSpacing: 4 * root.u
+                }
+                Text {
+                    text: "Imagined by Jones Tech"
+                    color: "white"
+                    opacity: 0.7
+                    font.family: root.fontFamily
+                    font.pixelSize: 10 * root.u
+                    font.letterSpacing: 1 * root.u
+                }
             }
         }
 

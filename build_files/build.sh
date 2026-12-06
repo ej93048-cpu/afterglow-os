@@ -50,6 +50,8 @@ sed -i \
     -e "s/^VARIANT_ID=.*/VARIANT_ID=${OS_ID}/" \
     -e "s/^DEFAULT_HOSTNAME=.*/DEFAULT_HOSTNAME=\"${OS_ID}\"/" \
     -e "s/^ANSI_COLOR=.*/ANSI_COLOR=\"0;38;2;139;92;246\"/" \
+    -e "s|^HOME_URL=.*|HOME_URL=\"${OS_HOME_URL}\"|" \
+    -e "s|^BUG_REPORT_URL=.*|BUG_REPORT_URL=\"${OS_HOME_URL}/issues\"|" \
     /usr/lib/os-release
 grep -q '^VARIANT_ID=' /usr/lib/os-release || echo "VARIANT_ID=${OS_ID}" >> /usr/lib/os-release
 printf 'IMAGE_VERSION="%s"\nBUILD_ID="%s"\n' "${RELEASE}" "${BUILD_ID}" >> /usr/lib/os-release
@@ -134,6 +136,18 @@ if [ "${VARIANT:-main}" = "nvidia" ]; then
     IMAGE_NAME=kinoite AKMODNV_PATH=/tmp/akmods-rpms /tmp/akmods-rpms/ublue-os/nvidia-install.sh
     sed -i "s/^VARIANT=\"\(.*\)\"/VARIANT=\"\1 · NVIDIA\"/" /usr/lib/os-release
 fi
+
+### 6b. About This System ####################################################
+# Fedora's kde-settings points the About page at the Fedora logo. Show the Afterglow logo,
+# the Afterglow version (not Fedora's 45), the edition and the credit line instead.
+OS_VARIANT="$(. /usr/lib/os-release && echo "$VARIANT")"   # e.g. Amethyst · Fedora 45 · NVIDIA
+cat > /etc/xdg/kcm-about-distrorc <<ABOUT
+[General]
+LogoPath=/usr/share/icons/hicolor/scalable/apps/afterglow-logo.svg
+Website=${OS_HOME_URL}
+UseOSReleaseVersion=true
+Variant=${OS_VARIANT#"${CODENAME} · "} · ${OS_CREDIT}
+ABOUT
 
 ### 7. Early-boot image ######################################################
 # Rebuilt so it carries the Afterglow boot splash (and, on NVIDIA, the driver: without it

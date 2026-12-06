@@ -45,6 +45,10 @@ panel.addWidget("org.kde.plasma.panelspacer");
 // centred just above it.
 panel.addWidget("org.afterglow.nowplaying");
 
+// Controller alerts: also no room on the taskbar; a pill when a controller connects or
+// its battery runs low.
+panel.addWidget("org.afterglow.controllers");
+
 if (["ja", "ko", "zh_CN", "zh_TW", "vi", "th", "hi"].indexOf(languageId) != -1) {
     panel.addWidget("org.kde.plasma.kimpanel");
 }

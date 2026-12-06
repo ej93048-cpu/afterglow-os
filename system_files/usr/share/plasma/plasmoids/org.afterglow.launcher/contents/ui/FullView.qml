@@ -349,21 +349,79 @@ Item {
                     color: Kirigami.Theme.highlightColor
                     leftPadding: Kirigami.Units.smallSpacing
                 }
-                ListView {
-                    id: recentRow
+                // The row scrolls sideways: arrows at each end (shown only when there is
+                // more that way) move it most of a page at a time.
+                Item {
                     visible: view.recentGames.length > 0
                     Layout.fillWidth: true
                     Layout.preferredHeight: Kirigami.Units.gridUnit * 7.4
-                    orientation: ListView.Horizontal
-                    spacing: Kirigami.Units.largeSpacing
-                    clip: true
-                    model: view.recentGames
-                    boundsBehavior: Flickable.StopAtBounds
-                    delegate: GameCard {
-                        required property var modelData
-                        game: modelData
-                        height: recentRow.height
-                        onActivated: view.launchGame(modelData)
+
+                    ListView {
+                        id: recentRow
+                        anchors.fill: parent
+                        orientation: ListView.Horizontal
+                        spacing: Kirigami.Units.largeSpacing
+                        clip: true
+                        model: view.recentGames
+                        boundsBehavior: Flickable.StopAtBounds
+                        delegate: GameCard {
+                            required property var modelData
+                            game: modelData
+                            height: recentRow.height
+                            onActivated: view.launchGame(modelData)
+                        }
+                        readonly property real maxX: Math.max(0, contentWidth - width + originX)
+                        function page(dir) {
+                            scrollAnim.to = Math.max(originX, Math.min(maxX, contentX + dir * width * 0.8));
+                            scrollAnim.restart();
+                        }
+                        NumberAnimation on contentX {
+                            id: scrollAnim
+                            running: false
+                            duration: Kirigami.Units.longDuration
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+
+                    component RowArrow: MouseArea {
+                        id: arrow
+                        property int dir: 1
+                        property bool shown: false
+                        width: Kirigami.Units.gridUnit * 1.8
+                        height: width
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenterOffset: -Kirigami.Units.gridUnit * 0.6   // centre on the cover, not the title
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        enabled: shown
+                        opacity: shown ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
+                        onClicked: recentRow.page(dir)
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: width / 2
+                            color: arrow.containsMouse ? Kirigami.Theme.highlightColor : Qt.rgba(0.05, 0.06, 0.08, 0.85)
+                            border.width: 1
+                            border.color: Qt.rgba(Kirigami.Theme.highlightColor.r, Kirigami.Theme.highlightColor.g, Kirigami.Theme.highlightColor.b, 0.7)
+                            Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
+                        }
+                        Kirigami.Icon {
+                            anchors.centerIn: parent
+                            width: Kirigami.Units.iconSizes.small; height: width
+                            source: arrow.dir < 0 ? "go-previous-symbolic" : "go-next-symbolic"
+                            color: "white"
+                            isMask: true
+                        }
+                    }
+                    RowArrow {
+                        dir: -1
+                        anchors.left: parent.left
+                        shown: recentRow.contentX > recentRow.originX + 1
+                    }
+                    RowArrow {
+                        dir: 1
+                        anchors.right: parent.right
+                        shown: recentRow.contentX < recentRow.maxX - 1
                     }
                 }
                 Kirigami.Separator {

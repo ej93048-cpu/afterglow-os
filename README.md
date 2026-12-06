@@ -30,9 +30,12 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
 - **Now Playing:** a glowing pill above the taskbar while music plays (art, song, controls), for
   Spotify, Downtify, YouTube and any other player; fades away when you pause
 - **Afterglow Welcome:** first-run setup: accent colour, Steam sign-in and your servers
+- **Afterglow Controllers:** connected controllers and their batteries, Bluetooth pairing with
+  tips for PlayStation, Xbox, 8BitDo and Switch pads, and a shortcut to Steam's button remapping;
+  a pill above the taskbar when a controller connects or runs low
 - **Afterglow Updates:** OS and app updates in one place, with a taskbar icon that appears when
   something is waiting; installed PCs follow the images published by GitHub Actions
-- **Branding:** shows as "Afterglow OS 26.12.6 (Amethyst)" (`ID` and `VERSION_ID` stay Fedora's for compatibility)
+- **Branding:** shows as "Afterglow OS 26.12.7 (Amethyst)", imagined by Jones Tech (`ID` and `VERSION_ID` stay Fedora's for compatibility)
 - **NVIDIA edition:** open kernel driver (RTX 20-series and newer, incl. RTX 50) built in
 
 ## Build
@@ -74,3 +77,10 @@ or `YY.MM` in a new month. Only major releases get a new codename: `make release
    the first update after 26.12.6 is still a full download). Also planned:
    **Afterglow Backup** (scheduled backups of your files, game saves and app settings to a drive or
    server, with one-click restore from Afterglow Welcome on a fresh install)
+10. Next ideas:
+    - ~~**Controller hub**~~ (26.12.7: Afterglow Controllers)
+    - **What's new card:** after an update, a small card with what changed and a link to roll back
+    - **Storage cleaner:** old deployments, unused Flatpak runtimes, Steam shader caches and leftover
+      Proton prefixes, freed with one click
+    - **Per-game profiles:** frame cap, FSR, HDR, MangoHud and CPU priority per game, without
+      editing Steam launch options
