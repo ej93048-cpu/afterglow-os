@@ -25,6 +25,9 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
 - **Tuning:** split-lock mitigation off, high `vm.max_map_count`, low swappiness, and no crackling sound
   in Windows games or over HDMI/DisplayPort (bigger audio buffers just where they're needed), and
   quick shutdowns (a game that won't close is stopped after 10 s instead of holding things up for a minute)
+- **Goodbye animation:** Shut down and Restart in Start fade the desktop to black, light the
+  Afterglow logo in a violet ring ("See you soon, <name>"), then the ring cools to an ember while
+  the PC powers off (Esc cancels for the first few seconds)
 - **Window glow:** every window lights up into place when it opens and closes in a burst of light;
   every window gets rounded corners and a violet-to-magenta outline (Brave, Discord and Steam included),
   and the active KDE window a violet glow
@@ -43,7 +46,7 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
   way: cover art, progress, speed and time left, then "Ready to play"
 - **Afterglow Updates:** OS and app updates in one place, with a taskbar icon that appears when
   something is waiting; installed PCs follow the images published by GitHub Actions
-- **Branding:** shows as "Afterglow OS 27.02 (Charoite)", imagined by Jones Tech (`ID` and `VERSION_ID` stay Fedora's for compatibility)
+- **Branding:** shows as "Afterglow OS 27.02.1 (Charoite)", imagined by Jones Tech (`ID` and `VERSION_ID` stay Fedora's for compatibility)
 - **NVIDIA edition:** open kernel driver (RTX 20-series and newer, incl. RTX 50) built in
 
 ## Build

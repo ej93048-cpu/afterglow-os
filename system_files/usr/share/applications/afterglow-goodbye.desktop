@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Afterglow Goodbye
+Comment=Afterglow's shut down and restart animation
+Exec=afterglow-goodbye shutdown
+Icon=system-shutdown
+NoDisplay=true

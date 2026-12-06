@@ -91,6 +91,10 @@ Item {
     readonly property string statusCommand: "cut -d' ' -f1 /proc/uptime; cat \"${XDG_CACHE_HOME:-$HOME/.cache}/afterglow/updates-state.json\" 2>/dev/null"
     property string uptimeText: ""
     property var updateState: ({})
+    function goodbye(action) {
+        view.launcher.expanded = false;
+        runner.connectSource("setsid -f afterglow-goodbye " + action + " >/dev/null 2>&1");
+    }
     function applyStatus(out) {
         const lines = (out || "").split("\n");
         const secs = Math.floor(parseFloat(lines[0]) || 0);
@@ -687,7 +691,9 @@ Item {
                     PowerButton { text: i18n("Lock");     icon.name: "system-lock-screen"; visible: session.canLock;    onClicked: { view.launcher.expanded = false; session.lock(); } }
                     PowerButton { text: i18n("Sign out"); icon.name: "system-log-out";     visible: session.canLogout;  onClicked: session.requestLogout() }
                     PowerButton { text: i18n("Sleep");    icon.name: "system-suspend";     visible: session.canSuspend; onClicked: { view.launcher.expanded = false; session.suspend(); } }
-                    PowerButton { text: i18n("Restart");  icon.name: "system-reboot";      visible: session.canReboot;  onClicked: session.requestReboot() }
+                    // Restart and Shut down play Afterglow's "cooling ember" goodbye first
+                    // (it can be cancelled for a few seconds), then ask Plasma to do it.
+                    PowerButton { text: i18n("Restart");  icon.name: "system-reboot";      visible: session.canReboot;  onClicked: view.goodbye("reboot") }
 
                     MouseArea {
                         id: shutDown
@@ -699,7 +705,7 @@ Item {
                         implicitHeight: Math.round(Kirigami.Units.gridUnit * 1.8)
                         Accessible.name: i18n("Shut down")
                         Accessible.role: Accessible.Button
-                        onClicked: session.requestShutdown()
+                        onClicked: view.goodbye("shutdown")
                         Rectangle {
                             anchors.fill: parent
                             radius: height / 2

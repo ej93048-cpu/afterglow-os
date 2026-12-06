@@ -28,9 +28,11 @@ UseEndAnimation=false
 
 [shutdown]
 UseEndAnimation=false
+Title=See you soon
 
 [reboot]
 UseEndAnimation=false
+Title=Back in a moment
 
 [updates]
 SuppressMessages=true

@@ -1,0 +1,3 @@
+#!/usr/bin/bash
+# Afterglow's shut down / restart animation, then the real thing: afterglow-goodbye shutdown|reboot
+exec /usr/bin/python3 /usr/lib/afterglow-goodbye/app.py "$@"
