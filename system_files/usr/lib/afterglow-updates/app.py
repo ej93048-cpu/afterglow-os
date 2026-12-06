@@ -58,7 +58,8 @@ def release_codename():
 # ---------------------------------------------------------------- window
 def window():
     from PyQt6.QtCore import QObject, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
-    from PyQt6.QtGui import QGuiApplication, QIcon
+    from PyQt6 import QtQuick  # noqa: F401  (so the root object comes back as a QQuickWindow)
+    from PyQt6.QtGui import QGuiApplication, QIcon, QWindow
     from PyQt6.QtQml import QQmlApplicationEngine
 
     class Backend(QObject):
@@ -216,6 +217,24 @@ def window():
 
     os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "org.kde.desktop")
     app = QGuiApplication(sys.argv)
+
+    # One window only: if Afterglow Updates is already open, bring that window forward
+    # instead (two windows could both start an update).
+    from PyQt6.QtNetwork import QLocalServer, QLocalSocket
+    name = f"afterglow-updates-{os.getuid()}"
+    other = QLocalSocket()
+    other.connectToServer(name)
+    if other.waitForConnected(500):
+        # Pass on the launcher's activation token so Plasma lets the window come forward.
+        other.write((os.environ.get("XDG_ACTIVATION_TOKEN", "") + "\n").encode())
+        other.waitForBytesWritten(500)
+        other.disconnectFromServer()
+        return 0
+    QLocalServer.removeServer(name)          # left over from a window that crashed
+    server = QLocalServer()
+    server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
+    server.listen(name)
+
     app.setApplicationName("Afterglow Updates")
     app.setDesktopFileName("org.afterglow.Updates")
     app.setWindowIcon(QIcon.fromTheme("afterglow-updates"))
@@ -226,6 +245,26 @@ def window():
     engine.load(QUrl.fromLocalFile(str(Path(__file__).resolve().parent / "main.qml")))
     if not engine.rootObjects():
         return 1
+    win = engine.rootObjects()[0]
+
+    def bring_forward():
+        sock = server.nextPendingConnection()
+        if not sock:
+            return
+        def read():
+            token = bytes(sock.readAll()).decode(errors="ignore").strip()
+            if token:
+                os.environ["XDG_ACTIVATION_TOKEN"] = token   # Qt uses it on the next requestActivate
+            win.show()
+            if win.visibility() == QWindow.Visibility.Minimized:
+                win.showNormal()
+            win.raise_()
+            win.requestActivate()
+            sock.deleteLater()
+        sock.readyRead.connect(read)
+        sock.disconnected.connect(lambda: sock.bytesAvailable() and read())
+
+    server.newConnection.connect(bring_forward)
     backend.check()
     return app.exec()
 

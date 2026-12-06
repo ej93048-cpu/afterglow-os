@@ -66,17 +66,25 @@ def current_version():
     return f'{r.get("NAME", "Afterglow OS")} {r.get("VERSION", "")}'.strip()
 
 
+def built_date(timestamp):
+    """'6 Dec 2026' from a Unix time, or '' if there isn't one."""
+    return time.strftime("%-d %b %Y", time.localtime(timestamp)) if timestamp else ""
+
+
+def describe_deployment(d):
+    """'26.12.3 (built 6 Dec 2026)'. Weekly rebuilds keep the version number, so the
+    build date is what tells them apart. With layered packages, `timestamp` is when this
+    PC re-applied them; `base-timestamp` is when the image itself was built."""
+    version = d.get("version") or "new version"
+    built = built_date(d.get("base-timestamp") or d.get("timestamp"))
+    return f"{version} (built {built})" if built else version
+
+
 def staged_version():
-    """Version of an update that's downloaded and waiting for a restart, else ''."""
-    code, out, _ = run(["rpm-ostree", "status", "--json"], timeout=60)
-    if code != 0:
-        return ""
-    try:
-        for d in json.loads(out).get("deployments", []):
-            if d.get("staged"):
-                return d.get("version") or "new version"
-    except ValueError:
-        pass
+    """Update that's downloaded and waiting for a restart, e.g. '26.12.3 (built 6 Dec 2026)', else ''."""
+    for d in _deployments():
+        if d.get("staged"):
+            return describe_deployment(d)
     return ""
 
 
@@ -117,7 +125,7 @@ def check_os():
         built = (info.get("Created") or "")[:10]
         if built:
             try:
-                built = time.strftime("%-d %b %Y", time.strptime(built, "%Y-%m-%d"))
+                built = built_date(time.mktime(time.strptime(built, "%Y-%m-%d")))
             except ValueError:
                 pass
         return " ".join(p for p in (version, f"(built {built})" if built else "") if p) or "new version", ""
