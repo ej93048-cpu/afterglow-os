@@ -42,9 +42,13 @@ sed "s/^version = .*/version = ${RELEASE}/" "$W/orig/.buildstamp" > "$O/.buildst
 cat "$W/orig/usr/share/anaconda/anaconda-gtk.css" "$SRC/installer/afterglow.css" > "$O/usr/share/anaconda/anaconda-gtk.css"
 cp -a "$W/orig/usr/share/anaconda/pixmaps" "$O/usr/share/anaconda/pixmaps"
 P="$O/usr/share/anaconda/pixmaps"
+# Sidebar logo with the release codename under "AFTERGLOW OS".
+mkdir -p "$W/art"
+cp "$SRC/installer/pixmaps/"*.png "$W/art/"
+python3 "$SRC/build_files/brand-codename.py" "${CODENAME}" 11 "$W/art/sidebar-logo.png" >/dev/null
 for dir in "$P" "$P"/*/; do
     for img in sidebar-bg.png sidebar-logo.png topbar-bg.png; do
-        if [ -f "$dir/$img" ]; then cp "$SRC/installer/pixmaps/$img" "$dir/$img"; fi
+        if [ -f "$dir/$img" ]; then cp "$W/art/$img" "$dir/$img"; fi
     done
 done
 cp "$SRC/installer/pixmaps/anaconda_header.png" "$P/anaconda_header.png"

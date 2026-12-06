@@ -5,6 +5,7 @@
     afterglow-updates --check    background check (run hourly by a user timer); notifies
                                  when updates are waiting, as often as the user chose
 """
+import json
 import os
 import subprocess
 import sys
@@ -44,10 +45,21 @@ def background_check(force=False):
     return 0
 
 
+def release_codename():
+    """The release codename (e.g. "Byzantium"), shown under the Afterglow name."""
+    try:
+        import json
+        with open("/usr/share/afterglow/image-info.json") as f:
+            return str(json.load(f).get("codename", ""))
+    except (OSError, ValueError):
+        return ""
+
+
 # ---------------------------------------------------------------- window
 def window():
     from PyQt6.QtCore import QObject, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
-    from PyQt6.QtGui import QGuiApplication, QIcon
+    from PyQt6 import QtQuick  # noqa: F401  (so the root object comes back as a QQuickWindow)
+    from PyQt6.QtGui import QGuiApplication, QIcon, QWindow
     from PyQt6.QtQml import QQmlApplicationEngine
 
     class Backend(QObject):
@@ -65,6 +77,8 @@ def window():
             self._log = ""
             self._checked = False
             self._auto = core.auto_download_enabled()
+            self._server = core.updateserver.status()
+            self._serverMsg = ""
             self._done.connect(self._finish)
 
         # --- properties for QML
@@ -98,6 +112,12 @@ def window():
         def frequency(self): return self._conf["frequency"]
         @pyqtProperty(bool, notify=changed)
         def autoDownload(self): return self._auto
+        @pyqtProperty(str, notify=changed)
+        def serverAddress(self): return self._server["server"]
+        @pyqtProperty(str, notify=changed)
+        def serverStatus(self):
+            return self._serverMsg or self._server["text"] or ("Not set: updates come straight from GitHub."
+                                                              if not self._server["server"] else "")
 
         # --- actions
         def _start(self, phase, fn):
@@ -171,17 +191,80 @@ def window():
                 return None
             self._start("settings", work)
 
+        @pyqtSlot(str, str)
+        def setServer(self, address, key):
+            """Empty address: stop using an update server. Needs admin rights (pkexec)."""
+            def work():
+                if address.strip():
+                    cmd = ["pkexec", "/usr/libexec/afterglow-updates-admin", "update-server", "set", address.strip()]
+                else:
+                    cmd = ["pkexec", "/usr/libexec/afterglow-updates-admin", "update-server", "clear"]
+                try:
+                    p = subprocess.run(cmd, input=key.strip() + "\n", capture_output=True, text=True, timeout=600)
+                    reply = json.loads(p.stdout.strip().splitlines()[-1]) if p.stdout.strip() else {}
+                except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+                    reply = {"error": str(e)}
+                self._server = core.updateserver.status()
+                if reply.get("error"):
+                    self._serverMsg = "Couldn't set the update server: " + reply["error"]
+                elif reply.get("fingerprint"):
+                    self._serverMsg = (f'{reply.get("text", "")} Server certificate: {reply["fingerprint"]}'
+                                       + (f' (check-in: {reply["checkin_error"]})' if reply.get("checkin_error") else ""))
+                else:
+                    self._serverMsg = reply.get("text", "") or (p.stderr.strip().splitlines() or [""])[-1]
+                return None
+            self._start("settings", work)
+
     os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "org.kde.desktop")
     app = QGuiApplication(sys.argv)
+
+    # One window only: if Afterglow Updates is already open, bring that window forward
+    # instead (two windows could both start an update).
+    from PyQt6.QtNetwork import QLocalServer, QLocalSocket
+    name = f"afterglow-updates-{os.getuid()}"
+    other = QLocalSocket()
+    other.connectToServer(name)
+    if other.waitForConnected(500):
+        # Pass on the launcher's activation token so Plasma lets the window come forward.
+        other.write((os.environ.get("XDG_ACTIVATION_TOKEN", "") + "\n").encode())
+        other.waitForBytesWritten(500)
+        other.disconnectFromServer()
+        return 0
+    QLocalServer.removeServer(name)          # left over from a window that crashed
+    server = QLocalServer()
+    server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
+    server.listen(name)
+
     app.setApplicationName("Afterglow Updates")
     app.setDesktopFileName("org.afterglow.Updates")
     app.setWindowIcon(QIcon.fromTheme("afterglow-updates"))
     backend = Backend()
     engine = QQmlApplicationEngine()
     engine.rootContext().setContextProperty("backend", backend)
+    engine.rootContext().setContextProperty("codename", release_codename())
     engine.load(QUrl.fromLocalFile(str(Path(__file__).resolve().parent / "main.qml")))
     if not engine.rootObjects():
         return 1
+    win = engine.rootObjects()[0]
+
+    def bring_forward():
+        sock = server.nextPendingConnection()
+        if not sock:
+            return
+        def read():
+            token = bytes(sock.readAll()).decode(errors="ignore").strip()
+            if token:
+                os.environ["XDG_ACTIVATION_TOKEN"] = token   # Qt uses it on the next requestActivate
+            win.show()
+            if win.visibility() == QWindow.Visibility.Minimized:
+                win.showNormal()
+            win.raise_()
+            win.requestActivate()
+            sock.deleteLater()
+        sock.readyRead.connect(read)
+        sock.disconnected.connect(lambda: sock.bytesAvailable() and read())
+
+    server.newConnection.connect(bring_forward)
     backend.check()
     return app.exec()
 

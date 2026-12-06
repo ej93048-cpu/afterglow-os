@@ -5,5 +5,8 @@ timers=(rpm-ostreed-automatic.timer flatpak-system-update.timer)
 case "${1:-} ${2:-}" in
     "auto-download on")  systemctl enable --now "${timers[@]}" ;;
     "auto-download off") systemctl disable --now "${timers[@]}" ;;
-    *) echo "usage: $0 auto-download on|off" >&2; exit 2 ;;
+    # Update server: the address is checked by updateserver.py; the key comes on stdin.
+    "update-server set")   exec /usr/bin/python3 /usr/lib/afterglow-updates/updateserver.py set "${3:?address}" ;;
+    "update-server clear") exec /usr/bin/python3 /usr/lib/afterglow-updates/updateserver.py clear ;;
+    *) echo "usage: $0 auto-download on|off | update-server set ADDRESS (key on stdin) | update-server clear" >&2; exit 2 ;;
 esac

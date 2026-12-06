@@ -1,0 +1,26 @@
+#!/usr/bin/bash
+# "Epic Games" in the Start menu. Opens Epic's own Linux launcher when it's installed
+# (the .deb, or the AppImage with a Start menu entry or in ~/Applications); otherwise
+# Heroic, which also signs in to your Epic account, installs your games and claims the
+# free ones.
+
+# Epic's launcher, installed as a package or added to the menu (e.g. by Gear Lever).
+for id in epic-games-launcher com.epicgames.launcher; do
+    for dir in "${XDG_DATA_HOME:-$HOME/.local/share}" ${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do
+        [ -f "$dir/applications/$id.desktop" ] && exec gtk-launch "$id" "$@"
+    done
+done 2>/dev/null
+command -v EpicGamesLauncher >/dev/null && exec EpicGamesLauncher "$@"
+# The AppImage downloaded from launcher.epicgames.com and kept in ~/Applications.
+for app in "$HOME"/Applications/EpicGamesLauncher*.AppImage "$HOME"/Applications/EpicGamesLauncher*.appimage; do
+    [ -x "$app" ] && exec "$app" "$@"
+done
+
+APP=com.heroicgameslauncher.hgl
+if flatpak info "$APP" >/dev/null 2>&1; then
+    exec flatpak run "$APP" "$@"
+fi
+# Heroic is installed on first boot; if that hasn't finished (or it was removed),
+# say so instead of failing silently.
+exec kdialog --title "Epic Games" --icon afterglow-epic-games \
+    --sorry "Epic Games opens Epic's launcher or Heroic, and neither is installed yet.\n\nIf you've just set up Afterglow OS, Heroic is still downloading: give it a few minutes. Or get Epic's own launcher for Linux from launcher.epicgames.com."

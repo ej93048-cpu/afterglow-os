@@ -458,10 +458,24 @@ Rectangle {
         }
 
         // -------------------------------------------------------------- bottom centre: brand
-        Row {
+        // Release codename (set at build time in theme.conf) under the wordmark.
+        Text {
+            id: codenameText
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 44 * root.u
+            anchors.bottomMargin: 30 * root.u
+            visible: text.length > 0
+            text: config.codename ? String(config.codename).toUpperCase() : ""
+            color: "#a78bfa"
+            opacity: 0.8
+            font.family: root.fontFamily
+            font.pixelSize: 10 * root.u
+            font.letterSpacing: 4 * root.u
+        }
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: codenameText.visible ? codenameText.top : parent.bottom
+            anchors.bottomMargin: codenameText.visible ? 6 * root.u : 44 * root.u
             spacing: 10 * root.u
             opacity: 0.55
             Image {

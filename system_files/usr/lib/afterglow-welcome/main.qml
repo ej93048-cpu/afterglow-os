@@ -55,6 +55,15 @@ Kirigami.ApplicationWindow {
                     }
                     QQC2.Label {
                         Layout.alignment: Qt.AlignHCenter
+                        Layout.topMargin: -Kirigami.Units.largeSpacing
+                        visible: codename.length > 0
+                        text: "AFTERGLOW OS · " + codename.toUpperCase()
+                        color: "#a78bfa"
+                        font.letterSpacing: 3
+                        font.pointSize: Kirigami.Theme.smallFont.pointSize
+                    }
+                    QQC2.Label {
+                        Layout.alignment: Qt.AlignHCenter
                         Layout.maximumWidth: Kirigami.Units.gridUnit * 24
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.Wrap

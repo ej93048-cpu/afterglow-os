@@ -1,0 +1,23 @@
+# Glow (Afterglow OS file explorer, based on Dolphin): defaults for every account.
+# Anything a user changes in Glow's settings is saved in ~/.config/dolphinrc and wins.
+# The toolbar is in /usr/share/kxmlgui5/dolphin/dolphinui.rc; the sidebar is seeded at
+# first login by /usr/libexec/afterglow-glow-places.
+
+[General]
+# New windows open in the home folder, without the tabs left open last time.
+RememberOpenedTabs=false
+# Single folder-wide view settings, so a folder doesn't suddenly look different.
+GlobalViewProps=true
+
+[MainWindow]
+# No menu bar: everything is in the toolbar's "more" (≡) menu.
+MenuBar=Disabled
+
+[ContextMenu]
+# Right-click → "Open Terminal Here" (Konsole) on folders and empty space.
+ShowOpenTerminal=true
+
+[PreviewSettings]
+# Thumbnails for pictures, videos, documents, fonts... and folders show a preview of
+# what's inside them (directorythumbnail). Text files keep a plain icon (faster).
+Plugins=audiothumbnail,blenderthumbnail,comicbookthumbnail,cursorthumbnail,directorythumbnail,djvuthumbnail,ebookthumbnail,exrthumbnail,ffmpegthumbs,fontthumbnail,gsthumbnail,imagethumbnail,jpegthumbnail,kraorathumbnail,mobithumbnail,opendocumentthumbnail,rawthumbnail,svgthumbnail,windowsexethumbnail,windowsimagethumbnail

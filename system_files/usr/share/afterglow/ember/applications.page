@@ -1,0 +1,38 @@
+# Ember (Afterglow OS system monitor) - Applications page.
+# Based on Plasma System Monitor's applications.page by Arjen Hiemstra.
+# SPDX-License-Identifier: GPL-2.0-only OR GPL-3.0-only OR LicenseRef-KDE-Accepted-GPL
+# Same as KDE's, plus GPU usage/memory columns, sorted by CPU usage (busiest first).
+
+[Face-2701000101][Appearance]
+chartFace=org.kde.ksysguard.applicationstable
+showTitle=false
+
+[Face-2701000101][org.kde.ksysguard.applicationstable][General]
+sortedColumns=appName,usage,gpu_usage,memory,gpu_memory,netInbound,netOutbound,ioCharactersActuallyReadRate,ioCharactersActuallyWrittenRate
+columnWidths=0.24,0.095,0.095,0.095,0.095,0.095,0.095,0.095,0.095
+sortColumn=usage
+sortDirection=1
+columnDisplay={"appName":"text","usage":"lineScaled","gpu_usage":"lineScaled","memory":"text","gpu_memory":"text","netInbound":"text","netOutbound":"text","ioCharactersActuallyReadRate":"text","ioCharactersActuallyWrittenRate":"text"}
+
+[page]
+icon=applications-all-symbolic
+margin=0
+version=1
+Title=Applications
+actionsFace=Face-2701000101
+
+[page][row-0]
+isTitle=false
+name=row-0
+Title=
+heightMode=balanced
+
+[page][row-0][column-0]
+name=column-0
+showBackground=false
+noMargins=true
+
+[page][row-0][column-0][section-0]
+face=Face-2701000101
+isSeparator=false
+name=section-0

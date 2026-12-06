@@ -1,0 +1,33 @@
+# Afterglow Update Server. Works with `podman compose` / `podman-compose` (rootless)
+# and `docker compose`.
+#   podman compose up -d --build
+# Then open https://<this machine>:8443 (the first-run admin password is in the log:
+#   podman logs afterglow-update-server | grep "admin password").
+services:
+  afterglow-update-server:
+    build: .
+    image: localhost/afterglow-update-server:latest
+    container_name: afterglow-update-server
+    restart: unless-stopped
+    ports:
+      - "8443:8443"   # web page + PC check-ins (HTTPS)
+      - "5000:5000"   # registry PCs pull from (HTTPS, read-only)
+    environment:
+      # Names/addresses PCs use to reach this server (comma separated), so its
+      # certificate matches. Rootless containers can't see the host's address:
+      # set at least the host's LAN name or IP here.
+      AUS_SERVER_NAMES: "${AUS_SERVER_NAMES:-}"
+      # Optional: first-run admin password (otherwise a random one is printed in the log).
+      AUS_ADMIN_PASSWORD: "${AUS_ADMIN_PASSWORD:-}"
+      TZ: "${TZ:-UTC}"
+    healthcheck:
+      test: ["CMD", "python3", "/app/server.py", "--healthcheck"]
+      interval: 60s
+      timeout: 10s
+      start_period: 30s
+    volumes:
+      # Images (~5 GB per approved version per edition), certificates, settings, PC list.
+      - afterglow-update-data:/data:Z
+
+volumes:
+  afterglow-update-data:

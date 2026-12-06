@@ -35,7 +35,7 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
   a pill above the taskbar when a controller connects or runs low
 - **Afterglow Updates:** OS and app updates in one place, with a taskbar icon that appears when
   something is waiting; installed PCs follow the images published by GitHub Actions
-- **Branding:** shows as "Afterglow OS 26.12.8 (Amethyst)", imagined by Jones Tech (`ID` and `VERSION_ID` stay Fedora's for compatibility)
+- **Branding:** shows as "Afterglow OS 27.01 (Byzantium)", imagined by Jones Tech (`ID` and `VERSION_ID` stay Fedora's for compatibility)
 - **NVIDIA edition:** open kernel driver (RTX 20-series and newer, incl. RTX 50) built in
 
 ## Build
@@ -56,7 +56,7 @@ make iso NVIDIA=1     # make output/nvidia/bootiso/install.iso
 Releases are `YY.MM` plus a codename, e.g. **26.12 "Amethyst"**. Every published change gets a new
 version: `make release` makes the next point release with the same codename (26.12.1, 26.12.2, ...),
 or `YY.MM` in a new month. Only major releases get a new codename: `make release MAJOR=1`
-(next up: 27.01 "Byzantium"). Images are tagged `latest` and the version.
+(latest: 27.01 "Byzantium"). Images are tagged `latest` and the version.
 
 ## Roadmap
 
@@ -66,7 +66,7 @@ or `YY.MM` in a new month. Only major releases get a new codename: `make release
 4. ~~NVIDIA edition~~ (bare-metal test in progress)
 5. ~~Welcome app / first-run setup~~
 6. ~~CI on GitHub Actions publishing images, so installed systems update~~
-7. **27.01 "Byzantium"** (in progress): Glow (file explorer), Ember (system monitor), Lumen
+7. ~~**27.01 "Byzantium"**~~ (released): Glow (file explorer), Ember (system monitor), Lumen
    (settings, with a friendlier Display page), Proton VPN, an Epic Games entry (via Heroic), a set of
    Afterglow wallpapers, the codename under the branding, and an optional Afterglow Update Server
    for your own network (local mirror, approve updates, dashboard of your PCs)

@@ -1,0 +1,10 @@
+#!/bin/sh
+# Ember: the Afterglow OS system monitor (KDE's Plasma System Monitor, rebranded).
+# The app takes its window title from its translation catalog, which Afterglow
+# rewrites to say "Ember" (build_files/build.d/30-ember.sh). KDE never loads a
+# catalog for US English, so put the "en@ember" catalog first for English users.
+lang="${LANGUAGE:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}"
+case "${lang%%:*}" in
+    en_US*|en|en.*|C|C.*|POSIX|"") export LANGUAGE="en@ember${LANGUAGE:+:$LANGUAGE}" ;;
+esac
+exec plasma-systemmonitor "$@"
