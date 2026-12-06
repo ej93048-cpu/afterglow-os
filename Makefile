@@ -1,6 +1,7 @@
 # Afterglow OS build commands.
 #   make image   build the OS container image   (add NVIDIA=1 for the NVIDIA edition)
 #   make iso     turn it into a bootable installer ISO (output/, or output/nvidia/)
+#   make rechunk split the built image into small layers (what GitHub publishes)
 #   make release start the next version (YY.MM + codename)
 #   make vm      boot the installer ISO in a QEMU virtual machine
 #   make run     boot the installed test disk
@@ -54,7 +55,7 @@ else
 DISPLAY_ARGS := -display gtk
 endif
 
-.PHONY: image iso vm run art clean release
+.PHONY: image rechunk iso vm run art clean release
 
 # Regenerate wallpaper + theme previews (uses Pillow inside the OS image).
 art:
@@ -72,6 +73,14 @@ image:
 		--build-arg IMAGE_REF=$(IMAGE_REGISTRY)/$(IMAGE_NAME):latest \
 		-t $(IMAGE) -t localhost/$(IMAGE_NAME):$(RELEASE) .
 	@echo 'Built $(OS_NAME) $(RELEASE) "$(CODENAME)" ($(VARIANT)) as $(IMAGE)'
+
+# Split the built image into small per-package layers, as GitHub Actions does before
+# publishing, so updates only download what changed. Needs root, like `make iso`.
+# Result: localhost/<name>:chunked in root's podman storage.
+rechunk:
+	podman save $(IMAGE) | sudo podman load
+	sudo scripts/rechunk.sh $(IMAGE) containers-storage:localhost/$(IMAGE_NAME):chunked \
+		docker://$(IMAGE_REGISTRY)/$(IMAGE_NAME):latest
 
 # Next version for every change pushed to GitHub; MAJOR=1 also moves to the next codename.
 release:

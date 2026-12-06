@@ -32,7 +32,7 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
 - **Afterglow Welcome:** first-run setup: accent colour, Steam sign-in and your servers
 - **Afterglow Updates:** OS and app updates in one place, with a taskbar icon that appears when
   something is waiting; installed PCs follow the images published by GitHub Actions
-- **Branding:** shows as "Afterglow OS 26.12.5 (Amethyst)" (`ID` and `VERSION_ID` stay Fedora's for compatibility)
+- **Branding:** shows as "Afterglow OS 26.12.6 (Amethyst)" (`ID` and `VERSION_ID` stay Fedora's for compatibility)
 - **NVIDIA edition:** open kernel driver (RTX 20-series and newer, incl. RTX 50) built in
 
 ## Build
@@ -69,7 +69,8 @@ or `YY.MM` in a new month. Only major releases get a new codename: `make release
    for your own network (local mirror, approve updates, dashboard of your PCs)
 8. After 27.01: automatic VM test of every build in CI, a one-click rollback in Afterglow Updates,
    and a desktop Game Mode toggle in Quick Settings
-9. ~~A built-in fix for crackling game audio~~ (26.12.5). Also planned: smaller updates (the image split into
-   stable chunks, so most updates are a few hundred MB instead of the whole image), and
+9. ~~A built-in fix for crackling game audio~~ (26.12.5). ~~Smaller updates~~ (26.12.6: the image is
+   split into ~96 layers grouped by package, so an update only downloads the packages that changed;
+   the first update after 26.12.6 is still a full download). Also planned:
    **Afterglow Backup** (scheduled backups of your files, game saves and app settings to a drive or
    server, with one-click restore from Afterglow Welcome on a fresh install)
