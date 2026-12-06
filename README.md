@@ -23,6 +23,8 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
 - **Tuning:** split-lock mitigation off, high `vm.max_map_count`, low swappiness
 - **Desktop:** Afterglow Neon theme, centered floating taskbar, custom Start menu with a Servers tab
   (`~/.config/afterglow/servers.json`: status, web UI, SSH, wake and shut down)
+- **Now Playing:** a glowing pill above the taskbar while music plays (art, song, controls), for
+  Spotify, Downtify, YouTube and any other player; fades away when you pause
 - **Branding:** shows as "Afterglow OS 26.12 (Amethyst)" (`ID` and `VERSION_ID` stay Fedora's for compatibility)
 - **NVIDIA edition:** open kernel driver (RTX 20-series and newer, incl. RTX 50) built in
 
