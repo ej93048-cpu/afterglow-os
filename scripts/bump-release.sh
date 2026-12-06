@@ -9,11 +9,17 @@ cd "$(dirname "$0")/.."
 
 month=$(date +%y.%m)
 base=$(echo "$RELEASE" | cut -d. -f1,2)   # YY.MM without any point number
-if [ "$base" = "$month" ]; then
-    point=$(echo "$RELEASE" | cut -s -d. -f3); point=${point:-0}
-    new="$month.$((point + 1))"
+point=$(echo "$RELEASE" | cut -s -d. -f3); point=${point:-0}
+# The month after YY.MM, e.g. 26.12 -> 27.01.
+next_month() { local y=${1%.*} m=${1#*.}; m=$((10#$m + 1)); [ $m -gt 12 ] && { m=1; y=$((10#$y + 1)); }; printf '%02d.%02d' "$y" "$m"; }
+if [ "${1:-}" = major ]; then
+    # A major release gets its own YY.MM: next month's, or the month after the current
+    # release if that's already ahead of the calendar (27.01 "Byzantium" in December).
+    if [[ "$base" < "$month" ]]; then new=$month; else new=$(next_month "$base"); fi
+elif [[ "$base" < "$month" ]]; then
+    new=$month                               # first release of a new month
 else
-    new=$month
+    new="$base.$((point + 1))"               # same month, or a release ahead of the calendar
 fi
 
 newname=$CODENAME
