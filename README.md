@@ -23,7 +23,7 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
 - **First boot:** Brave, Discord, Heroic Games Launcher, ProtonUp-Qt and Flatseal from Flathub
 - **Tuning:** split-lock mitigation off, high `vm.max_map_count`, low swappiness, and no crackling sound
   in Windows games or over HDMI/DisplayPort (bigger audio buffers just where they're needed)
-- **Desktop:** Afterglow Neon theme, centered floating taskbar, custom Start menu with a Servers tab
+- **Desktop:** Afterglow Neon theme, centered floating taskbar, custom Start menu with a Servers tab (right-click an app to pin it to Start or the taskbar)
   (`~/.config/afterglow/servers.json`: status, web UI, SSH, wake and shut down), Quick Settings
 - **Look and sound:** Afterglow login screen (SDDM), boot splash, installer, cursors, violet folders,
   and Afterglow notification sounds for every app (Discord included)
@@ -35,7 +35,7 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
   a pill above the taskbar when a controller connects or runs low
 - **Afterglow Updates:** OS and app updates in one place, with a taskbar icon that appears when
   something is waiting; installed PCs follow the images published by GitHub Actions
-- **Branding:** shows as "Afterglow OS 26.12.7 (Amethyst)", imagined by Jones Tech (`ID` and `VERSION_ID` stay Fedora's for compatibility)
+- **Branding:** shows as "Afterglow OS 26.12.8 (Amethyst)", imagined by Jones Tech (`ID` and `VERSION_ID` stay Fedora's for compatibility)
 - **NVIDIA edition:** open kernel driver (RTX 20-series and newer, incl. RTX 50) built in
 
 ## Build

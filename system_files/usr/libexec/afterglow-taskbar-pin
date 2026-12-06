@@ -1,0 +1,47 @@
+#!/usr/bin/bash
+# Pins apps to (or unpins them from) the taskbar, for the Start menu's right-click menu.
+#
+#   afterglow-taskbar-pin list            the taskbar's pinned apps, one desktop file id a line
+#   afterglow-taskbar-pin pin   ID        e.g. org.kde.dolphin.desktop
+#   afterglow-taskbar-pin unpin ID
+#
+# Changes every task manager on the user's panels, live, through Plasma's scripting
+# interface: the same "launchers" list that "Pin to Task Manager" on a running app edits.
+set -eu
+
+action="${1:-}"
+id="${2:-}"
+case "$action" in
+    list) id="" ;;
+    pin|unpin)
+        # Only plain desktop file ids: nothing that could break out of the script below.
+        [[ "$id" =~ ^[A-Za-z0-9_.+-]+\.desktop$ ]] || { echo "bad app id: $id" >&2; exit 2; } ;;
+    *) echo "usage: $0 list | pin ID | unpin ID" >&2; exit 2 ;;
+esac
+
+read -r -d '' script <<EOF || true
+var action = "$action", url = "applications:$id", out = [];
+panels().forEach(function (panel) {
+    panel.widgets().forEach(function (w) {
+        if (w.type != "org.kde.plasma.icontasks" && w.type != "org.kde.plasma.taskmanager") return;
+        w.currentConfigGroup = ["General"];
+        // A list of URLs; older Plasma hands back one comma-separated string.
+        var raw = w.readConfig("launchers", []), list = [];
+        (typeof raw == "string" ? [raw] : Array.prototype.slice.call(raw)).forEach(function (r) {
+            String(r).split(",").forEach(function (l) { if (l && list.indexOf(l) < 0) list.push(l); });
+        });
+        var i = list.indexOf(url);
+        if (action == "pin" && i < 0) list.push(url);
+        if (action == "unpin" && i >= 0) list.splice(i, 1);
+        // Written back as a list: a running taskbar reads one joined string as a
+        // single (broken) entry and drops the rest.
+        if (action != "list") w.writeConfig("launchers", list);
+        list.forEach(function (l) {
+            if (l.indexOf("applications:") == 0 && out.indexOf(l) < 0) out.push(l);
+        });
+    });
+});
+print(out.map(function (l) { return l.substring(13); }).join("\n"));
+EOF
+
+exec qdbus-qt6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$script"

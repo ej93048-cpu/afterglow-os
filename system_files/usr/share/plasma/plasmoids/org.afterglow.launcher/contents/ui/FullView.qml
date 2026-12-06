@@ -621,16 +621,21 @@ Item {
         }
     }
 
-    // Right-click menu: pin / unpin
+    // Right-click menu: pin / unpin, in Start and on the taskbar
     PlasmaExtras.Menu {
         id: pinMenu
         property string favoriteId: ""
         property bool pinned: false
+        // The app's desktop file id, as the taskbar knows it (e.g. org.kde.dolphin.desktop).
+        readonly property string desktopId: favoriteId.replace(/^applications:/, "")
+        readonly property bool canPinTaskbar: /^[A-Za-z0-9_.+-]+\.desktop$/.test(desktopId)
+        readonly property bool onTaskbar: view.taskbarPins.indexOf(desktopId) >= 0
 
         function show(item, favId, isPinned) {
             if (!favId) return;
             favoriteId = favId;
             pinned = isPinned || view.launcher.favoritesModel.isFavorite(favId);
+            view.readTaskbarPins();
             visualParent = item;
             openRelative();
         }
@@ -642,6 +647,29 @@ Item {
                 if (pinMenu.pinned) view.launcher.favoritesModel.removeFavorite(pinMenu.favoriteId);
                 else view.launcher.favoritesModel.addFavorite(pinMenu.favoriteId);
             }
+        }
+        PlasmaExtras.MenuItem {
+            visible: pinMenu.canPinTaskbar
+            text: pinMenu.onTaskbar ? i18n("Unpin from taskbar") : i18n("Pin to taskbar")
+            icon: pinMenu.onTaskbar ? "window-unpin" : "pin"
+            onClicked: view.setTaskbarPin(pinMenu.desktopId, !pinMenu.onTaskbar)
+        }
+    }
+
+    // ── Taskbar pins (via afterglow-taskbar-pin) ─────────────────────────
+    property var taskbarPins: []
+    readonly property string taskbarCommand: "/usr/libexec/afterglow-taskbar-pin"
+    function readTaskbarPins() { taskbar.connectSource(taskbarCommand + " list"); }
+    function setTaskbarPin(id, on) {
+        if (!/^[A-Za-z0-9_.+-]+\.desktop$/.test(id)) return;
+        taskbar.connectSource(taskbarCommand + (on ? " pin " : " unpin ") + id);
+    }
+    P5Support.DataSource {
+        id: taskbar
+        engine: "executable"
+        onNewData: (source, data) => {
+            view.taskbarPins = (data.stdout || "").split("\n").filter(l => l);
+            disconnectSource(source);
         }
     }
 }
