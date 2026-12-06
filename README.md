@@ -68,3 +68,7 @@ or `YY.MM` in a new month. Only major releases get a new codename: `make release
    for your own network (local mirror, approve updates, dashboard of your PCs)
 8. After 27.01: automatic VM test of every build in CI, a one-click rollback in Afterglow Updates,
    and a desktop Game Mode toggle in Quick Settings
+9. Also planned: a built-in fix for crackling game audio, smaller updates (the image split into
+   stable chunks, so most updates are a few hundred MB instead of the whole image), and
+   **Afterglow Backup** (scheduled backups of your files, game saves and app settings to a drive or
+   server, with one-click restore from Afterglow Welcome on a fresh install)
