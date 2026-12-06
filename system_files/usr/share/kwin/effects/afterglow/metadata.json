@@ -1,0 +1,16 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "KPlugin": {
+        "Authors": [{ "Name": "Afterglow OS" }],
+        "Category": "Window Open/Close Animation",
+        "Description": "Windows glow into view when they open, fade out in a burst of light when they close, and give a soft pulse when they get focus",
+        "EnabledByDefault": false,
+        "Icon": "preferences-system-windows-effect-glide",
+        "Id": "afterglow",
+        "License": "GPL",
+        "Name": "Afterglow"
+    },
+    "X-KDE-Ordering": 60,
+    "X-KWin-Exclusive-Category": "toplevel-open-close-animation",
+    "X-Plasma-API": "javascript"
+}

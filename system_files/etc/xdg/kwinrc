@@ -9,8 +9,10 @@ BorderSize=Tiny
 BorderSizeAuto=false
 
 [Plugins]
-# Windows glide in and out instead of the stock zoom
-glideEnabled=true
+# Windows open and close with the Afterglow animation (they light up into place, close in
+# a burst of light, and pulse softly when focused) instead of the stock zoom or glide
+afterglowEnabled=true
+glideEnabled=false
 scaleEnabled=false
 blurEnabled=true
 contrastEnabled=true
@@ -18,3 +20,35 @@ contrastEnabled=true
 [Effect-blur]
 BlurStrength=12
 NoiseStrength=3
+
+# Afterglow window glow (KDE-Rounded-Corners effect, installed by build.d/50-window-glow.sh):
+# rounded corners and a violet-to-magenta outline on every window (a faint one when
+# inactive), and a violet glow on the active window. The glow needs a window frame drawn
+# by KDE; apps that draw their own (Brave, Discord, Steam) get the outline only. Off for full-screen
+# games and videos and for maximised windows.
+[Round-Corners]
+Size=12
+InactiveCornerRadius=12
+UseNativeDecorationShadows=false
+ShadowSize=55
+InactiveShadowSize=30
+ActiveShadowUseCustom=true
+InactiveShadowUseCustom=true
+ShadowColor=139,92,246
+ActiveShadowAlpha=120
+InactiveShadowColor=0,0,0
+InactiveShadowAlpha=90
+OutlineThickness=1.5
+OutlineIsGradient=true
+OutlineColor=139,92,246
+OutlineColor2=217,70,239
+OutlineGradientAngle=45
+ActiveOutlineAlpha=255
+InactiveOutlineThickness=1
+InactiveOutlineColor=255,255,255
+InactiveOutlineAlpha=28
+SecondOutlineThickness=0
+InactiveSecondOutlineThickness=0
+DisableOutlineMaximize=true
+DisableRoundFullScreen=true
+DisableOutlineFullScreen=true

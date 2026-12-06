@@ -25,7 +25,10 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
 - **Tuning:** split-lock mitigation off, high `vm.max_map_count`, low swappiness, and no crackling sound
   in Windows games or over HDMI/DisplayPort (bigger audio buffers just where they're needed), and
   quick shutdowns (a game that won't close is stopped after 10 s instead of holding things up for a minute)
-- **Desktop:** Afterglow Neon theme, centered floating taskbar, custom Start menu with a Servers tab (right-click an app to pin it to Start or the taskbar)
+- **Window glow:** every window lights up into place when it opens and closes in a burst of light;
+  every window gets rounded corners and a violet-to-magenta outline (Brave, Discord and Steam included),
+  and the active KDE window a violet glow
+- **Desktop:** Afterglow Neon theme, "islands" taskbar (three floating bars: Start and Search on the left, apps in the middle, status on the right), custom Start menu with a Servers tab (right-click an app to pin it to Start or the taskbar)
   (`~/.config/afterglow/servers.json`: status, web UI, SSH, wake and shut down), Quick Settings
 - **Look and sound:** Afterglow login screen (SDDM: wallpaper with a frosted sign-in panel, on the main monitor only)
   and a matching lock screen, boot splash, installer, cursors, violet folders,
@@ -40,7 +43,7 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
   way: cover art, progress, speed and time left, then "Ready to play"
 - **Afterglow Updates:** OS and app updates in one place, with a taskbar icon that appears when
   something is waiting; installed PCs follow the images published by GitHub Actions
-- **Branding:** shows as "Afterglow OS 27.01.3 (Byzantium)", imagined by Jones Tech (`ID` and `VERSION_ID` stay Fedora's for compatibility)
+- **Branding:** shows as "Afterglow OS 27.02 (Charoite)", imagined by Jones Tech (`ID` and `VERSION_ID` stay Fedora's for compatibility)
 - **NVIDIA edition:** open kernel driver (RTX 20-series and newer, incl. RTX 50) built in
 
 ## Build
@@ -61,7 +64,7 @@ make iso NVIDIA=1     # make output/nvidia/bootiso/install.iso
 Releases are `YY.MM` plus a codename, e.g. **26.12 "Amethyst"**. Every published change gets a new
 version: `make release` makes the next point release with the same codename (26.12.1, 26.12.2, ...),
 or `YY.MM` in a new month. Only major releases get a new codename: `make release MAJOR=1`
-(latest: 27.01 "Byzantium"). Images are tagged `latest` and the version.
+(latest: 27.02 "Charoite"). Images are tagged `latest` and the version.
 
 ## Roadmap
 
@@ -75,14 +78,16 @@ or `YY.MM` in a new month. Only major releases get a new codename: `make release
    (settings, with a friendlier Display page), Proton VPN, an Epic Games entry (via Heroic), a set of
    Afterglow wallpapers, the codename under the branding, and an optional Afterglow Update Server
    for your own network (local mirror, approve updates, dashboard of your PCs)
-8. After 27.01: automatic VM test of every build in CI, a one-click rollback in Afterglow Updates,
+8. ~~**27.02 "Charoite"**~~: the islands taskbar (Start and Search, apps, status as three floating
+   bars), window glow (rounded corners, violet-to-magenta outline, Afterglow open/close animation)
+9. After 27.02: automatic VM test of every build in CI, a one-click rollback in Afterglow Updates,
    and ~~a desktop Game Mode toggle in Quick Settings~~ (27.01.3)
-9. ~~A built-in fix for crackling game audio~~ (26.12.5). ~~Smaller updates~~ (26.12.6: the image is
+10. ~~A built-in fix for crackling game audio~~ (26.12.5). ~~Smaller updates~~ (26.12.6: the image is
    split into ~96 layers grouped by package, so an update only downloads the packages that changed;
    the first update after 26.12.6 is still a full download). Also planned:
    **Afterglow Backup** (scheduled backups of your files, game saves and app settings to a drive or
    server, with one-click restore from Afterglow Welcome on a fresh install)
-10. Next ideas:
+11. Next ideas:
     - ~~**Controller hub**~~ (26.12.7: Afterglow Controllers)
     - **What's new card:** after an update, a small card with what changed and a link to roll back
     - **Storage cleaner:** old deployments, unused Flatpak runtimes, Steam shader caches and leftover

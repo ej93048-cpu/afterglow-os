@@ -49,6 +49,7 @@ Item {
         loadServers();
         discover();
         runner.connectSource(recentCommand);
+        runner.connectSource(statusCommand);
     }
 
     Connections {
@@ -68,7 +69,16 @@ Item {
             w.visualParent = anchor;
         }
     }
-    Window.onWindowChanged: centrePopup()
+    Window.onWindowChanged: { centrePopup(); reportWidth(); }
+    // Tell the Start button how wide the menu is (the islands taskbar matches it).
+    function reportWidth() {
+        const w = view.Window.window;
+        if (w && w.width > 0) launcher.menuWidth = w.width;
+    }
+    Connections {
+        target: view.Window.window
+        function onWidthChanged() { view.reportWidth() }
+    }
     Connections {
         target: view.launcher
         function onCentreAnchorChanged() { view.centrePopup() }
@@ -77,6 +87,17 @@ Item {
     // ── Jump back in: recently played games (Steam + Heroic) ──────────────
     property var recentGames: []
     readonly property string recentCommand: "/usr/libexec/afterglow-recent-games"
+    // Footer status: seconds since boot on the first line, then Afterglow Updates' state.
+    readonly property string statusCommand: "cut -d' ' -f1 /proc/uptime; cat \"${XDG_CACHE_HOME:-$HOME/.cache}/afterglow/updates-state.json\" 2>/dev/null"
+    property string uptimeText: ""
+    property var updateState: ({})
+    function applyStatus(out) {
+        const lines = (out || "").split("\n");
+        const secs = Math.floor(parseFloat(lines[0]) || 0);
+        const d = Math.floor(secs / 86400), h = Math.floor(secs % 86400 / 3600), m = Math.floor(secs % 3600 / 60);
+        uptimeText = secs <= 0 ? "" : d > 0 ? i18n("Up %1 d %2 h", d, h) : h > 0 ? i18n("Up %1 h %2 min", h, m) : i18n("Up %1 min", m);
+        try { updateState = JSON.parse(lines.slice(1).join("\n") || "{}"); } catch (e) { updateState = {}; }
+    }
     readonly property var gameIdPattern: /^[A-Za-z0-9_.\-]+$/
     function launchGame(g) {
         if (!gameIdPattern.test(g.id) || (g.runner && !gameIdPattern.test(g.runner))) return;
@@ -229,7 +250,9 @@ Item {
         engine: "executable"
         connectedSources: []
         onNewData: (source, data) => {
-            if (source === view.recentCommand) {
+            if (source === view.statusCommand) {
+                view.applyStatus(data.stdout);
+            } else if (source === view.recentCommand) {
                 try {
                     const games = JSON.parse(data.stdout || "[]");
                     view.recentGames = Array.isArray(games) ? games : [];
@@ -290,7 +313,6 @@ Item {
     }
 
     Sessions.SessionManagement { id: session }
-    KCoreAddons.KUser { id: user }
 
     // ── Layout ────────────────────────────────────────────────────────────
     ColumnLayout {
@@ -590,34 +612,119 @@ Item {
 
         Kirigami.Separator { Layout.fillWidth: true }
 
-        // Footer: who's logged in + power controls
+        // Footer: a status strip (how long the PC has been on, updates) on the left and
+        // the power capsule on the right. Who's signed in is on the taskbar already.
         RowLayout {
             Layout.fillWidth: true
-            spacing: Kirigami.Units.smallSpacing
+            spacing: Kirigami.Units.largeSpacing
 
-            Kirigami.Icon {
-                Layout.preferredWidth: Kirigami.Units.iconSizes.medium
-                Layout.preferredHeight: Kirigami.Units.iconSizes.medium
-                source: user.faceIconUrl.toString().length > 0 ? user.faceIconUrl : "user-identity"
+            component StatusItem: MouseArea {
+                id: si
+                property string icon
+                property string text
+                property color tint: Qt.rgba(1, 1, 1, 0.6)
+                property bool clickable: false
+                hoverEnabled: clickable
+                cursorShape: clickable ? Qt.PointingHandCursor : Qt.ArrowCursor
+                implicitWidth: siRow.implicitWidth
+                implicitHeight: siRow.implicitHeight
+                RowLayout {
+                    id: siRow
+                    spacing: Kirigami.Units.smallSpacing
+                    Kirigami.Icon {
+                        source: si.icon
+                        color: si.tint
+                        isMask: true
+                        implicitWidth: Kirigami.Units.iconSizes.small
+                        implicitHeight: implicitWidth
+                    }
+                    PlasmaComponents3.Label {
+                        text: si.text
+                        color: si.tint
+                        font.underline: si.clickable && si.containsMouse
+                        font.pointSize: Kirigami.Theme.smallFont.pointSize
+                    }
+                }
             }
-            PlasmaComponents3.Label {
-                Layout.fillWidth: true
-                text: user.fullName || user.loginName
-                elide: Text.ElideRight
+
+            StatusItem {
+                icon: "chronometer"
+                text: view.uptimeText
+                visible: text.length > 0
             }
+            StatusItem {
+                readonly property var u: view.updateState
+                icon: u.restart ? "system-reboot" : u.available ? "update-none" : "checkmark"
+                text: u.restart ? i18n("Restart to update") : u.available ? i18n("Update ready") : i18n("Up to date")
+                tint: u.restart ? "#f0abfc" : u.available ? "#c4b5fd" : Qt.rgba(1, 1, 1, 0.45)
+                clickable: true
+                onClicked: { runner.connectSource("setsid -f afterglow-updates >/dev/null 2>&1"); view.launcher.expanded = false; }
+            }
+
+            Item { Layout.fillWidth: true }
 
             component PowerButton: PlasmaComponents3.ToolButton {
                 display: PlasmaComponents3.AbstractButton.IconOnly
+                flat: true
                 PlasmaComponents3.ToolTip.text: text
                 PlasmaComponents3.ToolTip.visible: hovered
                 PlasmaComponents3.ToolTip.delay: Kirigami.Units.toolTipDelay
             }
 
-            PowerButton { text: i18n("Lock");      icon.name: "system-lock-screen"; visible: session.canLock;     onClicked: { view.launcher.expanded = false; session.lock(); } }
-            PowerButton { text: i18n("Log out");   icon.name: "system-log-out";     visible: session.canLogout;   onClicked: session.requestLogout() }
-            PowerButton { text: i18n("Sleep");     icon.name: "system-suspend";     visible: session.canSuspend;  onClicked: { view.launcher.expanded = false; session.suspend(); } }
-            PowerButton { text: i18n("Restart");   icon.name: "system-reboot";      visible: session.canReboot;   onClicked: session.requestReboot() }
-            PowerButton { text: i18n("Shut down"); icon.name: "system-shutdown";    visible: session.canShutdown; onClicked: session.requestShutdown() }
+            // The power capsule: four icon buttons and a labelled Shut down.
+            Rectangle {
+                Layout.preferredWidth: capsule.implicitWidth + 2 * Kirigami.Units.smallSpacing
+                Layout.preferredHeight: capsule.implicitHeight + 2 * Kirigami.Units.smallSpacing
+                radius: height / 2
+                color: Qt.rgba(1, 1, 1, 0.06)
+                border.width: 1
+                border.color: Qt.rgba(1, 1, 1, 0.06)
+
+                RowLayout {
+                    id: capsule
+                    anchors.centerIn: parent
+                    spacing: 0
+                    PowerButton { text: i18n("Lock");     icon.name: "system-lock-screen"; visible: session.canLock;    onClicked: { view.launcher.expanded = false; session.lock(); } }
+                    PowerButton { text: i18n("Sign out"); icon.name: "system-log-out";     visible: session.canLogout;  onClicked: session.requestLogout() }
+                    PowerButton { text: i18n("Sleep");    icon.name: "system-suspend";     visible: session.canSuspend; onClicked: { view.launcher.expanded = false; session.suspend(); } }
+                    PowerButton { text: i18n("Restart");  icon.name: "system-reboot";      visible: session.canReboot;  onClicked: session.requestReboot() }
+
+                    MouseArea {
+                        id: shutDown
+                        visible: session.canShutdown
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        Layout.leftMargin: Kirigami.Units.smallSpacing
+                        implicitWidth: sdRow.implicitWidth + 2 * Kirigami.Units.largeSpacing
+                        implicitHeight: Math.round(Kirigami.Units.gridUnit * 1.8)
+                        Accessible.name: i18n("Shut down")
+                        Accessible.role: Accessible.Button
+                        onClicked: session.requestShutdown()
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: height / 2
+                            gradient: Gradient {
+                                orientation: Gradient.Horizontal
+                                GradientStop { position: 0; color: shutDown.containsMouse ? "#9b72ff" : "#7c4dea" }
+                                GradientStop { position: 1; color: shutDown.containsMouse ? "#e160f5" : "#b13fd0" }
+                            }
+                        }
+                        RowLayout {
+                            id: sdRow
+                            anchors.centerIn: parent
+                            spacing: Kirigami.Units.smallSpacing
+                            Kirigami.Icon {
+                                source: "system-shutdown"
+                                color: "white"
+                                isMask: true
+                                implicitWidth: Kirigami.Units.iconSizes.small
+                                implicitHeight: implicitWidth
+                            }
+                            PlasmaComponents3.Label { text: i18n("Shut down"); color: "white" }
+                        }
+                    }
+                }
+            }
         }
     }
 

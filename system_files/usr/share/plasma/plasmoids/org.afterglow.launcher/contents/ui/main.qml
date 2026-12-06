@@ -8,7 +8,10 @@ import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.private.kicker as Kicker
+import org.kde.plasma.components as PlasmaComponents3
+import QtQuick.Layouts
 import QtQuick.Window
+import QtQuick.Effects
 
 PlasmoidItem {
     id: root
@@ -24,10 +27,15 @@ PlasmoidItem {
     hideOnWindowDeactivate: true
 
     // The menu uses Plasma's normal applet popup, but anchored to a marker at the middle
-    // of the taskbar instead of the Start button (which sits left of centre), so it opens
-    // centred on the screen. The compact button publishes the marker here; FullView
-    // hands it to the popup window.
+    // of the bar the Start button is on: centred on a full-width taskbar, just above the
+    // left island on the islands taskbar. The compact button publishes the marker here;
+    // FullView hands it to the popup window.
     property Item centreAnchor: null
+
+    // Width of the open menu's window (FullView reports it). On the islands taskbar the
+    // Search box stretches so the left island is exactly this wide, and the menu opens
+    // flush on top of it. Until the menu has opened once, a close estimate.
+    property real menuWidth: Kirigami.Units.gridUnit * 34
 
     toolTipMainText: i18n("Start")
     toolTipSubText: ""
@@ -78,14 +86,101 @@ PlasmoidItem {
         Accessible.name: i18n("Start")
         Accessible.role: Accessible.Button
 
+        // With "showSearch" on (the Afterglow islands taskbar) the button is the logo
+        // plus a "Search" box; clicking either opens the menu with the search field
+        // focused, so you can just start typing.
+        readonly property bool withSearch: Plasmoid.configuration.showSearch
+                                           && Plasmoid.formFactor === PlasmaCore.Types.Horizontal
+        // Extra width for the Search box so the whole bar matches the menu's width.
+        property real extra: 0
+        function fitToMenu() {
+            const w = Window.window;
+            if (!withSearch || !w) return;
+            // A floating panel's window includes its floating gap on both sides.
+            const d = root.menuWidth + 2 * Kirigami.Units.largeSpacing - w.width;
+            if (Math.abs(d) > 1) extra = Math.max(0, extra + d);
+        }
+        Connections {
+            target: button.Window.window
+            function onWidthChanged() { Qt.callLater(button.fitToMenu) }
+        }
+        Connections {
+            target: root
+            function onMenuWidthChanged() { Qt.callLater(button.fitToMenu) }
+        }
+        onWithSearchChanged: Qt.callLater(fitToMenu)
+
+        Layout.minimumWidth: withSearch ? height + Kirigami.Units.smallSpacing + searchBox.width : height
+        Layout.preferredWidth: Layout.minimumWidth
+        Layout.maximumWidth: Layout.minimumWidth
+
         onPressed: wasExpanded = root.expanded
         onClicked: root.expanded = !wasExpanded
 
         Kirigami.Icon {
-            anchors.fill: parent
-            anchors.margins: Math.round(parent.height * 0.08)
+            id: logo
+            readonly property int pad: Math.round(parent.height * 0.08)
+            x: pad
+            width: parent.height - 2 * pad
+            height: width
+            anchors.verticalCenter: parent.verticalCenter
             source: Plasmoid.icon
             active: button.containsMouse || root.expanded
+
+            // Afterglow violet glow around the logo on hover (and while the menu is open).
+            readonly property bool lit: button.containsMouse || root.expanded
+            property real glow: lit ? 1 : 0
+            Behavior on glow { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
+            layer.enabled: true
+            layer.effect: MultiEffect {
+                autoPaddingEnabled: true
+                shadowEnabled: true
+                shadowColor: "#8b5cf6"
+                shadowHorizontalOffset: 0
+                shadowVerticalOffset: 0
+                shadowBlur: 1.0
+                blurMax: 32
+                shadowScale: 1.25
+                shadowOpacity: logo.glow
+                brightness: logo.glow * 0.12
+            }
+        }
+
+        Rectangle {
+            id: searchBox
+            visible: button.withSearch
+            anchors.left: logo.right
+            anchors.leftMargin: Kirigami.Units.smallSpacing
+            anchors.verticalCenter: parent.verticalCenter
+            width: Kirigami.Units.gridUnit * 11 + button.extra
+            height: Math.round(parent.height * 0.66)
+            radius: height / 2
+            color: Qt.rgba(1, 1, 1, button.containsMouse || root.expanded ? 0.12 : 0.07)
+            border.width: 1
+            border.color: root.expanded ? Qt.rgba(0.545, 0.361, 0.965, 0.8) : Qt.rgba(1, 1, 1, 0.1)
+            Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
+            Behavior on border.color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
+
+            Kirigami.Icon {
+                id: glass
+                anchors.left: parent.left
+                anchors.leftMargin: Kirigami.Units.largeSpacing
+                anchors.verticalCenter: parent.verticalCenter
+                width: Kirigami.Units.iconSizes.small
+                height: width
+                source: "search"
+                opacity: 0.75
+            }
+            PlasmaComponents3.Label {
+                anchors.left: glass.right
+                anchors.leftMargin: Kirigami.Units.smallSpacing * 1.5
+                anchors.right: parent.right
+                anchors.rightMargin: Kirigami.Units.largeSpacing
+                anchors.verticalCenter: parent.verticalCenter
+                text: i18n("Search")
+                opacity: 0.6
+                elide: Text.ElideRight
+            }
         }
 
         // 1-px marker at the middle of the taskbar window; the popup centres on it.
@@ -99,8 +194,8 @@ PlasmoidItem {
                 height: parent ? parent.height : 0
             }
         }
-        Window.onWindowChanged: makeMarker()
-        Component.onCompleted: makeMarker()
+        Window.onWindowChanged: { makeMarker(); Qt.callLater(fitToMenu); }
+        Component.onCompleted: { makeMarker(); Qt.callLater(fitToMenu); }
         function makeMarker() {
             if (root.centreAnchor || !Window.window || !Window.window.contentItem) return;
             root.centreAnchor = markerComponent.createObject(Window.window.contentItem);

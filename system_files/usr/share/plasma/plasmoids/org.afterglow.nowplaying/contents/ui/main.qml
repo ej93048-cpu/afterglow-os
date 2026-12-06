@@ -40,6 +40,9 @@ PlasmoidItem {
     readonly property int pillH: Kirigami.Units.gridUnit * 3
 
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
+    // "Hidden" so the taskbar gives this widget no room at all (not even the spacing
+    // between widgets); its pill is a window of its own and still shows.
+    Plasmoid.status: editing ? PlasmaCore.Types.ActiveStatus : PlasmaCore.Types.HiddenStatus
     preferredRepresentation: compactRepresentation
 
     // Nothing on the taskbar itself, except a small marker while editing the panel.
