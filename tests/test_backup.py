@@ -81,9 +81,9 @@ class BackupTest(unittest.TestCase):
 
     def test_previous_versions_and_pruning(self):
         self.assertTrue(self.back_up()[0])
+        time.sleep(1.1)        # a new previous/<stamp>, and a new mtime for rsync's quick check
         write(self.home / "Documents/notes.txt", "v2")
         (self.home / "Pictures/cat.png").unlink()
-        time.sleep(1.1)                       # a new previous/<stamp>
         conf = dict(self.conf, folders=["Documents", "Pictures"], settings=False)
         self.assertTrue(self.back_up(conf)[0])
         b = self.backup_dir
