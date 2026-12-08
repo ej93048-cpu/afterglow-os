@@ -164,7 +164,7 @@ SOUNDS = {
     "battery-low": (1.0, seq(["A5", "A5"], 0.22, 0.4, 0.45, bright=0.6)),
     "battery-caution": (1.2, seq(["A5", "F5", "A5", "F5"], 0.16, 0.4, 0.45, bright=0.6)),
     "battery-full": (0.9, seq(["E5", "A5", "E6"], 0.08, 0.6, 0.4)),
-    "audio-volume-change": (0.25, seq(["A6"], 0.0, 0.08, 0.35, bright=0.3)),
+    "audio-volume-change": (0.3, seq(["E6"], 0.0, 0.12, 0.35, bright=0.2)),
     "button-pressed": (0.2, seq(["E6"], 0.0, 0.05, 0.3, bright=0.2)),
     "button-pressed-modifier": (0.2, seq(["B5"], 0.0, 0.05, 0.3, bright=0.2)),
     "alarm-clock-elapsed": (2.6, seq(["E5", "B5", "E6", "E5", "B5", "E6"], 0.18, 0.9, 0.45)),
