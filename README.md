@@ -33,12 +33,15 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
   and the active KDE window a violet glow
 - **Desktop:** Afterglow Neon theme, "islands" taskbar (three floating bars: Start and Search on the left, apps in the middle, status on the right), custom Start menu with a Servers tab (right-click an app to pin it to Start or the taskbar)
   (`~/.config/afterglow/servers.json`: status, web UI, SSH, wake and shut down), Quick Settings
+  (Wi-Fi, Bluetooth, sound output, Do Not Disturb, performance mode, refresh rate; notifications stay quiet in
+  full-screen games)
 - **Look and sound:** Afterglow login screen (SDDM: wallpaper with a frosted sign-in panel, on the main monitor only)
   and a matching lock screen, boot splash, installer, cursors, violet folders,
   and Afterglow notification sounds for every app (Discord included)
 - **Now Playing:** a glowing pill at the bottom right while music plays (art, song, progress and
   time, controls), for Spotify, Downtify, YouTube and any other player; fades away when you pause
-- **Afterglow Welcome:** first-run setup: restore from a backup, accent colour, Steam sign-in and your servers
+- **Afterglow Welcome:** first-run setup: restore from a backup, accent colour, your screen's best refresh rate
+  and adaptive sync in one click, Steam sign-in and your servers
 - **Afterglow Backup:** your files, game saves (Steam's own, and the save folders inside Proton and
   Heroic prefixes) and app/desktop settings, copied every day or week to a USB drive, a second drive or
   a server over SSH (only what changed; the files it replaces are kept for the last 5 runs). On a fresh
@@ -54,7 +57,7 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
   way: cover art, progress, speed and time left, then "Ready to play"
 - **Afterglow Updates:** OS and app updates in one place, with a taskbar icon that appears when
   something is waiting; installed PCs follow the images published by GitHub Actions
-- **Branding:** shows as "Afterglow OS 27.02.3 (Charoite)", imagined by Jones Tech (`ID` and `VERSION_ID` stay Fedora's for compatibility)
+- **Branding:** shows as "Afterglow OS 27.02.4 (Charoite)", imagined by Jones Tech (`ID` and `VERSION_ID` stay Fedora's for compatibility)
 - **NVIDIA edition:** open kernel driver (RTX 20-series and newer, incl. RTX 50) built in
 
 ## Build

@@ -6,6 +6,9 @@
     afterglow-quicksettings bluetooth on|off
     afterglow-quicksettings volume <0-150>
     afterglow-quicksettings mute
+    afterglow-quicksettings output <node-id>       play sound through this output (speakers,
+                                                   headset, HDMI...)
+    afterglow-quicksettings dnd on|off             Do Not Disturb (on = until switched off)
     afterglow-quicksettings profile power-saver|balanced|performance
     afterglow-quicksettings mode <output> <mode-id>     change a screen's refresh rate
 
@@ -17,12 +20,21 @@
                                                    apply settings in one go (checked against
                                                    a list of allowed settings); prints JSON
     afterglow-quicksettings tearing on|off         allow tearing in full-screen games
+    afterglow-quicksettings best-screens           JSON: each screen and what would make it
+                                                   its best for games (fastest refresh rate at
+                                                   its resolution, adaptive sync on), with the
+                                                   screen-set settings to apply and undo that
+                                                   (used by Afterglow Welcome)
 """
+import configparser
+import datetime
 import glob
 import json
+import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 NAME_RE = re.compile(r"^[A-Za-z0-9_.\-]+$")
 PPD = ["busctl", "--system", "--json=short"]
@@ -63,6 +75,108 @@ def volume():
     code, out = run(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])
     m = re.search(r"Volume:\s*([\d.]+)", out)
     return {"available": bool(m), "level": round(float(m.group(1)) * 100) if m else 0, "muted": "MUTED" in out}
+
+
+def audio_outputs(dump=None):
+    """Every sound output (speakers, headset, HDMI screen, Bluetooth...) and which one
+    plays sound now. `dump` is `pw-dump`'s JSON (for tests)."""
+    if dump is None:
+        code, out = run(["pw-dump"], timeout=6)
+        try:
+            dump = json.loads(out)
+        except ValueError:
+            return []
+    default = ""
+    for obj in dump:
+        if obj.get("type") == "PipeWire:Interface:Metadata" and \
+                (obj.get("props") or {}).get("metadata.name") == "default":
+            for entry in obj.get("metadata") or []:
+                if entry.get("key") == "default.audio.sink":
+                    value = entry.get("value")
+                    if isinstance(value, str):
+                        try:
+                            value = json.loads(value)
+                        except ValueError:
+                            value = {"name": value}
+                    default = (value or {}).get("name", "") if isinstance(value, dict) else ""
+    result = []
+    for obj in dump:
+        if obj.get("type") != "PipeWire:Interface:Node":
+            continue
+        props = (obj.get("info") or {}).get("props") or {}
+        name = props.get("node.name", "")
+        if props.get("media.class") != "Audio/Sink" or not name or name.startswith("auto_null"):
+            continue
+        desc = props.get("node.description") or props.get("node.nick") or name
+        low = (name + " " + desc).lower()
+        if props.get("device.api") == "bluez5":
+            icon = "audio-headphones"
+        elif "hdmi" in low or "displayport" in low:
+            icon = "video-display"
+            # ALSA names HDMI outputs after the screen they go to (e.g. "LG ULTRAGEAR")
+            nick = props.get("node.nick", "")
+            if nick and "hdmi" not in nick.lower():
+                desc = nick
+        elif "headset" in low or "headphone" in low or props.get("device.bus") == "usb":
+            icon = "audio-headset"
+        else:
+            icon = "audio-speakers"
+        result.append({"id": str(obj.get("id")), "label": desc, "icon": icon, "default": name == default})
+    result.sort(key=lambda o: o["label"].lower())
+    return result
+
+
+def set_output(node_id):
+    if not node_id.isdigit() or node_id not in {o["id"] for o in audio_outputs()}:
+        return False
+    run(["wpctl", "set-default", node_id])
+    return True
+
+
+# Do Not Disturb lives in Plasma's own notification settings, so the notification bell,
+# Plasma itself and Afterglow's notification sounds all agree on it.
+NOTIFYRC = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "plasmanotifyrc"
+
+
+def dnd(text=None, now=None):
+    """{"on": switched on by hand, "whenFullscreen": goes on by itself in full-screen games}"""
+    cp = configparser.ConfigParser(interpolation=None, strict=False)
+    cp.optionxform = str
+    try:
+        if text is None:
+            cp.read(NOTIFYRC)
+        else:
+            cp.read_string(text)
+    except configparser.Error:
+        pass
+    until = cp.get("DoNotDisturb", "Until", fallback="")
+    on = False
+    parts = until.split(",")
+    try:
+        # KConfig date: year,month,day,hour,minute,second[,time zone], local time
+        y, mo, d, h, mi = (int(x) for x in parts[:5])
+        sec = float(parts[5])
+        when = datetime.datetime(y, mo, d, h, mi, int(sec))
+        on = when > (now or datetime.datetime.now())
+    except (ValueError, IndexError):
+        pass
+    full = cp.get("DoNotDisturb", "WhenFullscreen", fallback="true").lower() != "false"
+    return {"on": on, "whenFullscreen": full}
+
+
+def dnd_until(now=None):
+    """What "on until switched off" is written as: a year from now, like Plasma's own bell."""
+    now = now or datetime.datetime.now()
+    try:
+        later = now.replace(year=now.year + 1)
+    except ValueError:                       # 29 February
+        later = now.replace(year=now.year + 1, day=28)
+    return later.strftime("%Y,%-m,%-d,%-H,%-M,%-S")
+
+
+def set_dnd(on):
+    base = ["kwriteconfig6", "--notify", "--file", "plasmanotifyrc", "--group", "DoNotDisturb", "--key", "Until"]
+    run(base + ([dnd_until()] if on else ["--delete"]))
 
 
 def profile():
@@ -251,6 +365,39 @@ def screens(outputs=None, extras=None):
     return {"screens": result, "tearing": tearing()}
 
 
+def best_screens(data=None):
+    """For each screen in use: is it already at its best for games, and if not, what
+    `screen-set` settings would get it there (and back). Many 120-240 Hz monitors start
+    out at 60 Hz, and adaptive sync (VRR) is often left off."""
+    data = screens() if data is None else data
+    result = []
+    for s in data.get("screens", []):
+        if not s.get("enabled") or not s.get("modeId"):
+            continue
+        res = next((r for r in s.get("resolutions", [])
+                    if (r["width"], r["height"]) == (s["width"], s["height"])), None)
+        best = res["rates"][0] if res and res["rates"] else {"hz": s["hz"], "id": s["modeId"]}
+        o = f"output.{s['name']}."
+        apply, revert = [], []
+        faster = best["hz"] > s["hz"] and str(best["id"]) != str(s["modeId"])
+        if faster:
+            apply.append(o + "mode." + str(best["id"]))
+            revert.append(o + "mode." + str(s["modeId"]))
+        vrr_off = bool(s.get("vrrCapable")) and s.get("vrr") == "never"
+        if vrr_off:
+            apply.append(o + "vrrpolicy.automatic")
+            revert.append(o + "vrrpolicy.never")
+        result.append({
+            "name": s["name"], "label": s.get("label") or s["name"],
+            "width": s["width"], "height": s["height"],
+            "hz": s["hz"], "bestHz": best["hz"] if faster else s["hz"],
+            "vrrCapable": bool(s.get("vrrCapable")), "vrr": s.get("vrr", "never"),
+            "turnOnVrr": vrr_off,
+            "apply": apply, "revert": revert,
+        })
+    return result
+
+
 def screen_set(settings):
     bad = [s for s in settings if not any(r.match(s) for r in SETTING_RES)]
     if bad or not settings:
@@ -283,6 +430,7 @@ def battery():
 
 def status():
     print(json.dumps({"wifi": wifi(), "bluetooth": bluetooth(), "volume": volume(),
+                      "outputs": audio_outputs(), "dnd": dnd(),
                       "profile": profile(), "displays": displays(), "battery": battery()}))
 
 
@@ -302,6 +450,10 @@ def main():
         run(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f"{level / 100:.2f}"])
     elif a[0] == "mute":
         run(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"])
+    elif a[0] == "output" and len(a) == 2:
+        sys.exit(0 if set_output(a[1]) else 1)
+    elif a[0] == "dnd" and a[1:] in (["on"], ["off"]):
+        set_dnd(a[1] == "on")
     elif a[0] == "profile" and len(a) == 2 and a[1] in ("power-saver", "balanced", "performance"):
         run(["busctl", "--system", "set-property"] + PPD_OBJ + ["ActiveProfile", "s", a[1]])
     elif a[0] == "mode" and len(a) == 3 and NAME_RE.match(a[1]) and NAME_RE.match(a[2]):
@@ -312,6 +464,8 @@ def main():
         r = screen_set(a[1:])
         print(json.dumps(r))
         sys.exit(0 if r["ok"] else 1)
+    elif a[0] == "best-screens":
+        print(json.dumps(best_screens()))
     elif a[0] == "tearing" and a[1:] in (["on"], ["off"]):
         set_tearing(a[1] == "on")
     else:

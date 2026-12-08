@@ -17,7 +17,7 @@ PlasmoidItem {
 
     readonly property string helper: "/usr/libexec/afterglow-quicksettings"
     readonly property string statusCommand: helper + " status"
-    property var st: ({ wifi: {}, bluetooth: {}, volume: {}, profile: {}, displays: [], battery: {} })
+    property var st: ({ wifi: {}, bluetooth: {}, volume: {}, outputs: [], dnd: {}, profile: {}, displays: [], battery: {} })
     property bool volumeDragging: false
 
     function refresh() { exec.connectSource(statusCommand) }
@@ -144,6 +144,17 @@ PlasmoidItem {
                     if (next) root.act("profile " + next);
                 }
             }
+            // Do Not Disturb: no pop-ups or notification sounds until switched off again.
+            // Full-screen games get it by themselves (plasmanotifyrc WhenFullscreen).
+            Tile {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                icon: root.st.dnd.on ? "notifications-disabled" : "notifications"
+                title: i18n("Do Not Disturb")
+                on: !!root.st.dnd.on
+                subtitle: on ? i18n("On") : root.st.dnd.whenFullscreen ? i18n("Auto in full screen") : i18n("Off")
+                onToggled: root.act("dnd " + (on ? "off" : "on"))
+            }
             Tile {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
@@ -160,11 +171,11 @@ PlasmoidItem {
             Tile {
                 id: gameModeTile
                 Layout.fillWidth: true
-                Layout.columnSpan: 2
+                Layout.preferredWidth: 1
                 property bool confirming: false
                 icon: "input-gaming"
                 title: confirming ? i18n("Click again to switch") : i18n("Game Mode")
-                subtitle: confirming ? i18n("Open apps will close") : i18n("Switch to Steam, full screen, for a controller")
+                subtitle: confirming ? i18n("Open apps will close") : i18n("Steam, full screen")
                 on: confirming
                 onToggled: {
                     if (!confirming) {
@@ -208,6 +219,28 @@ PlasmoidItem {
                 Layout.minimumWidth: Kirigami.Units.gridUnit * 2
                 horizontalAlignment: Text.AlignRight
                 opacity: 0.8
+            }
+        }
+
+        // Sound output: speakers, headset, HDMI screen, Bluetooth... (only with more than one)
+        RowLayout {
+            Layout.fillWidth: true
+            visible: (root.st.outputs || []).length > 1
+            spacing: Kirigami.Units.smallSpacing
+            Kirigami.Icon {
+                readonly property var cur: (root.st.outputs || []).find(o => o.default)
+                source: cur ? cur.icon : "audio-speakers"
+                implicitWidth: Kirigami.Units.iconSizes.small; implicitHeight: implicitWidth
+                Layout.leftMargin: Kirigami.Units.smallSpacing * 2
+                Layout.rightMargin: Kirigami.Units.smallSpacing * 2
+            }
+            PlasmaComponents3.ComboBox {
+                id: outputBox
+                Layout.fillWidth: true
+                Accessible.name: i18n("Sound output")
+                model: (root.st.outputs || []).map(o => o.label)
+                currentIndex: (root.st.outputs || []).findIndex(o => o.default)
+                onActivated: index => root.act("output " + root.st.outputs[index].id)
             }
         }
 
