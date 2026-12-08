@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Afterglow Storage
+GenericName=Storage Cleaner
+Comment=Free up space: old shader caches, leftover Proton prefixes, unused runtimes and old system versions
+Exec=afterglow-storage
+Icon=afterglow-storage
+Categories=System;Utility;Settings;
+Keywords=storage;disk;space;clean;cleaner;free;shader;cache;proton;prefix;compatdata;flatpak;runtime;deployment;
+StartupNotify=true

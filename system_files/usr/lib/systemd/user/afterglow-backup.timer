@@ -1,0 +1,10 @@
+[Unit]
+Description=Afterglow Backup: hourly check (actual frequency is set in the app)
+
+[Timer]
+OnStartupSec=10min
+OnUnitActiveSec=1h
+Persistent=false
+
+[Install]
+WantedBy=timers.target

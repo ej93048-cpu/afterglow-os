@@ -1,0 +1,16 @@
+#!/usr/bin/bash
+# Root half of Afterglow Storage (run through pkexec). Only does these fixed things,
+# in the order given:
+#   flatpak-unused   remove system Flatpak runtimes no app uses
+#   os-leftovers     remove downloaded update data that isn't needed any more
+#   os-rollback      remove the previous OS version kept for going back (not pinned ones)
+set -euo pipefail
+[ $# -gt 0 ] || { echo "usage: $0 flatpak-unused|os-leftovers|os-rollback ..." >&2; exit 2; }
+for action in "$@"; do
+    case "$action" in
+        flatpak-unused) flatpak uninstall --system --unused -y --noninteractive ;;
+        os-leftovers)   rpm-ostree cleanup --base --repomd ;;
+        os-rollback)    rpm-ostree cleanup --rollback ;;
+        *) echo "unknown action: $action" >&2; exit 2 ;;
+    esac
+done

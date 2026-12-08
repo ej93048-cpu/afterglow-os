@@ -38,7 +38,15 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
   and Afterglow notification sounds for every app (Discord included)
 - **Now Playing:** a glowing pill at the bottom right while music plays (art, song, progress and
   time, controls), for Spotify, Downtify, YouTube and any other player; fades away when you pause
-- **Afterglow Welcome:** first-run setup: accent colour, Steam sign-in and your servers
+- **Afterglow Welcome:** first-run setup: restore from a backup, accent colour, Steam sign-in and your servers
+- **Afterglow Backup:** your files, game saves (Steam's own, and the save folders inside Proton and
+  Heroic prefixes) and app/desktop settings, copied every day or week to a USB drive, a second drive or
+  a server over SSH (only what changed; the files it replaces are kept for the last 5 runs). On a fresh
+  install, Afterglow Welcome finds the backup on a plugged-in drive and restores it in one click,
+  reinstalling your Flatpak apps too
+- **Afterglow Storage:** frees space in one click: shader caches and Proton prefixes left by
+  uninstalled games (prefixes that may hold saves aren't ticked), installed games' shader caches if you
+  want, unused Flatpak runtimes, update leftovers and the previous OS version
 - **Afterglow Controllers:** connected controllers and their batteries, Bluetooth pairing with
   tips for PlayStation, Xbox, 8BitDo and Switch pads, and a shortcut to Steam's button remapping;
   a pill above the taskbar when a controller connects or runs low
@@ -46,7 +54,7 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
   way: cover art, progress, speed and time left, then "Ready to play"
 - **Afterglow Updates:** OS and app updates in one place, with a taskbar icon that appears when
   something is waiting; installed PCs follow the images published by GitHub Actions
-- **Branding:** shows as "Afterglow OS 27.02.1 (Charoite)", imagined by Jones Tech (`ID` and `VERSION_ID` stay Fedora's for compatibility)
+- **Branding:** shows as "Afterglow OS 27.02.3 (Charoite)", imagined by Jones Tech (`ID` and `VERSION_ID` stay Fedora's for compatibility)
 - **NVIDIA edition:** open kernel driver (RTX 20-series and newer, incl. RTX 50) built in
 
 ## Build
@@ -88,12 +96,12 @@ or `YY.MM` in a new month. Only major releases get a new codename: `make release
 10. ~~A built-in fix for crackling game audio~~ (26.12.5). ~~Smaller updates~~ (26.12.6: the image is
    split into ~96 layers grouped by package, so an update only downloads the packages that changed;
    the first update after 26.12.6 is still a full download). Also planned:
-   **Afterglow Backup** (scheduled backups of your files, game saves and app settings to a drive or
+   ~~**Afterglow Backup**~~ (27.02.3: scheduled backups of your files, game saves and app settings to a drive or
    server, with one-click restore from Afterglow Welcome on a fresh install)
 11. Next ideas:
     - ~~**Controller hub**~~ (26.12.7: Afterglow Controllers)
     - **What's new card:** after an update, a small card with what changed and a link to roll back
-    - **Storage cleaner:** old deployments, unused Flatpak runtimes, Steam shader caches and leftover
+    - ~~**Storage cleaner:**~~ (27.02.3: Afterglow Storage) old deployments, unused Flatpak runtimes, Steam shader caches and leftover
       Proton prefixes, freed with one click
     - **Per-game profiles:** frame cap, FSR, HDR, MangoHud and CPU priority per game, without
       editing Steam launch options

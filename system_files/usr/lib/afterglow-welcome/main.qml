@@ -14,7 +14,7 @@ Kirigami.ApplicationWindow {
 
     readonly property color accent: Kirigami.Theme.highlightColor
     property int page: 0
-    readonly property int pages: 5
+    readonly property int pages: 6
 
     pageStack.initialPage: Kirigami.Page {
         padding: 0
@@ -79,7 +79,68 @@ Kirigami.ApplicationWindow {
                     }
                 }
 
-                // 1 — Accent colour
+                // 1 — Restore from Afterglow Backup
+                ColumnLayout {
+                    spacing: Kirigami.Units.largeSpacing * 1.5
+                    Kirigami.Heading { text: "Bring your stuff over"; level: 2 }
+                    QQC2.Label {
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.75
+                        text: backend.backups.length > 0
+                            ? "Found an Afterglow Backup on your drive. Restore it to get your files, game saves, settings and apps back in one go."
+                            : "Coming from another Afterglow PC, or reinstalling? Plug in your backup drive, or point Afterglow Backup at your server, to get your files, game saves, settings and apps back. New here? Skip this."
+                    }
+                    Repeater {
+                        model: backend.backups
+                        delegate: Rectangle {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            implicitHeight: bRow.implicitHeight + Kirigami.Units.largeSpacing * 2
+                            radius: 12
+                            color: Qt.rgba(0.545, 0.361, 0.965, 0.10)
+                            border.color: Qt.rgba(0.545, 0.361, 0.965, 0.45)
+                            RowLayout {
+                                id: bRow
+                                anchors.fill: parent
+                                anchors.margins: Kirigami.Units.largeSpacing
+                                spacing: Kirigami.Units.largeSpacing
+                                Kirigami.Icon { source: "afterglow-backup"; implicitWidth: Kirigami.Units.iconSizes.medium; implicitHeight: implicitWidth }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 0
+                                    QQC2.Label { Layout.fillWidth: true; text: modelData.host + "  ·  " + modelData.user; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                                    QQC2.Label { Layout.fillWidth: true; text: "On " + modelData.drive + ", backed up " + modelData.when; opacity: 0.7; elide: Text.ElideRight }
+                                }
+                                QQC2.Button {
+                                    highlighted: true
+                                    text: "Restore"
+                                    icon.name: "document-revert"
+                                    onClicked: backend.restoreFrom(modelData.path)
+                                }
+                            }
+                        }
+                    }
+                    RowLayout {
+                        QQC2.Button {
+                            text: backend.backups.length > 0 ? "Restore from somewhere else…" : "Restore from a backup…"
+                            icon.name: "document-revert"
+                            onClicked: backend.restoreFrom("")
+                        }
+                        QQC2.Button {
+                            flat: true
+                            text: "Look for drives again"
+                            icon.name: "view-refresh"
+                            onClicked: backend.lookForBackups()
+                        }
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; opacity: 0.6
+                        font: Kirigami.Theme.smallFont
+                        text: "The restore runs in Afterglow Backup; you can carry on here meanwhile. Log out and back in when it's done to see your settings."
+                    }
+                    Item { Layout.fillHeight: true }
+                }
+
+                // 2 — Accent colour
                 ColumnLayout {
                     spacing: Kirigami.Units.largeSpacing * 2
                     Kirigami.Heading { text: "Pick your glow"; level: 2 }
@@ -129,7 +190,7 @@ Kirigami.ApplicationWindow {
                     Item { Layout.fillHeight: true }
                 }
 
-                // 2 — Games
+                // 3 — Games
                 ColumnLayout {
                     spacing: Kirigami.Units.largeSpacing * 2
                     Kirigami.Heading { text: "Your games"; level: 2 }
@@ -149,7 +210,7 @@ Kirigami.ApplicationWindow {
                     Item { Layout.fillHeight: true }
                 }
 
-                // 3 — Servers
+                // 4 — Servers
                 ColumnLayout {
                     spacing: Kirigami.Units.largeSpacing
                     Kirigami.Heading { text: "Your servers"; level: 2 }
@@ -191,13 +252,14 @@ Kirigami.ApplicationWindow {
                     Item { Layout.fillHeight: true }
                 }
 
-                // 4 — Tips
+                // 5 — Tips
                 ColumnLayout {
                     spacing: Kirigami.Units.largeSpacing * 1.5
                     Kirigami.Heading { text: "You're all set"; level: 2 }
                     Repeater {
                         model: [
                             { icon: "afterglow-updates", title: "Afterglow Updates", text: "Tells you when updates are ready. Choose how often it checks in its settings." },
+                            { icon: "afterglow-backup", title: "Afterglow Backup", text: "Back up your files, game saves and settings to a drive or server every day. Afterglow Storage frees up space in one click." },
                             { icon: "configure", title: "Quick Settings", text: "Click the network/volume icons on the taskbar for Wi-Fi, Bluetooth, performance mode and refresh rate." },
                             { icon: "input-gaming", title: "Jump back in", text: "Your recently played games sit at the top of the Start menu." },
                             { icon: "preferences-desktop-wallpaper", title: "Living wallpaper", text: "The glow breathes and follows the time of day. Right-click the desktop to change it." }
