@@ -5,6 +5,10 @@
 # short, plain-language highlights; releases in between the old and the new version
 # are all shown. A rebuild that keeps the version number needs no new section.
 
+## 27.02.3
+- Afterglow Backup copies your files, game saves and settings to a USB drive or your server every day, and brings them all back on a new install, apps included.
+- Afterglow Storage frees up space in one click: leftover shader caches and Proton folders from games you've uninstalled, unused runtimes and old update data.
+
 ## 27.02.2
 - Changed your mind about an update? Afterglow Updates can now go back to the version you had before in one click, and switch forward again the same way.
 - After an update, this card shows what's new.

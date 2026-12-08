@@ -1,0 +1,19 @@
+[Desktop Entry]
+Type=Application
+Name=Afterglow Backup
+GenericName=Backup
+Comment=Back up your files, game saves and settings to a drive or server, and restore them
+Exec=afterglow-backup
+Icon=afterglow-backup
+Categories=System;Utility;Archiving;
+Keywords=backup;restore;saves;copy;drive;usb;nas;server;rsync;
+StartupNotify=true
+Actions=BackUpNow;Restore;
+
+[Desktop Action BackUpNow]
+Name=Back up now
+Exec=afterglow-backup --now
+
+[Desktop Action Restore]
+Name=Restore from a backup
+Exec=afterglow-backup --restore

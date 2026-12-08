@@ -1,7 +1,8 @@
 #!/usr/bin/python3
 """Afterglow Welcome: a short first-login tour.
 
-Pick an accent colour, open Steam to sign in, add your Proxmox servers (and set up
+Restore from an Afterglow Backup (when a backup drive is plugged in it's offered
+straight away), pick an accent colour, open Steam to sign in, add your Proxmox servers (and set up
 SSH key login for them), then a few tips. Opens once, at the first login; it's also
 in the Start menu as "Afterglow Welcome".
 """
@@ -21,6 +22,7 @@ SERVERS = CONFIG / "afterglow" / "servers.json"
 DONE = CONFIG / "afterglow" / "welcome-done"
 HOST_RE = re.compile(r"^[A-Za-z0-9.\-]+$")
 MAC_RE = re.compile(r"^([0-9A-Fa-f]{2}[:\-]){5}[0-9A-Fa-f]{2}$")
+BACKUP_LIB = "/usr/lib/afterglow-backup"
 NAME_RE = re.compile(r"^[^\"\\]{1,40}$")
 COLOUR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
@@ -43,6 +45,18 @@ def release_codename():
     except (OSError, ValueError):
         return ""
 
+def found_backups():
+    """Afterglow backups on the drives that are plugged in, newest first."""
+    try:
+        if BACKUP_LIB not in sys.path:
+            sys.path.insert(0, BACKUP_LIB)
+        import core as backup
+        found = [dict(b, drive=d["name"]) for d in backup.drives() for b in d["backups"]]
+    except Exception:          # Welcome must open even if Backup has a problem
+        return []
+    return sorted(found, key=lambda b: -b.get("time", 0))
+
+
 class Backend(QObject):
     changed = pyqtSignal()
 
@@ -50,6 +64,23 @@ class Backend(QObject):
         super().__init__()
         self._data = load_servers()
         self._message = ""
+        self._backups = found_backups()
+
+    # --- restore from Afterglow Backup
+    @pyqtProperty("QVariantList", notify=changed)
+    def backups(self):
+        return self._backups
+
+    @pyqtSlot()
+    def lookForBackups(self):
+        self._backups = found_backups()
+        self.changed.emit()
+
+    @pyqtSlot(str)
+    def restoreFrom(self, path):
+        """Open Afterglow Backup's Restore page on this backup (or to look for one)."""
+        cmd = ["afterglow-backup", "--restore"] + ([path] if path else [])
+        subprocess.Popen(cmd, start_new_session=True)
 
     @pyqtProperty(str, constant=True)
     def userName(self):
