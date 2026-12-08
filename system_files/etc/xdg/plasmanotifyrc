@@ -1,0 +1,5 @@
+# Afterglow OS: notifications stay out of the way while a game (or any app) is full
+# screen. Plasma 6.4+ already does this by default; kept explicit so it stays on.
+# Quick Settings' Do Not Disturb tile switches it on by hand (the Until key).
+[DoNotDisturb]
+WhenFullscreen=true

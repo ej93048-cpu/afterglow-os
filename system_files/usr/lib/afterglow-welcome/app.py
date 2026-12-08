@@ -2,7 +2,8 @@
 """Afterglow Welcome: a short first-login tour.
 
 Restore from an Afterglow Backup (when a backup drive is plugged in it's offered
-straight away), pick an accent colour, open Steam to sign in, add your Proxmox servers (and set up
+straight away), pick an accent colour, get the screen's best refresh rate and adaptive
+sync in one click, open Steam to sign in, add your Proxmox servers (and set up
 SSH key login for them), then a few tips. Opens once, at the first login; it's also
 in the Start menu as "Afterglow Welcome".
 """
@@ -25,6 +26,7 @@ MAC_RE = re.compile(r"^([0-9A-Fa-f]{2}[:\-]){5}[0-9A-Fa-f]{2}$")
 BACKUP_LIB = "/usr/lib/afterglow-backup"
 NAME_RE = re.compile(r"^[^\"\\]{1,40}$")
 COLOUR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+QS = "/usr/libexec/afterglow-quicksettings"
 
 
 def load_servers():
@@ -44,6 +46,14 @@ def release_codename():
             return str(json.load(f).get("codename", ""))
     except (OSError, ValueError):
         return ""
+
+def qs_json(*args, timeout=20):
+    try:
+        out = subprocess.run([QS, *args], capture_output=True, text=True, timeout=timeout).stdout
+        return json.loads(out)
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return None
+
 
 def found_backups():
     """Afterglow backups on the drives that are plugged in, newest first."""
@@ -65,6 +75,9 @@ class Backend(QObject):
         self._data = load_servers()
         self._message = ""
         self._backups = found_backups()
+        self._screens = qs_json("best-screens") or []
+        self._undo = []           # settings that put the screens back, while "Keep?" is asked
+        self._screen_message = ""
 
     # --- restore from Afterglow Backup
     @pyqtProperty("QVariantList", notify=changed)
@@ -81,6 +94,58 @@ class Backend(QObject):
         """Open Afterglow Backup's Restore page on this backup (or to look for one)."""
         cmd = ["afterglow-backup", "--restore"] + ([path] if path else [])
         subprocess.Popen(cmd, start_new_session=True)
+
+    # --- your screen: best refresh rate and adaptive sync
+    @pyqtProperty("QVariantList", notify=changed)
+    def screens(self):
+        return self._screens
+
+    @pyqtProperty(str, notify=changed)
+    def screenMessage(self):
+        return self._screen_message
+
+    @pyqtProperty(bool, notify=changed)
+    def screensPending(self):
+        return bool(self._undo)
+
+    def _screen_set(self, settings):
+        if not settings:
+            return True
+        r = qs_json("screen-set", *settings, timeout=30) or {}
+        return bool(r.get("ok"))
+
+    @pyqtSlot(result=bool)
+    def useBestScreens(self):
+        """Apply every screen's best settings; QML then asks "Keep?" and calls
+        keepScreens() or undoScreens() (also done by itself after 15 seconds)."""
+        apply = [a for s in self._screens for a in s["apply"]]
+        revert = [r for s in self._screens for r in s["revert"]]
+        ok = self._screen_set(apply)
+        self._undo = revert if ok else []
+        self._screen_message = "" if ok else \
+            "That didn't work on this screen. You can try again in Lumen's Display page."
+        if not ok:
+            self._screen_set(revert)
+        self.changed.emit()
+        return ok
+
+    @pyqtSlot()
+    def keepScreens(self):
+        self._undo = []
+        self._screens = qs_json("best-screens") or self._screens
+        self._screen_message = "Done. Your screen is set up for games."
+        self.changed.emit()
+
+    @pyqtSlot()
+    def undoScreens(self):
+        undo, self._undo = self._undo, []
+        self._screen_set(undo)
+        self._screen_message = "Put back as it was."
+        self.changed.emit()
+
+    @pyqtSlot()
+    def openDisplaySettings(self):
+        subprocess.Popen(["lumen", "display"], start_new_session=True)
 
     @pyqtProperty(str, constant=True)
     def userName(self):
@@ -159,6 +224,8 @@ class Backend(QObject):
 
     @pyqtSlot()
     def finish(self):
+        if self._undo:               # closed while "Keep these settings?" was showing
+            self.undoScreens()
         DONE.parent.mkdir(parents=True, exist_ok=True)
         DONE.touch()
         QGuiApplication.quit()

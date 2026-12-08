@@ -5,6 +5,11 @@
 # short, plain-language highlights; releases in between the old and the new version
 # are all shown. A rebuild that keeps the version number needs no new section.
 
+## 27.02.4
+- Do Not Disturb in Quick Settings: one click silences pop-ups and notification sounds until you switch it off. Full-screen games get it by themselves.
+- Pick where sound plays (speakers, headset, your screen's HDMI or Bluetooth) right in Quick Settings.
+- Afterglow Welcome now checks your screen: if it can go faster than it's set, or adaptive sync is off, one click fixes both.
+
 ## 27.02.3
 - Afterglow Backup copies your files, game saves and settings to a USB drive or your server every day, and brings them all back on a new install, apps included.
 - Afterglow Storage frees up space in one click: leftover shader caches and Proton folders from games you've uninstalled, unused runtimes and old update data.
