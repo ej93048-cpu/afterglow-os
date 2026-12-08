@@ -12,7 +12,7 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
 | `build_files/build.sh` | Runs during the image build: repos, gaming packages, branding |
 | `Containerfile` | The image definition |
 | `system_files/` | Files copied as-is into the OS (`/usr/...`) |
-| `system_files/usr/share/afterglow/flatpaks.list` | Apps installed from Flathub on first boot |
+| `system_files/usr/share/afterglow/flatpaks.list` | Apps installed from Flathub in the background shortly after first boot |
 | `Makefile` | `make image`, `make iso`, `make vm`, `make run`, `make release` |
 
 ## What's in it

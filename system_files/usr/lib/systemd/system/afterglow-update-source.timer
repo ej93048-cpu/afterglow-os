@@ -2,7 +2,7 @@
 Description=Afterglow OS: re-check where updates come from (update server or GitHub)
 
 [Timer]
-OnBootSec=10min
+OnBootSec=2min
 OnUnitActiveSec=1h
 RandomizedDelaySec=5min
 

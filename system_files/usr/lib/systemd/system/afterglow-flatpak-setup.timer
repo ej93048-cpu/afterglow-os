@@ -1,0 +1,11 @@
+[Unit]
+Description=Install Afterglow OS default apps from Flathub (shortly after boot, then daily)
+
+[Timer]
+OnBootSec=2min
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=1min
+
+[Install]
+WantedBy=timers.target

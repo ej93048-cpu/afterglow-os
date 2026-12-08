@@ -1,7 +1,8 @@
 #!/usr/bin/bash
-# Install Afterglow OS's default apps from Flathub, system-wide. Runs at every boot but
-# only installs apps it hasn't offered before, so an app added to the list in an
-# update (e.g. Brave) arrives on existing PCs too, and an app you removed stays removed.
+# Install Afterglow OS's default apps from Flathub, system-wide. Runs in the background
+# two minutes after boot and then daily (afterglow-flatpak-setup.timer), but only installs
+# apps it hasn't offered before, so an app added to the list in an update (e.g. Brave)
+# arrives on existing PCs too, and an app you removed stays removed.
 set -euo pipefail
 
 list=/usr/share/afterglow/flatpaks.list

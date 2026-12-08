@@ -20,8 +20,8 @@ digests intact, so the server's `stable` and GitHub's release are the same image
 switching between them never downloads anything twice.
 
     updateserver.py ensure-source     (root) pick the source; run by
-                                      afterglow-update-source.service (hourly timer, at
-                                      boot, before automatic downloads and before each
+                                      afterglow-update-source.service (hourly timer, 2 min
+                                      after boot, before automatic downloads and before each
                                       check in Afterglow Updates)
     updateserver.py set HOST[:PORT]   (root) use this server; the check-in key is read
                                       from stdin. Trusts the server's certificate on

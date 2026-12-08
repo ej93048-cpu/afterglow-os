@@ -1,11 +1,11 @@
 [Unit]
 Description=Afterglow OS: choose where updates come from (update server or GitHub)
-After=network-online.target
-Wants=network-online.target
+# Started by afterglow-update-source.timer, before automatic downloads and from
+# Afterglow Updates; never by boot itself, and it doesn't wait for network-online. When
+# the network is down the server just counts as unreachable for this run.
 
 [Service]
 Type=oneshot
 ExecStart=/usr/libexec/afterglow-update-source
-
-[Install]
-WantedBy=multi-user.target
+Nice=10
+IOSchedulingClass=idle
