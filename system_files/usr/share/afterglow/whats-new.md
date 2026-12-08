@@ -1,0 +1,32 @@
+# What's new in Afterglow OS
+#
+# Shown once in Afterglow Updates after a PC restarts into a new version (the
+# "What's new" card). Add a "## <version>" section for each release with a few
+# short, plain-language highlights; releases in between the old and the new version
+# are all shown. A rebuild that keeps the version number needs no new section.
+
+## 27.02.3
+- Afterglow Backup copies your files, game saves and settings to a USB drive or your server every day, and brings them all back on a new install, apps included.
+- Afterglow Storage frees up space in one click: leftover shader caches and Proton folders from games you've uninstalled, unused runtimes and old update data.
+
+## 27.02.2
+- Changed your mind about an update? Afterglow Updates can now go back to the version you had before in one click, and switch forward again the same way.
+- After an update, this card shows what's new.
+
+## 27.02.1
+- Shut down and Restart play Afterglow Goodbye: the logo lights up in a violet ring that cools to an ember as your PC powers off. Press Esc or click within 3 seconds to cancel.
+
+## 27.02
+- Islands taskbar: Start and Search, your apps, and status now float as three separate bars along the bottom.
+- The Start menu shows how long your PC has been on and its update status, with Lock, Sign out, Sleep, Restart and Shut down together on the right.
+- Window glow: rounded corners, a violet-to-magenta outline and a new open and close animation.
+
+## 27.01.3
+- A new lock screen in the same style as the login screen.
+- Game Mode toggle in Quick Settings and Lumen: sign straight into Afterglow Game Mode, and back with Steam's "Switch to Desktop".
+- A download pill at the bottom right while a Steam game downloads or an update installs.
+- Now Playing has a new look with a progress bar.
+
+## 27.01.2
+- The login screen fills the screen with your wallpaper, with a frosted panel for signing in.
+- Shutting down is quicker: a game that won't close no longer holds it up for a minute.

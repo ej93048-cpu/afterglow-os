@@ -12,7 +12,7 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
 | `build_files/build.sh` | Runs during the image build: repos, gaming packages, branding |
 | `Containerfile` | The image definition |
 | `system_files/` | Files copied as-is into the OS (`/usr/...`) |
-| `system_files/usr/share/afterglow/flatpaks.list` | Apps installed from Flathub on first boot |
+| `system_files/usr/share/afterglow/flatpaks.list` | Apps installed from Flathub in the background shortly after first boot |
 | `Makefile` | `make image`, `make iso`, `make vm`, `make run`, `make release` |
 
 ## What's in it
@@ -76,6 +76,8 @@ Releases are `YY.MM` plus a codename, e.g. **26.12 "Amethyst"**. Every published
 version: `make release` makes the next point release with the same codename (26.12.1, 26.12.2, ...),
 or `YY.MM` in a new month. Only major releases get a new codename: `make release MAJOR=1`
 (latest: 27.02 "Charoite"). Images are tagged `latest` and the version.
+Add a few plain-language highlights for each release to
+`system_files/usr/share/afterglow/whats-new.md`: Afterglow Updates shows them after the update.
 
 ## Roadmap
 
@@ -91,8 +93,8 @@ or `YY.MM` in a new month. Only major releases get a new codename: `make release
    for your own network (local mirror, approve updates, dashboard of your PCs)
 8. ~~**27.02 "Charoite"**~~: the islands taskbar (Start and Search, apps, status as three floating
    bars), window glow (rounded corners, violet-to-magenta outline, Afterglow open/close animation)
-9. After 27.02: automatic VM test of every build in CI, a one-click rollback in Afterglow Updates,
-   and ~~a desktop Game Mode toggle in Quick Settings~~ (27.01.3)
+9. After 27.02: automatic VM test of every build in CI, ~~a one-click rollback in Afterglow Updates~~
+   (27.02.2), and ~~a desktop Game Mode toggle in Quick Settings~~ (27.01.3)
 10. ~~A built-in fix for crackling game audio~~ (26.12.5). ~~Smaller updates~~ (26.12.6: the image is
    split into ~96 layers grouped by package, so an update only downloads the packages that changed;
    the first update after 26.12.6 is still a full download). Also planned:
@@ -100,7 +102,8 @@ or `YY.MM` in a new month. Only major releases get a new codename: `make release
    server, with one-click restore from Afterglow Welcome on a fresh install)
 11. Next ideas:
     - ~~**Controller hub**~~ (26.12.7: Afterglow Controllers)
-    - **What's new card:** after an update, a small card with what changed and a link to roll back
+    - ~~**What's new card:** after an update, a small card with what changed and a link to roll back~~
+      (27.02.2: highlights come from `system_files/usr/share/afterglow/whats-new.md`)
     - ~~**Storage cleaner:**~~ (27.02.3: Afterglow Storage) old deployments, unused Flatpak runtimes, Steam shader caches and leftover
       Proton prefixes, freed with one click
     - **Per-game profiles:** frame cap, FSR, HDR, MangoHud and CPU priority per game, without

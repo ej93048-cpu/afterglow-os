@@ -23,25 +23,39 @@ def background_check(force=False):
     # Checks run even with notifications off: the taskbar icon still shows what's waiting.
     if not force and time.time() - conf["last_check"] < core.FREQUENCIES[conf["frequency"]]:
         return 0
-    result = core.check_all()
+    result = core.check_all(conf["seen_deployment"])
     conf["last_check"] = result["time"]
     text = core.summary(result)
     # Same updates as last time: don't nag again.
-    key = f'{result["os"]}|{result["staged"]}|' + ",".join(sorted(a["id"] + a["version"] for a in result["apps"]))
+    key = f'{result["os"]}|{result["staged"]}|{result["going_back"]}|' + \
+        ",".join(sorted(a["id"] + a["version"] for a in result["apps"]))
+    card = result["whats_new"]
+    note = None
     if text and key != conf["last_notified"] and conf["notify"]:
         conf["last_notified"] = key
-        core.save(conf)
-        title = "Restart to finish updating" if result["staged"] and not result["os"] else "Updates available"
+        title = "Restart to finish updating" if core.needs_restart(result) else "Updates available"
+        note = (title, text, "View updates")
+    elif card and card["key"] != conf["whats_new_notified"] and conf["notify"]:
+        # Once per update: the first check after restarting into a new version.
+        conf["whats_new_notified"] = card["key"]
+        if card["rolled_back"]:
+            note = (f"Back on Afterglow OS {card['version']}",
+                    f"This PC went back from {card['from']}.", "Details")
+        else:
+            note = (f"Updated to Afterglow OS {card['version']}",
+                    "See what changed, or go back to the version before if something isn't right.",
+                    "What's new")
+    if not text:
+        conf["last_notified"] = ""
+    core.save(conf)
+    if note:
+        title, body, action = note
         p = subprocess.run(
             ["notify-send", "--app-name=Afterglow Updates", "--icon=afterglow-updates",
-             "--action=open=View updates", "--wait", "--expire-time=0", title, text],
+             f"--action=open={action}", "--wait", "--expire-time=0", title, body],
             capture_output=True, text=True)
         if p.stdout.strip() == "open":
             subprocess.Popen(["afterglow-updates"], start_new_session=True)
-    else:
-        if not text:
-            conf["last_notified"] = ""
-        core.save(conf)
     return 0
 
 
@@ -73,6 +87,7 @@ def window():
             self._busy = False
             self._phase = ""             # "checking" | "updating" | ""
             self._result = {"current": core.current_version(), "os": "", "staged": "",
+                            "going_back": "", "rollback": "", "whats_new": None,
                             "apps": [], "error": "", "time": self._conf["last_check"]}
             self._log = ""
             self._checked = False
@@ -94,6 +109,14 @@ def window():
         def osUpdate(self): return self._result["os"]
         @pyqtProperty(str, notify=changed)
         def staged(self): return self._result["staged"]
+        @pyqtProperty(str, notify=changed)
+        def goingBack(self): return self._result["going_back"]
+        @pyqtProperty(str, notify=changed)
+        def rollbackTarget(self): return self._result["rollback"]
+        @pyqtProperty("QVariantMap", notify=changed)
+        def whatsNew(self): return self._result["whats_new"] or {}
+        @pyqtProperty(bool, notify=changed)
+        def needsRestart(self): return core.needs_restart(self._result)
         @pyqtProperty("QVariantList", notify=changed)
         def apps(self): return self._result["apps"]
         @pyqtProperty(str, notify=changed)
@@ -149,9 +172,12 @@ def window():
                     self._append(line)
             return p.wait()
 
+        def _check(self):
+            return core.check_all(self._conf["seen_deployment"], packages=True)
+
         @pyqtSlot()
         def check(self):
-            self._start("checking", core.check_all)
+            self._start("checking", self._check)
 
         @pyqtSlot()
         def updateAll(self):
@@ -163,8 +189,27 @@ def window():
                     self._stream(["flatpak", "update", "--system", "-y", "--noninteractive"])
                 if any(a["scope"] == "user" for a in self._result["apps"]):
                     self._stream(["flatpak", "update", "--user", "-y", "--noninteractive"])
-                return core.check_all()
+                return self._check()
             self._start("updating", work)
+
+        @pyqtSlot()
+        def rollback(self):
+            """Boot the version kept from before the last update (or, after a rollback,
+            the newer one again) on the next restart. rpm-ostree asks for the password."""
+            def work():
+                self._log = ""
+                self._stream(["rpm-ostree", "rollback"])
+                return self._check()
+            self._start("rollback", work)
+
+        @pyqtSlot()
+        def dismissWhatsNew(self):
+            card = self._result["whats_new"]
+            if card:
+                self._conf["seen_deployment"] = self._conf["whats_new_notified"] = card["key"]
+                core.save(self._conf)
+                self._result["whats_new"] = None
+                self.changed.emit()
 
         @pyqtSlot()
         def restart(self):

@@ -80,7 +80,7 @@ consecutive releases share most layers, so 3 versions of one edition need roughl
 |---|---|
 | `/etc/afterglow/update-server.conf` | `SERVER=`, `KEY=`, `FALLBACK_AFTER_HOURS=24` — written by Afterglow Updates |
 | `/usr/lib/afterglow-updates/updateserver.py` | All the logic below (unit-tested in `tests/test_updateserver.py`) |
-| `/usr/libexec/afterglow-update-source` + `.service` + `.timer` | Root: picks the update source at boot, hourly, before automatic downloads, and before each check in Afterglow Updates |
+| `/usr/libexec/afterglow-update-source` + `.service` + `.timer` | Root: picks the update source 2 minutes after boot, hourly, before automatic downloads, and before each check in Afterglow Updates |
 | `/usr/share/polkit-1/rules.d/51-afterglow-update-source.rules` | Lets the user at the PC start just that service (no password) |
 | `/usr/libexec/afterglow-updates-admin update-server set\|clear` | Root half of the Settings field (via pkexec; key passed on stdin) |
 | `/etc/afterglow/update-server-ca.crt`, `/etc/containers/certs.d/<server>:5000/ca.crt` | The server's CA, trusted for the registry by rpm-ostree/bootc/skopeo |

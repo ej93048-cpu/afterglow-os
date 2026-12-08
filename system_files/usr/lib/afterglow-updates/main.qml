@@ -62,9 +62,9 @@ Kirigami.ApplicationWindow {
                             anchors.fill: parent
                             visible: !backend.busy
                             source: backend.error ? "dialog-warning"
-                                  : backend.staged && !backend.osUpdate ? "system-reboot"
+                                  : backend.needsRestart ? "system-reboot"
                                   : win.pending ? "update-high" : "checkmark"
-                            color: win.pending || backend.staged ? win.accent : Kirigami.Theme.positiveTextColor
+                            color: win.pending || backend.needsRestart ? win.accent : Kirigami.Theme.positiveTextColor
                             isMask: !backend.error
                         }
                     }
@@ -77,6 +77,7 @@ Kirigami.ApplicationWindow {
                             wrapMode: Text.Wrap
                             text: backend.phase === "checking" ? "Checking for updates…"
                                 : backend.phase === "updating" ? "Updating…"
+                                : backend.phase === "rollback" ? "Getting the other version ready…"
                                 : backend.error ? "Couldn't check for updates"
                                 : backend.summary ? backend.summary
                                 : backend.checked ? "You're up to date" : "Checking for updates…"
@@ -87,14 +88,121 @@ Kirigami.ApplicationWindow {
                             opacity: 0.7
                             text: backend.error ? backend.error
                                 : backend.phase === "updating" ? "You can keep using your PC. System updates finish on the next restart."
+                                : backend.goingBack ? "Your files, apps and games stay as they are."
                                 : "Last checked " + backend.lastChecked
                         }
                     }
                     QQC2.Button {
-                        visible: !!backend.staged && !backend.busy
+                        // Undo a rollback that hasn't happened yet: keep this version.
+                        visible: !!backend.goingBack && !backend.busy
+                        text: "Undo"
+                        icon.name: "edit-undo"
+                        onClicked: backend.rollback()
+                    }
+                    QQC2.Button {
+                        visible: (!!backend.staged || !!backend.goingBack) && !backend.busy
                         text: "Restart now"
                         icon.name: "system-reboot"
                         onClicked: backend.restart()
+                    }
+                }
+            }
+
+            // ---- What's new: once after restarting into a new version (or after going back)
+            Rectangle {
+                id: whatsNew
+                readonly property var card: backend.whatsNew
+                Layout.fillWidth: true
+                visible: !!card.key
+                implicitHeight: wn.implicitHeight + Kirigami.Units.largeSpacing * 4
+                radius: 14
+                color: Qt.rgba(1, 1, 1, 0.04)
+                border.color: Qt.rgba(win.accent.r, win.accent.g, win.accent.b, 0.30)
+
+                ColumnLayout {
+                    id: wn
+                    anchors.fill: parent
+                    anchors.margins: Kirigami.Units.largeSpacing * 2
+                    spacing: Kirigami.Units.smallSpacing
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Kirigami.Units.largeSpacing
+                        Kirigami.Icon {
+                            source: whatsNew.card.rolled_back ? "edit-undo" : "afterglow-logo"
+                            implicitWidth: Kirigami.Units.iconSizes.medium
+                            implicitHeight: implicitWidth
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 0
+                            Kirigami.Heading {
+                                Layout.fillWidth: true
+                                level: 3
+                                wrapMode: Text.Wrap
+                                text: whatsNew.card.rolled_back
+                                    ? "You're back on Afterglow OS " + whatsNew.card.version
+                                    : "What's new in Afterglow OS " + whatsNew.card.version
+                            }
+                            QQC2.Label {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                opacity: 0.7
+                                text: (whatsNew.card.rolled_back ? "Went back from " : "Updated from ")
+                                      + whatsNew.card.from
+                                      + (whatsNew.card.changes ? " · " + whatsNew.card.changes : "")
+                            }
+                        }
+                    }
+
+                    Repeater {
+                        model: whatsNew.card.notes || []
+                        delegate: ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.topMargin: Kirigami.Units.smallSpacing
+                            spacing: 2
+                            QQC2.Label {
+                                // Version headings only when the update skipped releases.
+                                visible: (whatsNew.card.notes || []).length > 1
+                                text: modelData.version
+                                color: "#a78bfa"
+                                font.bold: true
+                            }
+                            Repeater {
+                                model: modelData.items
+                                delegate: QQC2.Label {
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.Wrap
+                                    text: "•  " + modelData
+                                }
+                            }
+                        }
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        Layout.topMargin: Kirigami.Units.smallSpacing
+                        visible: !whatsNew.card.rolled_back && !(whatsNew.card.notes || []).length
+                        wrapMode: Text.Wrap
+                        text: "No new Afterglow features in this one: it brings the latest fixes from Fedora, KDE and the graphics drivers."
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.topMargin: Kirigami.Units.smallSpacing
+                        QQC2.Button {
+                            // The link to roll back (or to return to the newer version).
+                            visible: !!backend.rollbackTarget
+                            flat: true
+                            enabled: !backend.busy
+                            icon.name: "edit-undo"
+                            text: (whatsNew.card.rolled_back ? "Return to " : "Go back to ") + backend.rollbackTarget
+                            onClicked: rollbackDialog.open()
+                        }
+                        Item { Layout.fillWidth: true }
+                        QQC2.Button {
+                            text: "Got it"
+                            onClicked: backend.dismissWhatsNew()
+                        }
                     }
                 }
             }
@@ -197,6 +305,23 @@ Kirigami.ApplicationWindow {
                     enabled: !backend.busy
                     onToggled: backend.setAutoDownload(checked)
                 }
+                // One-click rollback: bootc keeps the version from before the last update.
+                QQC2.Button {
+                    Kirigami.FormData.label: "Previous version:"
+                    visible: !!backend.rollbackTarget
+                    text: "Go back to " + backend.rollbackTarget
+                    icon.name: "edit-undo"
+                    enabled: !backend.busy
+                    onClicked: rollbackDialog.open()
+                }
+                QQC2.Label {
+                    visible: !!backend.rollbackTarget
+                    Layout.maximumWidth: Kirigami.Units.gridUnit * 20
+                    wrapMode: Text.Wrap
+                    opacity: 0.6
+                    font: Kirigami.Theme.smallFont
+                    text: "If something broke after an update, start the version you had before. Your files, apps and games aren't touched."
+                }
                 QQC2.Label {
                     Layout.maximumWidth: Kirigami.Units.gridUnit * 20
                     wrapMode: Text.Wrap
@@ -237,6 +362,30 @@ Kirigami.ApplicationWindow {
                 }
             }
         }
+    }
+
+    Kirigami.PromptDialog {
+        id: rollbackDialog
+        title: "Switch to Afterglow OS " + backend.rollbackTarget + "?"
+        subtitle: "Your PC starts Afterglow OS " + backend.rollbackTarget + " the next time it restarts. "
+                  + "Your files, apps, games and settings aren't touched, and you can switch back the same way."
+                  + (backend.autoDownload
+                     ? "\n\nBackground downloads are on, so the newest version downloads again overnight. "
+                       + "Turn them off in Settings to stay on " + backend.rollbackTarget + "."
+                     : "")
+        standardButtons: Kirigami.Dialog.NoButton
+        customFooterActions: [
+            Kirigami.Action {
+                text: "Switch"
+                icon.name: "edit-undo"
+                onTriggered: { rollbackDialog.close(); backend.rollback() }
+            },
+            Kirigami.Action {
+                text: "Cancel"
+                icon.name: "dialog-cancel"
+                onTriggered: rollbackDialog.close()
+            }
+        ]
     }
 
     component UpdateRow: RowLayout {
