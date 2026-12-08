@@ -25,8 +25,10 @@ dnf5 install -y \
 dnf5 install -y steam steam-devices
 
 ### 3. Services ##############################################################
-systemctl enable afterglow-flatpak-setup.service
-systemctl enable afterglow-update-source.service
+# Flathub apps and the update source run from timers shortly after boot (and then daily /
+# hourly), not as boot services: neither holds up boot waiting for network-online.
+# Installed PCs lose the old multi-user.target links with their next update.
+systemctl enable afterglow-flatpak-setup.timer
 # Afterglow Updates: PyQt6 runs its window; the user timer does the background checks.
 dnf5 install -y python3-pyqt6
 systemctl --global enable afterglow-updates-check.timer afterglow-notify-sound.service

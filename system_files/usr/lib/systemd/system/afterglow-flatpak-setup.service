@@ -1,13 +1,14 @@
 [Unit]
 Description=Install Afterglow OS default apps from Flathub
-Wants=network-online.target
-After=network-online.target
+# Started by afterglow-flatpak-setup.timer, never by boot itself: nothing on the way to
+# the login screen waits for this or for the network. If the network isn't up yet the
+# install fails fast and is retried below.
 
 [Service]
 Type=oneshot
 ExecStart=/usr/libexec/afterglow-flatpak-setup
 Restart=on-failure
-RestartSec=60
-
-[Install]
-WantedBy=multi-user.target
+RestartSec=2min
+# Stay out of the way of whatever the user is doing (games, login, Steam).
+Nice=19
+IOSchedulingClass=idle
