@@ -18,7 +18,8 @@ FREQUENCIES = {          # key -> seconds between checks
     "weekly": 7 * 24 * 3600,
     "monthly": 30 * 24 * 3600,
 }
-DEFAULTS = {"notify": True, "frequency": "daily", "last_check": 0, "last_notified": ""}
+DEFAULTS = {"notify": True, "frequency": "daily", "last_check": 0, "last_notified": "",
+            "seen_deployment": "", "whats_new_notified": ""}
 AUTO_TIMERS = ("rpm-ostreed-automatic.timer", "flatpak-system-update.timer")
 
 
@@ -96,6 +97,134 @@ def _deployments():
         return []
 
 
+# ---------------------------------------------------------------- rollback and What's new
+# bootc/rpm-ostree keeps the deployment this PC ran before the last update. `rpm-ostree
+# status --json` lists the next boot's deployment first: normally the booted one, or one
+# waiting for a restart (a staged update, or a rollback that was just asked for).
+WHATS_NEW = Path("/usr/share/afterglow/whats-new.md")
+
+
+def _stamp(d):
+    return d.get("base-timestamp") or d.get("timestamp") or 0
+
+
+def _digest(d):
+    return d.get("container-image-reference-digest") or d.get("checksum") or ""
+
+
+def split_deployments(deps):
+    """(booted, previous, pending): previous is the one a rollback goes back to (or that
+    the booted one replaced); pending is what boots next when it isn't the booted one."""
+    booted = next((d for d in deps if d.get("booted")), None)
+    if not booted:
+        return None, None, None
+    i = deps.index(booted)
+    pending = deps[0] if i > 0 else None
+    previous = next((d for d in deps[i + 1:]), None)
+    return booted, previous, pending
+
+
+def rollback_target(deps):
+    """Version a rollback would go back to, or '' (nothing kept, or a restart is pending:
+    `rpm-ostree rollback` would then only undo the pending change)."""
+    booted, previous, pending = split_deployments(deps)
+    return describe_deployment(previous) if previous and not pending else ""
+
+
+def going_back(deps):
+    """Version this PC goes back to on the next restart after a rollback, else ''."""
+    booted, _, pending = split_deployments(deps)
+    if pending and not pending.get("staged") and _stamp(pending) and _stamp(pending) < _stamp(booted):
+        return describe_deployment(pending)
+    return ""
+
+
+def _version_key(v):
+    """'27.02.1' -> (27, 2, 1); None if it isn't a release number."""
+    parts = (v or "").split(" ")[0].split(".")
+    try:
+        return tuple(int(p) for p in parts)
+    except ValueError:
+        return None
+
+
+def release_notes(text, since, up_to):
+    """Highlights from whats-new.md for the releases after `since`, up to and including
+    `up_to`, newest first: [{"version", "items"}]. With no usable `since`, only `up_to`."""
+    new, old = _version_key(up_to), _version_key(since)
+    if not new:
+        return []
+    out, cur = [], None
+    for line in text.splitlines():
+        line = line.rstrip()
+        if line.startswith("## "):
+            version = line[3:].split()[0] if line[3:].split() else ""
+            key = _version_key(version)
+            ok = key and key <= new and (key > old if old else key == new)
+            cur = {"version": version, "items": []} if ok else None
+            if cur:
+                out.append(cur)
+        elif cur is not None and line.lstrip().startswith("- "):
+            cur["items"].append(line.lstrip()[2:].strip())
+        elif cur is not None and line.startswith("  ") and cur["items"]:
+            cur["items"][-1] += " " + line.strip()        # wrapped bullet
+    out = [r for r in out if r["items"]]
+    out.sort(key=lambda r: _version_key(r["version"]), reverse=True)
+    return out
+
+
+def package_changes(text):
+    """Counts from `rpm-ostree db diff` output: {"upgraded", "downgraded", "removed", "added"}."""
+    counts = {"upgraded": 0, "downgraded": 0, "removed": 0, "added": 0}
+    section = None
+    for line in text.splitlines():
+        head = line.strip().rstrip(":").lower()
+        if not line.startswith(" ") and head in counts:
+            section = head
+        elif not line.startswith(" "):
+            section = None
+        elif section and line.strip():
+            counts[section] += 1
+    return counts
+
+
+def describe_changes(c):
+    """'214 packages updated, 3 added, 1 removed', or ''."""
+    n = c["upgraded"] + c["downgraded"]
+    parts = [f"{n} package{'s' if n != 1 else ''} updated"] if n else []
+    if c["added"]:
+        parts.append(f"{c['added']} added" if parts else f"{c['added']} package{'s' if c['added'] != 1 else ''} added")
+    if c["removed"]:
+        parts.append(f"{c['removed']} removed" if parts else f"{c['removed']} package{'s' if c['removed'] != 1 else ''} removed")
+    return ", ".join(parts)
+
+
+def whats_new(deps, seen="", packages=True):
+    """The "What's new" card after an update, or None once the user has dismissed it
+    (`seen` is the deployment it was shown for). Also covers the other direction: after
+    a rollback, the card says which version the PC went back to."""
+    booted, previous, _ = split_deployments(deps)
+    if not booted or not previous or going_back(deps):
+        return None
+    key = _digest(booted)
+    if not key or key == seen or key == _digest(previous):
+        return None
+    card = {"key": key, "version": describe_deployment(booted), "from": describe_deployment(previous),
+            "rolled_back": bool(_stamp(booted) and _stamp(booted) < _stamp(previous)),
+            "notes": [], "changes": ""}
+    if not card["rolled_back"]:
+        try:
+            card["notes"] = release_notes(WHATS_NEW.read_text(), previous.get("version", ""),
+                                          booted.get("version", ""))
+        except OSError:
+            pass
+    if packages and booted.get("checksum") and previous.get("checksum"):
+        code, out, _ = run(["rpm-ostree", "db", "diff", previous["checksum"], booted["checksum"]], timeout=120)
+        if code == 0:
+            card["changes"] = describe_changes(package_changes(out))
+    return card
+
+
 def check_os():
     """Returns (version or '', error or '').
 
@@ -167,7 +296,7 @@ STATE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "afterg
 def save_state(result):
     """What the taskbar's Afterglow Updates icon shows (it only reads this file)."""
     text = summary(result)
-    state = {"available": bool(text), "restart": bool(result["staged"] and not result["os"]),
+    state = {"available": bool(text), "restart": needs_restart(result),
              "summary": text, "time": result["time"]}
     try:
         STATE.parent.mkdir(parents=True, exist_ok=True)
@@ -178,13 +307,19 @@ def save_state(result):
         pass
 
 
-def check_all():
+def check_all(seen="", packages=False):
+    """Everything Afterglow Updates shows. `seen`/`packages` are for the What's new card
+    (the package count runs `rpm-ostree db diff`, so only the window asks for it)."""
     updateserver.refresh_source()    # update server or GitHub (no-op without a server)
     os_ver, os_err = check_os()
+    deps = _deployments()
     result = {
         "current": current_version(),
         "os": os_ver,
         "staged": staged_version(),
+        "going_back": going_back(deps),
+        "rollback": rollback_target(deps),
+        "whats_new": whats_new(deps, seen, packages),
         "apps": check_apps(),
         "error": os_err,
         "time": time.time(),
@@ -199,10 +334,17 @@ def auto_download_enabled():
     return out.strip() == "enabled"
 
 
+def needs_restart(result):
+    return bool(result.get("going_back") or (result["staged"] and not result["os"]))
+
+
 def summary(result):
     """One-line description of what's waiting, or '' if nothing."""
     n = len(result["apps"])
     apps = f"{n} app update{'s' if n != 1 else ''}" if n else ""
+    if result.get("going_back"):
+        text = f"Restart to go back to Afterglow OS {result['going_back']}"
+        return text + (f". {apps} also available." if apps else ".")
     if result["staged"] and not result["os"]:
         text = f"Restart to finish updating to Afterglow OS {result['staged']}"
         return text + (f". {apps} also available." if apps else ".")
