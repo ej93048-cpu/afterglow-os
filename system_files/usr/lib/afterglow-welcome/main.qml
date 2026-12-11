@@ -349,7 +349,7 @@ Kirigami.ApplicationWindow {
                             { icon: "afterglow-backup", title: "Afterglow Backup", text: "Back up your files, game saves and settings to a drive or server every day. Afterglow Storage frees up space in one click." },
                             { icon: "configure", title: "Quick Settings", text: "Click the network/volume icons on the taskbar for Wi-Fi, Bluetooth, sound output, Do Not Disturb, performance mode and refresh rate." },
                             { icon: "input-gaming", title: "Jump back in", text: "Your recently played games sit at the top of the Start menu." },
-                            { icon: "preferences-desktop-wallpaper", title: "Living wallpaper", text: "The glow breathes and follows the time of day. Right-click the desktop to change it." }
+                            { icon: "preferences-desktop-wallpaper", title: "Living wallpaper", text: "The glow breathes and drifts, sparks rise, and it follows the time of day. Right-click the desktop to pick a scene." }
                         ]
                         delegate: RowLayout {
                             required property var modelData

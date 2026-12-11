@@ -5,6 +5,9 @@
 # short, plain-language highlights; releases in between the old and the new version
 # are all shown. A rebuild that keeps the version number needs no new section.
 
+## 27.02.11
+- The living wallpaper really moves now: its glow breathes and drifts, sparks rise across the screen, and you can bring any Afterglow wallpaper to life. Right-click the desktop, pick Configure Desktop and Wallpaper, and choose a scene.
+
 ## 27.02.10
 - See how well your games run on Linux: Steam games in Start's "Jump back in" row show their ProtonDB rating, from Platinum to Borked, and Lumen › Games lists all your installed Steam games by rating, with a link to player reports and tips.
 

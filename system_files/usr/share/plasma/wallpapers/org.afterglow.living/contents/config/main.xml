@@ -4,8 +4,16 @@
       xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
   <kcfgfile name=""/>
   <group name="General">
+    <entry name="Scene" type="String">
+      <label>Which Afterglow wallpaper to bring to life</label>
+      <default>Afterglow</default>
+    </entry>
     <entry name="Animate" type="Bool">
-      <label>Let the glow breathe</label>
+      <label>Let the glow breathe and drift</label>
+      <default>true</default>
+    </entry>
+    <entry name="Sparks" type="Bool">
+      <label>Rising sparks</label>
       <default>true</default>
     </entry>
     <entry name="FollowTime" type="Bool">
