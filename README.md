@@ -39,7 +39,7 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
   (`~/.config/afterglow/servers.json`: status, web UI, SSH, wake and shut down), Quick Settings
   (Wi-Fi, Bluetooth, sound output, Do Not Disturb, Night Light, mic mute, performance mode, refresh rate;
   notifications stay quiet in full-screen games, and a mic shows on the taskbar while an app uses it)
-- **Look and sound:** Afterglow login screen (SDDM: wallpaper with a frosted sign-in panel, on the main monitor only)
+- **Look and sound:** Afterglow login screen (SDDM: the Horizon sunset line across the screen with your photo on it like the sun, on the main monitor only)
   and a matching lock screen, boot splash, installer, cursors, violet folders,
   and Afterglow notification sounds for every app (Discord included)
 - **Now Playing:** a glowing pill at the bottom right while music plays (art, song, progress and

@@ -1,14 +1,27 @@
 /*
- * Afterglow OS login screen (SDDM): "side panel" layout.
+ * Afterglow OS login screen (SDDM): "Horizon" layout.
  *
- * The wallpaper with slowly breathing violet light fills the screen, with the time
- * top left and the Afterglow brand bottom left. A frosted panel slides in on the right
- * with your photo inside a turning violet ring, your name, the password box, the
- * session choice (Plasma / Game Mode) and Sleep / Restart / Shut Down.
+ *                              14:32
+ *                       Friday, 11 December
  *
- * Sized from the screen's height, so on an ultrawide (3440x1440) the panel stays a
- * comfortable width and the extra room goes to the wallpaper. Only the primary monitor
- * gets the clock and the panel; other monitors just show the wallpaper.
+ *     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ( you ) ━━━━━━━━━━━━━━━━━━━━━━━━━━━━   the horizon
+ *                                Boss
+ *                        [ Password        → ]
+ *                             Plasma ⌄
+ *     ▲ AFTERGLOW OS                                   Sleep  Restart  Shut Down
+ *
+ * The same sunset line that runs under the Horizon taskbar crosses the screen, and your
+ * photo sits on it like the sun, with a warm glow rising behind it. Above the line is
+ * the sky (the wallpaper, with the time); below it the ground is frosted glass holding
+ * the password box, the session choice (Plasma / Game Mode) and the power buttons.
+ *
+ * The line sits exactly where the boot and sign-in splashes draw theirs (45% down the
+ * screen, plus 80 px), so after you sign in the screen fades to black around the line
+ * and the sign-in splash carries on from the same spot.
+ *
+ * Sized from the screen's height, so on an ultrawide (3440x1440) everything stays a
+ * comfortable size and the line simply runs further. Only the primary monitor gets the
+ * clock and the login; other monitors show the wallpaper and the horizon.
  *
  * Uses SDDM's theme API: sddm, userModel, sessionModel, keyboard, config, primaryScreen.
  */
@@ -25,11 +38,14 @@ Rectangle {
 
     readonly property color accent: config.accent || "#8b5cf6"
     readonly property color accent2: config.accent2 || "#d946ef"
+    readonly property color ember: config.ember || "#f97316"
     readonly property string fontFamily: config.font || "Inter"
     // Scale unit from the height: an ultrawide is as tall as a normal screen, just wider.
     readonly property real u: Math.max(0.6, Math.min(height / 1080, width / 1500))
     // SDDM draws this file once per monitor; only the primary one gets the login.
     readonly property bool primary: typeof primaryScreen === "undefined" || primaryScreen
+    // The horizon: where the boot and sign-in splashes draw their line too.
+    readonly property real horizonY: Math.round(height * 0.45 + 80)
 
     property int sessionIndex: sessionModel.lastIndex >= 0 ? sessionModel.lastIndex : 0
     property bool busy: false
@@ -52,14 +68,11 @@ Rectangle {
             shake.restart();
         }
         function onLoginSucceeded() {
-            fadeOut.start();
+            handOff.start();
         }
     }
 
-    // The area left of the panel (the whole screen on other monitors).
-    readonly property real stageWidth: primary ? width - panel.width : width
-
-    // ------------------------------------------------------------------ background
+    // ------------------------------------------------------------------ sky and ground
     Item {
         id: scene
         anchors.fill: parent
@@ -72,181 +85,243 @@ Rectangle {
             asynchronous: false
             smooth: true
         }
-
-        // Two breathing pools of violet light, like the living wallpaper: one rising
-        // from the bottom left, one where the panel meets the wallpaper.
-        RadialGradient {
-            width: Math.max(root.stageWidth, root.height) * 0.9; height: width
-            x: -width * 0.3; y: parent.height - height * 0.5
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: Qt.rgba(0.545, 0.361, 0.965, 0.42) }
-                GradientStop { position: 0.5; color: "transparent" }
-            }
-            SequentialAnimation on opacity {
-                loops: Animation.Infinite
-                NumberAnimation { from: 0.55; to: 1.0; duration: 7000; easing.type: Easing.InOutSine }
-                NumberAnimation { from: 1.0; to: 0.55; duration: 7000; easing.type: Easing.InOutSine }
-            }
-        }
-        RadialGradient {
-            width: root.height * 1.3; height: width
-            x: root.stageWidth - width * 0.5; y: (parent.height - height) / 2
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: Qt.rgba(0.851, 0.275, 0.937, 0.28) }
-                GradientStop { position: 0.5; color: "transparent" }
-            }
-            SequentialAnimation on opacity {
-                loops: Animation.Infinite
-                NumberAnimation { from: 1.0; to: 0.5; duration: 9000; easing.type: Easing.InOutSine }
-                NumberAnimation { from: 0.5; to: 1.0; duration: 9000; easing.type: Easing.InOutSine }
-            }
-        }
-        // Darker top left and bottom so the clock and brand read on any wallpaper.
+        // Dusk: the sky darkens towards the top so the clock reads on any wallpaper.
         Rectangle {
-            anchors.fill: parent
+            width: parent.width
+            height: root.horizonY
             gradient: Gradient {
-                GradientStop { position: 0.0; color: Qt.rgba(0.05, 0.06, 0.08, 0.40) }
-                GradientStop { position: 0.4; color: Qt.rgba(0.05, 0.06, 0.08, 0.08) }
-                GradientStop { position: 1.0; color: Qt.rgba(0.05, 0.06, 0.08, 0.50) }
+                GradientStop { position: 0.0; color: Qt.rgba(0.05, 0.04, 0.08, 0.55) }
+                GradientStop { position: 1.0; color: Qt.rgba(0.05, 0.04, 0.08, 0.05) }
             }
         }
     }
 
+    // The ground below the horizon: the wallpaper seen through frosted glass.
+    Item {
+        id: ground
+        y: root.horizonY
+        width: parent.width
+        height: parent.height - y
+        opacity: 0
+        ShaderEffectSource {
+            id: behind
+            anchors.fill: parent
+            sourceItem: scene
+            sourceRect: Qt.rect(0, ground.y, ground.width, ground.height)
+            visible: false
+        }
+        FastBlur {
+            anchors.fill: parent
+            source: behind
+            radius: 64
+        }
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: Qt.rgba(0.04, 0.035, 0.07, 0.62) }
+                GradientStop { position: 1.0; color: Qt.rgba(0.03, 0.025, 0.05, 0.86) }
+            }
+        }
+    }
+
+    // The sun: warm light rising behind your photo, only in the sky (a faint
+    // reflection spills onto the ground). Breathes slowly.
+    Item {
+        id: sun
+        width: parent.width
+        height: root.horizonY
+        clip: true
+        opacity: 0
+        Item {
+            id: sunLight
+            width: 900 * root.u; height: 520 * root.u
+            x: (root.width - width) / 2
+            y: root.horizonY - height / 2
+            RadialGradient {
+                anchors.fill: parent
+                gradient: Gradient {
+                    GradientStop { position: 0.00; color: Qt.rgba(0.976, 0.451, 0.086, 0.42) }
+                    GradientStop { position: 0.18; color: Qt.rgba(0.753, 0.149, 0.827, 0.30) }
+                    GradientStop { position: 0.38; color: Qt.rgba(0.545, 0.361, 0.965, 0.14) }
+                    GradientStop { position: 0.50; color: "transparent" }
+                }
+            }
+            SequentialAnimation on opacity {
+                loops: Animation.Infinite
+                NumberAnimation { from: 0.7; to: 1.0; duration: 5000; easing.type: Easing.InOutSine }
+                NumberAnimation { from: 1.0; to: 0.7; duration: 5000; easing.type: Easing.InOutSine }
+            }
+        }
+    }
+    // A faint warm reflection on the ground, just under the line. The gradient is twice
+    // as tall as the strip that shows it, so it has faded out by the strip's edge.
+    Item {
+        width: parent.width
+        y: root.horizonY
+        height: 60 * root.u
+        clip: true
+        opacity: sun.opacity * 0.5
+        RadialGradient {
+            width: 760 * root.u; height: 120 * root.u
+            x: (root.width - width) / 2
+            y: -height / 2
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: Qt.rgba(0.976, 0.451, 0.086, 0.30) }
+                GradientStop { position: 0.25; color: Qt.rgba(0.753, 0.149, 0.827, 0.16) }
+                GradientStop { position: 0.5; color: "transparent" }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ the horizon line
+    Item {
+        id: horizon
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root.horizonY - 6
+        height: 8
+        width: parent.width
+        // Under your photo normally; above the fade to black after you sign in.
+        z: night.opacity > 0 ? 2 : 0
+        transform: Scale { id: lineScale; origin.x: horizon.width / 2; xScale: 0 }
+
+        component Band: Rectangle {
+            width: parent.width
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.00; color: "transparent" }
+                GradientStop { position: 0.10; color: root.accent }
+                GradientStop { position: 0.34; color: "#c026d3" }
+                GradientStop { position: 0.50; color: root.ember }
+                GradientStop { position: 0.66; color: "#c026d3" }
+                GradientStop { position: 0.90; color: root.accent }
+                GradientStop { position: 1.00; color: "transparent" }
+            }
+        }
+        // Light rising off the line, then the line itself.
+        Band { y: 0; height: 2; opacity: 0.08 }
+        Band { y: 2; height: 2; opacity: 0.18 }
+        Band { y: 4; height: 2; opacity: 0.32 }
+        Band { y: 6; height: 2; opacity: 0.95 }
+    }
+
+    // Coming in: the line draws out from the middle, the sun rises behind it, then the
+    // ground frosts over and the login comes up from below the line.
+    SequentialAnimation {
+        running: true
+        ParallelAnimation {
+            NumberAnimation { target: lineScale; property: "xScale"; from: 0; to: 1; duration: 900; easing.type: Easing.OutCubic }
+            NumberAnimation { target: sun; property: "opacity"; to: 1; duration: 1100; easing.type: Easing.OutCubic }
+            SequentialAnimation {
+                PauseAnimation { duration: 200 }
+                ParallelAnimation {
+                    NumberAnimation { target: ground; property: "opacity"; to: 1; duration: 600; easing.type: Easing.OutCubic }
+                    NumberAnimation { target: ui; property: "opacity"; to: 1; duration: 700; easing.type: Easing.OutCubic }
+                    NumberAnimation { target: rise; property: "y"; from: 24 * root.u; to: 0; duration: 700; easing.type: Easing.OutCubic }
+                }
+            }
+        }
+    }
+
+    // Signed in: everything but the horizon fades to black and the line draws back in to
+    // the length the sign-in splash starts with, so the splash picks up from here.
+    Rectangle {
+        id: night
+        anchors.fill: parent
+        color: "black"
+        opacity: 0
+        z: 1
+    }
+    ParallelAnimation {
+        id: handOff
+        NumberAnimation { target: ui; property: "opacity"; to: 0; duration: 250 }
+        NumberAnimation { target: night; property: "opacity"; to: 1; duration: 450; easing.type: Easing.InCubic }
+        NumberAnimation { target: lineScale; property: "xScale"; to: Math.min(1, 800 / Math.max(1, root.width)); duration: 450; easing.type: Easing.InOutCubic }
+    }
     Item {
         id: ui
         anchors.fill: parent
         opacity: 0
-        Component.onCompleted: fadeIn.start()
-        NumberAnimation { id: fadeIn; target: ui; property: "opacity"; to: 1; duration: 700; easing.type: Easing.OutCubic }
-        NumberAnimation { id: fadeOut; target: ui; property: "opacity"; to: 0; duration: 350 }
+        visible: root.primary
 
-        // -------------------------------------------------------------- clock, top left
+        // -------------------------------------------------------------- clock, in the sky
         Column {
             id: clock
-            visible: root.primary
-            x: 96 * root.u
-            y: 80 * root.u
-            spacing: 2 * root.u
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.top
+            anchors.bottomMargin: -(root.horizonY - 130 * root.u)
+            spacing: 0
             property date now: new Date()
             Timer { interval: 1000; running: root.primary; repeat: true; onTriggered: clock.now = new Date() }
 
             Text {
+                anchors.horizontalCenter: parent.horizontalCenter
                 text: Qt.formatTime(clock.now, "HH:mm")
                 color: "white"
                 font.family: root.fontFamily
                 font.weight: Font.Light
-                font.pixelSize: 150 * root.u
+                font.pixelSize: 132 * root.u
                 font.letterSpacing: -3 * root.u
+                font.features: ({ "tnum": 1 })
                 layer.enabled: true
-                layer.effect: Glow { radius: 24; samples: 33; color: Qt.rgba(0.545, 0.361, 0.965, 0.55); spread: 0.1 }
+                layer.effect: Glow { radius: 24; samples: 33; color: Qt.rgba(0.753, 0.149, 0.827, 0.45); spread: 0.1 }
             }
             Text {
-                leftPadding: 6 * root.u
+                anchors.horizontalCenter: parent.horizontalCenter
                 text: Qt.formatDate(clock.now, "dddd, d MMMM")
-                color: Qt.rgba(1, 1, 1, 0.8)
+                color: Qt.rgba(1, 0.95, 0.92, 0.8)
                 font.family: root.fontFamily
-                font.pixelSize: 28 * root.u
+                font.pixelSize: 24 * root.u
             }
         }
 
-        // -------------------------------------------------------------- brand, bottom left
-        Row {
-            visible: root.primary
-            x: 100 * root.u
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 64 * root.u
-            spacing: 14 * root.u
-            Image {
-                anchors.verticalCenter: parent.verticalCenter
-                width: 40 * root.u; height: width
-                source: config.logo ? "file://" + config.logo : ""
-                sourceSize: Qt.size(96, 96)
-                smooth: true
-                opacity: 0.9
-            }
-            Column {
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 3 * root.u
-                Text {
-                    text: "AFTERGLOW OS"
-                    color: "white"
-                    font.family: root.fontFamily
-                    font.pixelSize: 16 * root.u
-                    font.letterSpacing: 5 * root.u
-                }
-                Text {
-                    text: (config.codename ? String(config.codename).toUpperCase() + "  ·  " : "") + "Imagined by Jones Tech"
-                    color: "#c4b5fd"
-                    opacity: 0.75
-                    font.family: root.fontFamily
-                    font.pixelSize: 12 * root.u
-                    font.letterSpacing: 1.5 * root.u
-                }
+        // -------------------------------------------------------------- you, on the line
+        ListView {
+            id: users
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: root.horizonY - height / 2
+            width: Math.min(parent.width, 720 * root.u)
+            height: 150 * root.u
+            orientation: ListView.Horizontal
+            interactive: false
+            model: userModel
+            currentIndex: userModel.lastIndex >= 0 ? userModel.lastIndex : 0
+            highlightRangeMode: ListView.StrictlyEnforceRange
+            preferredHighlightBegin: width / 2 - 70 * root.u
+            preferredHighlightEnd: width / 2 + 70 * root.u
+            highlightMoveDuration: 300
+            spacing: 10 * root.u
+            delegate: Avatar {
+                required property int index
+                required property string name
+                required property string realName
+                required property string icon
+                readonly property string userName: name
+                readonly property string displayName: realName || name
+                width: 140 * root.u
+                height: 150 * root.u
+                selected: ListView.isCurrentItem
+                source: icon
+                initial: displayName.charAt(0).toUpperCase()
+                u: root.u
+                accent: root.accent
+                accent2: root.accent2
+                ember: root.ember
+                onClicked: { users.currentIndex = index; password.forceActiveFocus(); }
             }
         }
 
-        // -------------------------------------------------------------- the panel
+        // -------------------------------------------------------------- the login, on the ground
         Item {
-            id: panel
-            visible: root.primary
-            // Sized from the height: a 1080p screen gets ~600 px, a 1440p ultrawide ~800 px.
-            width: Math.min(600 * root.u, root.width * 0.45)
+            id: rise
+            width: parent.width
             height: parent.height
-            x: root.width - width
-            Component.onCompleted: slideIn.start()
-            NumberAnimation {
-                id: slideIn; target: panel; property: "x"
-                from: root.width; to: root.width - panel.width
-                duration: 650; easing.type: Easing.OutCubic
-            }
-
-            // Frosted glass: the scene behind the panel, blurred
-            ShaderEffectSource {
-                id: behind
-                sourceItem: scene
-                sourceRect: Qt.rect(panel.x, 0, panel.width, panel.height)
-                anchors.fill: parent
-                visible: false
-            }
-            FastBlur {
-                anchors.fill: parent
-                source: behind
-                radius: 64
-            }
-            Rectangle {
-                anchors.fill: parent
-                color: Qt.rgba(0.04, 0.035, 0.07, 0.72)
-            }
-            // A soft violet light spilling from the panel's edge onto the glass
-            Rectangle {
-                anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
-                width: 90 * root.u
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: Qt.rgba(0.545, 0.361, 0.965, 0.14) }
-                    GradientStop { position: 1; color: "transparent" }
-                }
-            }
-            // The glowing edge line
-            Rectangle {
-                anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
-                width: Math.max(1, 1.5 * root.u)
-                gradient: Gradient {
-                    GradientStop { position: 0.0; color: "transparent" }
-                    GradientStop { position: 0.3; color: root.accent }
-                    GradientStop { position: 0.7; color: root.accent2 }
-                    GradientStop { position: 1.0; color: "transparent" }
-                }
-                layer.enabled: true
-                layer.effect: Glow { radius: 10; samples: 21; color: Qt.rgba(0.545, 0.361, 0.965, 0.8) }
-            }
 
             ColumnLayout {
                 id: form
-                anchors.centerIn: parent
-                anchors.verticalCenterOffset: -30 * root.u
-                width: Math.min(panel.width - 120 * root.u, 420 * root.u)
-                spacing: 14 * root.u
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: root.horizonY + 72 * root.u
+                width: Math.min(parent.width - 80 * root.u, 420 * root.u)
+                spacing: 12 * root.u
 
                 transform: Translate { id: shakeX }
                 SequentialAnimation {
@@ -260,61 +335,17 @@ Rectangle {
 
                 Text {
                     Layout.alignment: Qt.AlignHCenter
-                    Layout.bottomMargin: 6 * root.u
-                    text: "WELCOME BACK"
-                    color: "#c4b5fd"
-                    font.family: root.fontFamily
-                    font.pixelSize: 13 * root.u
-                    font.letterSpacing: 5 * root.u
-                }
-
-                // Users: the selected one is big; others (if any) are small and clickable.
-                ListView {
-                    id: users
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.preferredWidth: parent.width
-                    Layout.preferredHeight: 150 * root.u
-                    orientation: ListView.Horizontal
-                    interactive: false
-                    model: userModel
-                    currentIndex: userModel.lastIndex >= 0 ? userModel.lastIndex : 0
-                    highlightRangeMode: ListView.StrictlyEnforceRange
-                    preferredHighlightBegin: width / 2 - 70 * root.u
-                    preferredHighlightEnd: width / 2 + 70 * root.u
-                    highlightMoveDuration: 300
-                    spacing: 10 * root.u
-                    delegate: Avatar {
-                        required property int index
-                        required property string name
-                        required property string realName
-                        required property string icon
-                        readonly property string userName: name
-                        readonly property string displayName: realName || name
-                        width: 140 * root.u
-                        height: 150 * root.u
-                        selected: ListView.isCurrentItem
-                        source: icon
-                        initial: displayName.charAt(0).toUpperCase()
-                        u: root.u
-                        accent: root.accent
-                        accent2: root.accent2
-                        onClicked: { users.currentIndex = index; password.forceActiveFocus(); }
-                    }
-                }
-
-                Text {
-                    Layout.alignment: Qt.AlignHCenter
                     text: users.currentItem ? users.currentItem.displayName : ""
                     color: "white"
                     font.family: root.fontFamily
                     font.weight: Font.DemiBold
-                    font.pixelSize: 28 * root.u
+                    font.pixelSize: 26 * root.u
                 }
 
                 // Password + go button
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.topMargin: 10 * root.u
+                    Layout.topMargin: 6 * root.u
                     spacing: 10 * root.u
 
                     TextField {
@@ -336,9 +367,35 @@ Rectangle {
                         background: Rectangle {
                             radius: height / 2
                             color: Qt.rgba(1, 1, 1, password.activeFocus ? 0.09 : 0.06)
-                            border.width: password.activeFocus ? 2 : 1
-                            border.color: password.activeFocus ? root.accent : Qt.rgba(1, 1, 1, 0.14)
-                            Behavior on border.color { ColorAnimation { duration: 150 } }
+                            border.width: 1
+                            border.color: Qt.rgba(1, 1, 1, password.activeFocus ? 0.0 : 0.14)
+                            // Focused: an ember seam along the bottom, like the horizon.
+                            Rectangle {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                anchors.bottom: parent.bottom
+                                width: parent.width - parent.radius * 2
+                                height: 2
+                                radius: 1
+                                opacity: password.activeFocus ? 1 : 0
+                                Behavior on opacity { NumberAnimation { duration: 150 } }
+                                gradient: Gradient {
+                                    orientation: Gradient.Horizontal
+                                    GradientStop { position: 0.0; color: "transparent" }
+                                    GradientStop { position: 0.25; color: "#c026d3" }
+                                    GradientStop { position: 0.5; color: root.ember }
+                                    GradientStop { position: 0.75; color: "#c026d3" }
+                                    GradientStop { position: 1.0; color: "transparent" }
+                                }
+                            }
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: parent.radius
+                                color: "transparent"
+                                border.width: 1
+                                border.color: Qt.rgba(0.753, 0.149, 0.827, 0.55)
+                                opacity: password.activeFocus ? 1 : 0
+                                Behavior on opacity { NumberAnimation { duration: 150 } }
+                            }
                         }
                         Keys.onReturnPressed: root.login()
                         Keys.onEnterPressed: root.login()
@@ -358,11 +415,11 @@ Rectangle {
                             Behavior on scale { NumberAnimation { duration: 120 } }
                             gradient: Gradient {
                                 orientation: Gradient.Horizontal
-                                GradientStop { position: 0; color: root.accent }
-                                GradientStop { position: 1; color: root.accent2 }
+                                GradientStop { position: 0; color: "#c026d3" }
+                                GradientStop { position: 1; color: root.ember }
                             }
                             layer.enabled: true
-                            layer.effect: Glow { radius: goArea.containsMouse ? 18 : 10; samples: 25; color: Qt.rgba(0.545, 0.361, 0.965, 0.7) }
+                            layer.effect: Glow { radius: goArea.containsMouse ? 18 : 10; samples: 25; color: Qt.rgba(0.976, 0.451, 0.086, 0.55) }
                         }
                         Image {
                             anchors.centerIn: parent
@@ -422,16 +479,15 @@ Rectangle {
                 Item {
                     id: sessionPicker
                     Layout.alignment: Qt.AlignHCenter
-                    Layout.topMargin: 6 * root.u
                     Layout.preferredWidth: sessionRow.implicitWidth + 40 * root.u
-                    Layout.preferredHeight: 42 * root.u
+                    Layout.preferredHeight: 40 * root.u
 
                     Rectangle {
                         anchors.fill: parent
                         radius: height / 2
                         color: Qt.rgba(1, 1, 1, sessionArea.containsMouse || sessionMenu.visible ? 0.09 : 0.04)
                         border.width: 1
-                        border.color: sessionMenu.visible ? root.accent : Qt.rgba(1, 1, 1, 0.12)
+                        border.color: sessionMenu.visible ? root.accent2 : Qt.rgba(1, 1, 1, 0.12)
                     }
                     Row {
                         id: sessionRow
@@ -472,7 +528,7 @@ Rectangle {
                             radius: 16 * root.u
                             color: Qt.rgba(0.07, 0.06, 0.11, 0.95)
                             border.width: 1
-                            border.color: Qt.rgba(0.545, 0.361, 0.965, 0.45)
+                            border.color: Qt.rgba(0.753, 0.149, 0.827, 0.45)
                         }
                         contentItem: Column {
                             spacing: 2
@@ -484,7 +540,7 @@ Rectangle {
                                     width: sessionMenu.availableWidth
                                     height: 40 * root.u
                                     radius: 10 * root.u
-                                    color: index === root.sessionIndex ? Qt.rgba(0.545, 0.361, 0.965, 0.35)
+                                    color: index === root.sessionIndex ? Qt.rgba(0.753, 0.149, 0.827, 0.32)
                                          : (rowArea.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent")
                                     Component.onCompleted: if (index === root.sessionIndex) sessionName.text = name
                                     Text {
@@ -510,15 +566,51 @@ Rectangle {
                 }
             }
 
-            // Power, at the foot of the panel
+            // ---------------------------------------------------------- brand, bottom left
             Row {
-                anchors.horizontalCenter: parent.horizontalCenter
+                x: 64 * root.u
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 48 * root.u
-                spacing: 18 * root.u
-                PowerButton { u: root.u; accent: root.accent; label: "Sleep"; icon: "icons/sleep.svg"; visible: sddm.canSuspend; onClicked: sddm.suspend() }
-                PowerButton { u: root.u; accent: root.accent; label: "Restart"; icon: "icons/restart.svg"; visible: sddm.canReboot; onClicked: sddm.reboot() }
-                PowerButton { u: root.u; accent: root.accent; label: "Shut Down"; icon: "icons/power.svg"; visible: sddm.canPowerOff; onClicked: sddm.powerOff() }
+                spacing: 14 * root.u
+                Image {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 36 * root.u; height: width
+                    source: config.logo ? "file://" + config.logo : ""
+                    sourceSize: Qt.size(96, 96)
+                    smooth: true
+                    opacity: 0.9
+                }
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 3 * root.u
+                    Text {
+                        text: "AFTERGLOW OS"
+                        color: "white"
+                        font.family: root.fontFamily
+                        font.pixelSize: 15 * root.u
+                        font.letterSpacing: 5 * root.u
+                    }
+                    Text {
+                        text: (config.codename ? String(config.codename).toUpperCase() + "  ·  " : "") + "Imagined by Jones Tech"
+                        color: "#fdba74"
+                        opacity: 0.7
+                        font.family: root.fontFamily
+                        font.pixelSize: 12 * root.u
+                        font.letterSpacing: 1.5 * root.u
+                    }
+                }
+            }
+
+            // ---------------------------------------------------------- power, bottom right
+            Row {
+                anchors.right: parent.right
+                anchors.rightMargin: 56 * root.u
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 36 * root.u
+                spacing: 10 * root.u
+                PowerButton { u: root.u; accent: root.accent2; label: "Sleep"; icon: "icons/sleep.svg"; visible: sddm.canSuspend; onClicked: sddm.suspend() }
+                PowerButton { u: root.u; accent: root.accent2; label: "Restart"; icon: "icons/restart.svg"; visible: sddm.canReboot; onClicked: sddm.reboot() }
+                PowerButton { u: root.u; accent: root.accent2; label: "Shut Down"; icon: "icons/power.svg"; visible: sddm.canPowerOff; onClicked: sddm.powerOff() }
             }
         }
     }

@@ -1,6 +1,6 @@
 [Plymouth Theme]
 Name=Afterglow
-Description=The Afterglow "A" breathing a soft violet glow on black.
+Description=Sunrise on the Horizon: the Afterglow "A" above the violet-to-ember sunset line, its glow slowly swelling.
 ModuleName=two-step
 
 [two-step]
@@ -19,8 +19,8 @@ Transition=none
 TransitionDuration=0.0
 BackgroundStartColor=0x000000
 BackgroundEndColor=0x000000
-ProgressBarBackgroundColor=0x241b3a
-ProgressBarForegroundColor=0x8b5cf6
+ProgressBarBackgroundColor=0x2a1630
+ProgressBarForegroundColor=0xf97316
 MessageBelowAnimation=true
 
 [boot-up]
