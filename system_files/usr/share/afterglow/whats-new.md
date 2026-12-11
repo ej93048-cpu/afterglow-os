@@ -5,6 +5,9 @@
 # short, plain-language highlights; releases in between the old and the new version
 # are all shown. A rebuild that keeps the version number needs no new section.
 
+## 27.02.5
+- Download and file-copy pop-ups now sit fully on screen in the bottom-right corner, above the taskbar, instead of hanging off the edge.
+
 ## 27.02.4
 - Do Not Disturb in Quick Settings: one click silences pop-ups and notification sounds until you switch it off. Full-screen games get it by themselves.
 - Pick where sound plays (speakers, headset, your screen's HDMI or Bluetooth) right in Quick Settings.
