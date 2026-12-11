@@ -45,11 +45,12 @@ tasks.writeConfig("launchers", [
     "applications:systemsettings.desktop"
 ]);
 
-// Now Playing, controller alerts and downloads take no room on the taskbar; each shows
-// a glowing pill above it when there's something to show.
+// Now Playing, controller alerts, downloads and clips take no room on the taskbar; each
+// shows a glowing pill when there's something to show.
 centre.addWidget("org.afterglow.nowplaying");
 centre.addWidget("org.afterglow.controllers");
 centre.addWidget("org.afterglow.downloads");
+centre.addWidget("org.afterglow.clips");
 
 // ---- Right island: status
 var right = island("right");

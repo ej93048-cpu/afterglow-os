@@ -5,6 +5,9 @@
 # short, plain-language highlights; releases in between the old and the new version
 # are all shown. A rebuild that keeps the version number needs no new section.
 
+## 27.02.7
+- Game clips: press Meta+Alt+G to save the last 30 seconds of your game to Videos › Clips. A "Clip saved" pill pops up with a button to watch it, and recording in the background costs next to no frames.
+
 ## 27.02.6
 - Night Light and Mute mic in Quick Settings. While an app like Discord uses your microphone, a mic shows on the taskbar: click it to mute or unmute.
 
