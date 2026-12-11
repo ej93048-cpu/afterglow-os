@@ -5,6 +5,11 @@
  *           settling to normal, so it seems to light up into place
  *   close:  it brightens and shrinks a little as it fades away
  *   focus:  a quick, soft brightness pulse on the window you switch to
+ *   notifications: they drop down out of the Horizon bar (pop-ups sit top right, just
+ *           under its sunset line) with a warm flash, and rise back into it when they
+ *           go; urgent ones (low battery and the like) glow twice to catch your eye.
+ *           KWin's own popup fade still does the fading; this only adds the movement
+ *           and the light, so the two never fight over a notification.
  *
  * Together with Breeze's violet shadow (breezerc) this is the "Afterglow" look.
  * Based on KWin's own Scale effect (same rules for which windows get animated).
@@ -35,6 +40,8 @@ class AfterglowEffect {
         this.pulseDuration = animationTime(effect.readConfig("PulseDuration", 380));
         this.glow = effect.readConfig("Glow", 1.45);          // brightness at the start of opening
         this.pulse = effect.readConfig("Pulse", 1.08);        // brightness of the focus pulse
+        this.dropDuration = animationTime(effect.readConfig("DropDuration", 260));
+        this.drop = effect.readConfig("Drop", 22);            // px a notification drops from
     }
 
     static animated(window) {
@@ -68,14 +75,69 @@ class AfterglowEffect {
     slotAnimationEnded(window, id) {
         this.cleanupForcedRoles(window);
         // forget finished animations, so a later focus pulse isn't skipped
-        for (const anim of ["afterglowIn", "afterglowPulse", "afterglowOut"]) {
+        for (const anim of ["afterglowIn", "afterglowPulse", "afterglowOut", "afterglowDrop"]) {
             if (window[anim] === id) {
                 delete window[anim];
             }
         }
+        if (window.afterglowAlert) {
+            window.afterglowAlert = window.afterglowAlert.filter(a => a !== id);
+            if (window.afterglowAlert.length === 0) {
+                delete window.afterglowAlert;
+            }
+        }
+    }
+
+    static isNotification(window) {
+        return window.notification || window.criticalNotification;
+    }
+
+    // A notification drops out of the Horizon bar with a warm flash. Translation and
+    // brightness only: KWin's popup fade owns its opacity (and the add/close grabs).
+    dropIn(window) {
+        window.afterglowDrop = animate({
+            window: window,
+            curve: QEasingCurve.OutCubic,
+            duration: this.dropDuration,
+            animations: [
+                { type: Effect.Translation, from: { value1: 0, value2: -this.drop } },
+                { type: Effect.Brightness, from: this.glow }
+            ]
+        });
+        if (window.criticalNotification) {
+            // Two slow glows, once it has landed.
+            window.afterglowAlert = [0, 1].map(i => animate({
+                window: window,
+                curve: QEasingCurve.SineCurve,
+                duration: this.pulseDuration * 2,
+                delay: this.dropDuration + i * this.pulseDuration * 2,
+                animations: [{ type: Effect.Brightness, from: 1.0, to: this.glow }]
+            }));
+        }
+    }
+
+    riseOut(window) {
+        for (const anim of ["afterglowDrop", "afterglowAlert"]) {
+            if (window[anim]) {
+                [].concat(window[anim]).forEach(cancel);
+                delete window[anim];
+            }
+        }
+        animate({
+            window: window,
+            curve: QEasingCurve.InCubic,
+            duration: this.closeDuration,
+            animations: [{ type: Effect.Translation, to: { value1: 0, value2: -this.drop / 2 } }]
+        });
     }
 
     slotWindowAdded(window) {
+        if (AfterglowEffect.isNotification(window)) {
+            if (!effects.hasActiveFullScreenEffect && window.visible) {
+                this.dropIn(window);
+            }
+            return;
+        }
         if (effects.hasActiveFullScreenEffect || !AfterglowEffect.animated(window) || !window.visible) {
             return;
         }
@@ -97,6 +159,12 @@ class AfterglowEffect {
     }
 
     slotWindowClosed(window) {
+        if (AfterglowEffect.isNotification(window)) {
+            if (!effects.hasActiveFullScreenEffect && window.visible) {
+                this.riseOut(window);
+            }
+            return;
+        }
         if (effects.hasActiveFullScreenEffect || !AfterglowEffect.animated(window)) {
             return;
         }

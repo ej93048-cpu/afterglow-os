@@ -1,5 +1,6 @@
-// A user's photo in a circle. The selected user gets a slowly turning violet-to-magenta
-// ring with a glow; others are smaller and dimmed. No photo: the first letter of the name.
+// A user's photo in a circle. The selected user sits on the horizon like the sun: a slowly
+// turning violet, magenta and ember ring with a warm glow. Others are smaller and dimmed.
+// No photo: the first letter of the name.
 import QtQuick
 import Qt5Compat.GraphicalEffects
 
@@ -11,6 +12,7 @@ Item {
     property real u: 1
     property color accent: "#8b5cf6"
     property color accent2: "#d946ef"
+    property color ember: "#f97316"
     signal clicked()
 
     readonly property real size: (selected ? 118 : 64) * u
@@ -38,7 +40,9 @@ Item {
                 angle: 0
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: avatar.accent }
-                    GradientStop { position: 0.5; color: avatar.accent2 }
+                    GradientStop { position: 0.33; color: avatar.accent2 }
+                    GradientStop { position: 0.5; color: avatar.ember }
+                    GradientStop { position: 0.67; color: avatar.accent2 }
                     GradientStop { position: 1.0; color: avatar.accent }
                 }
                 NumberAnimation on angle { from: 0; to: 360; duration: 9000; loops: Animation.Infinite }
@@ -56,7 +60,7 @@ Item {
                 anchors.fill: parent
                 source: ringShape
                 radius: 16; samples: 25; spread: 0.2
-                color: Qt.rgba(0.545, 0.361, 0.965, 0.8)
+                color: Qt.rgba(0.851, 0.275, 0.937, 0.75)
                 SequentialAnimation on opacity {
                     loops: Animation.Infinite
                     NumberAnimation { from: 0.5; to: 1; duration: 2200; easing.type: Easing.InOutSine }

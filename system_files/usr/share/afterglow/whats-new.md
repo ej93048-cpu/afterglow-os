@@ -5,6 +5,11 @@
 # short, plain-language highlights; releases in between the old and the new version
 # are all shown. A rebuild that keeps the version number needs no new section.
 
+## 27.02.14
+- Boot, sign-in and lock now share the Horizon look: the startup screen is a sunrise on the sunset line, and it spreads out to the edges of the screen as your desktop gets ready.
+- A new login and lock screen: your photo sits on the horizon line like the sun, with the time in the sky above and the password box below. After you sign in, the screen fades to black around the line and the startup screen carries on from there.
+- Notifications now drop down from the top right, out of the Horizon bar, and rise back into it when they go. Urgent ones glow to catch your eye.
+
 ## 27.02.13
 - A new Start menu, Ember Drop: it pours down from the glow in the middle of the horizon line. The game you played last sits on top, big, with a Play button, next to the two before it, and your pinned apps are right below. All apps and Servers are one click away, and the menu opens faster because they only load when you open them.
 
