@@ -15,10 +15,24 @@ Kirigami.ScrollablePage {
         { id: "net.davidotek.pupgui2", name: "ProtonUp-Qt", note: "Install Proton-GE and friends" }
     ]
 
+    // ProtonDB's own tier colours, so they read the same as on protondb.com.
+    readonly property var tierColors: ({ platinum: "#b4c7dc", gold: "#cfb53b", silver: "#a6a6a6",
+                                         bronze: "#cd7f32", borked: "#ff4d4d", pending: "#8a8a99" })
+    readonly property var tierNotes: ({
+        platinum: "Runs perfectly out of the box",
+        gold: "Runs perfectly after small tweaks",
+        silver: "Runs, with minor issues",
+        bronze: "Runs, but often crashes or has issues",
+        borked: "Doesn't start or isn't playable",
+        pending: "Not enough reports yet"
+    })
+    function tierName(t) { return t === "pending" ? "Not rated" : t.charAt(0).toUpperCase() + t.slice(1) }
+    Component.onCompleted: backend.refreshProtonGames()
+
     ColumnLayout {
         spacing: Kirigami.Units.largeSpacing * 1.5
 
-        PageHeader { title: "Games"; subtitle: "Launchers, Game Mode and the performance overlay"; icon: "input-gaming-symbolic" }
+        PageHeader { title: "Games"; subtitle: "Launchers, how your games run, Game Mode and the performance overlay"; icon: "input-gaming-symbolic" }
 
         Kirigami.Heading { text: "Launchers"; level: 4; Layout.topMargin: Kirigami.Units.largeSpacing }
         GridLayout {
@@ -63,6 +77,89 @@ Kirigami.ScrollablePage {
                     }
                 }
             }
+        }
+
+        Kirigami.Heading { text: "How your games run on Linux"; level: 4; Layout.topMargin: Kirigami.Units.largeSpacing }
+        QQC2.Label {
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            opacity: 0.7
+            font: Kirigami.Theme.smallFont
+            text: "Ratings for your installed Steam games from ProtonDB, where players report how well "
+                + "each game runs with Proton. Games that run worst are listed first; click one to read "
+                + "its reports and tips."
+        }
+        QQC2.Label {
+            visible: backend.protonGames.length === 0
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            opacity: 0.65
+            text: backend.protonState === "loading" ? "Checking ProtonDB…"
+                : backend.installed("steam") ? "No installed Steam games found."
+                : "Install Steam and some games to see how they run."
+        }
+        Repeater {
+            model: backend.protonGames
+            delegate: QQC2.ItemDelegate {
+                id: row
+                required property var modelData
+                readonly property var rating: modelData.protondb || null
+                readonly property string tier: rating ? rating.tier : ""
+                Layout.fillWidth: true
+                hoverEnabled: true
+                onClicked: Qt.openUrlExternally(modelData.url)
+                QQC2.ToolTip.text: "Open " + modelData.title + " on ProtonDB"
+                QQC2.ToolTip.visible: hovered
+                QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                contentItem: RowLayout {
+                    spacing: Kirigami.Units.largeSpacing
+                    Rectangle {
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 5
+                        Layout.preferredHeight: Kirigami.Units.gridUnit * 1.3
+                        radius: height / 2
+                        color: "transparent"
+                        border.width: 1
+                        border.color: row.tier ? page.tierColors[row.tier] : Kirigami.Theme.disabledTextColor
+                        QQC2.Label {
+                            anchors.centerIn: parent
+                            text: row.tier ? page.tierName(row.tier) : "Unknown"
+                            color: row.tier ? page.tierColors[row.tier] : Kirigami.Theme.disabledTextColor
+                            font.weight: Font.DemiBold
+                            font.pixelSize: Math.round(parent.height * 0.55)
+                        }
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        QQC2.Label { text: row.modelData.title; Layout.fillWidth: true; elide: Text.ElideRight }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            opacity: 0.65
+                            font: Kirigami.Theme.smallFont
+                            text: {
+                                if (!row.rating) return "Couldn't reach ProtonDB; we'll try again later";
+                                let s = page.tierNotes[row.tier] || "";
+                                if (row.rating.trending && row.rating.trending !== row.tier && row.tier !== "pending")
+                                    s += " · lately " + page.tierName(row.rating.trending);
+                                if (row.rating.reports)
+                                    s += " · " + row.rating.reports + (row.rating.reports === 1 ? " report" : " reports");
+                                return s;
+                            }
+                        }
+                    }
+                    Kirigami.Icon { source: "internet-web-browser-symbolic"; implicitWidth: Kirigami.Units.iconSizes.small; implicitHeight: implicitWidth; opacity: row.hovered ? 0.8 : 0.35 }
+                }
+            }
+        }
+        QQC2.Label {
+            visible: backend.protonGames.length > 0
+            Layout.fillWidth: true
+            wrapMode: Text.WordWrap
+            opacity: 0.5
+            font: Kirigami.Theme.smallFont
+            text: "Ratings from protondb.com, checked every few days. Games that run natively on Linux "
+                + "may still show a Proton rating."
         }
 
         Kirigami.Heading { text: "Game Mode"; level: 4; Layout.topMargin: Kirigami.Units.largeSpacing }

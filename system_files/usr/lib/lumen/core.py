@@ -14,6 +14,7 @@ QS = "/usr/libexec/afterglow-quicksettings"
 KCM_DIRS = ["/usr/lib64/qt6/plugins/plasma/kcms/systemsettings",
             "/usr/lib64/qt6/plugins/plasma/kcms/systemsettings_qwidgets",
             "/usr/lib64/qt6/plugins/plasma/kcms"]
+PROTONDB = "/usr/libexec/afterglow-protondb"
 MANGOHUD_ENV = Path.home() / ".config/environment.d/90-afterglow-mangohud.conf"
 
 
@@ -299,3 +300,24 @@ def set_mangohud(on):
     run(["systemctl", "--user", "set-environment" if on else "unset-environment",
          "MANGOHUD=1" if on else "MANGOHUD"])
     run(["dbus-update-activation-environment", "--systemd", "MANGOHUD=" + ("1" if on else "0")])
+
+
+# ---------------------------------------------------------------- ProtonDB
+TIER_ORDER = {"borked": 0, "bronze": 1, "silver": 2, "gold": 3, "platinum": 4, "pending": 5}
+
+
+def protondb_library(offline=False):
+    """Installed Steam games with their ProtonDB ratings, the ones that run worst first
+    (they're the ones worth a look), then alphabetical. Games without a rating last."""
+    code, out = run([PROTONDB, "library", *(["--offline"] if offline else [])], timeout=90)
+    try:
+        games = json.loads(out)
+    except ValueError:
+        return []
+    if not isinstance(games, list):
+        return []
+
+    def key(g):
+        tier = (g.get("protondb") or {}).get("tier", "")
+        return (TIER_ORDER.get(tier, 6), str(g.get("title", "")).lower())
+    return sorted((g for g in games if isinstance(g, dict)), key=key)
