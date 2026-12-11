@@ -33,8 +33,8 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
   and the active KDE window a violet glow
 - **Desktop:** Afterglow Neon theme, "islands" taskbar (three floating bars: Start and Search on the left, apps in the middle, status on the right), custom Start menu with a Servers tab (right-click an app to pin it to Start or the taskbar)
   (`~/.config/afterglow/servers.json`: status, web UI, SSH, wake and shut down), Quick Settings
-  (Wi-Fi, Bluetooth, sound output, Do Not Disturb, performance mode, refresh rate; notifications stay quiet in
-  full-screen games)
+  (Wi-Fi, Bluetooth, sound output, Do Not Disturb, Night Light, mic mute, performance mode, refresh rate;
+  notifications stay quiet in full-screen games, and a mic shows on the taskbar while an app uses it)
 - **Look and sound:** Afterglow login screen (SDDM: wallpaper with a frosted sign-in panel, on the main monitor only)
   and a matching lock screen, boot splash, installer, cursors, violet folders,
   and Afterglow notification sounds for every app (Discord included)

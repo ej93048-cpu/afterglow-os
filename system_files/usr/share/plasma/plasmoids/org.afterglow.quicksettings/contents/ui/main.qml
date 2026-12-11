@@ -1,6 +1,7 @@
 /*
- * Quick Settings: one taskbar button (network / volume / battery icons) that opens a
- * flyout with toggles and sliders. Everything goes through afterglow-quicksettings.
+ * Quick Settings: one taskbar button (network / volume / battery icons, plus a microphone
+ * while an app is using it) that opens a flyout with toggles and sliders. Everything goes
+ * through afterglow-quicksettings.
  */
 import QtQuick
 import QtQuick.Layouts
@@ -17,7 +18,9 @@ PlasmoidItem {
 
     readonly property string helper: "/usr/libexec/afterglow-quicksettings"
     readonly property string statusCommand: helper + " status"
-    property var st: ({ wifi: {}, bluetooth: {}, volume: {}, outputs: [], dnd: {}, profile: {}, displays: [], battery: {} })
+    readonly property string micCommand: helper + " mic"
+    property var st: ({ wifi: {}, bluetooth: {}, volume: {}, outputs: [], dnd: {}, mic: { inUse: [] }, nightlight: {},
+                        profile: {}, displays: [], battery: {} })
     property bool volumeDragging: false
 
     function refresh() { exec.connectSource(statusCommand) }
@@ -31,6 +34,7 @@ PlasmoidItem {
     toolTipMainText: i18n("Quick Settings")
     toolTipSubText: netText + (st.volume.available ? " · " + i18n("Volume %1%", st.volume.level) : "")
                     + (st.battery.present ? " · " + i18n("Battery %1%", st.battery.percent) : "")
+                    + (micInUse ? "\n" + micText : "")
 
     readonly property string netIcon: st.wifi.wired ? "network-wired-activated"
         : !st.wifi.enabled ? "network-wireless-disconnected"
@@ -46,6 +50,13 @@ PlasmoidItem {
         const lvl = p >= 90 ? "100" : p >= 70 ? "080" : p >= 50 ? "060" : p >= 30 ? "040" : p >= 15 ? "020" : "010";
         return "battery-" + lvl + (st.battery.charging ? "-charging" : "");
     }
+    // Apps recording from the microphone right now (e.g. Discord in a voice channel)
+    readonly property var micApps: (st.mic && st.mic.inUse) || []
+    readonly property bool micInUse: micApps.length > 0
+    readonly property string micAppsText: micApps.length > 2 ? i18n("%1 and %2 more", micApps[0], micApps.length - 1)
+                                         : micApps.join(i18n(" and "))
+    readonly property string micText: !micInUse ? "" : st.mic.muted ? i18n("Microphone muted · %1 is listening", micAppsText)
+                                      : i18n("%1 is using the microphone", micAppsText)
     readonly property var profileNames: ({ "power-saver": i18n("Power saver"), "balanced": i18n("Balanced"), "performance": i18n("Performance") })
 
     P5Support.DataSource {
@@ -54,6 +65,12 @@ PlasmoidItem {
         onNewData: (source, data) => {
             if (source === root.statusCommand) {
                 try { root.st = JSON.parse(data.stdout); } catch (e) {}
+            } else if (source === root.micCommand) {
+                try {
+                    const s = Object.assign({}, root.st);
+                    s.mic = JSON.parse(data.stdout);
+                    root.st = s;
+                } catch (e) {}
             } else {
                 // an action finished: show its effect
                 root.refresh();
@@ -62,6 +79,9 @@ PlasmoidItem {
         }
     }
     Timer { interval: root.expanded ? 3000 : 20000; repeat: true; running: true; triggeredOnStart: true; onTriggered: root.refresh() }
+    // The taskbar's microphone indicator needs to show up quickly when an app starts
+    // recording, so the microphone alone is checked more often than everything else.
+    Timer { interval: 2000; repeat: true; running: !root.expanded; onTriggered: exec.connectSource(root.micCommand) }
     onExpandedChanged: if (expanded) refresh()
 
     compactRepresentation: MouseArea {
@@ -89,6 +109,24 @@ PlasmoidItem {
             Kirigami.Icon { source: root.netIcon; implicitWidth: icons.size; implicitHeight: icons.size }
             Kirigami.Icon { source: root.volIcon; implicitWidth: icons.size; implicitHeight: icons.size; visible: !!root.st.volume.available }
             Kirigami.Icon { source: root.batIcon; implicitWidth: icons.size; implicitHeight: icons.size; visible: !!root.st.battery.present }
+            // Microphone in use: shows only while an app records from it. Click it to
+            // mute or unmute without opening the flyout.
+            Kirigami.Icon {
+                id: micIndicator
+                visible: root.micInUse
+                source: root.st.mic.muted ? "microphone-sensitivity-muted" : "audio-input-microphone"
+                implicitWidth: icons.size; implicitHeight: icons.size
+                color: root.st.mic.muted ? Kirigami.Theme.textColor : "#ff6b8b"
+                isMask: !root.st.mic.muted
+                MouseArea {
+                    anchors.fill: parent
+                    anchors.margins: -Kirigami.Units.smallSpacing
+                    hoverEnabled: true
+                    onClicked: root.act("mic-mute")
+                    PlasmaComponents3.ToolTip.text: root.micText + "\n" + (root.st.mic.muted ? i18n("Click to unmute") : i18n("Click to mute"))
+                    PlasmaComponents3.ToolTip.visible: containsMouse
+                }
+            }
         }
         // Scroll over the button to change the volume, like the stock volume icon.
         onWheel: wheel => {
@@ -154,6 +192,35 @@ PlasmoidItem {
                 on: !!root.st.dnd.on
                 subtitle: on ? i18n("On") : root.st.dnd.whenFullscreen ? i18n("Auto in full screen") : i18n("Off")
                 onToggled: root.act("dnd " + (on ? "off" : "on"))
+            }
+            // Night Light: warmer colours, easier on the eyes at night. On here means on
+            // until switched off; a schedule set in System Settings shows as Scheduled.
+            Tile {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                icon: "redshift-status-on"
+                title: i18n("Night Light")
+                available: root.st.nightlight.available !== false
+                on: !!root.st.nightlight.warm
+                subtitle: !available ? i18n("Not available")
+                          : !root.st.nightlight.on ? i18n("Off")
+                          : root.st.nightlight.constant ? (on ? i18n("On") : i18n("Paused"))
+                          : on ? i18n("On until morning") : i18n("Scheduled for tonight")
+                // Lit tile: switch off. Otherwise (off, or scheduled for later): on now.
+                onToggled: root.act("nightlight " + (on ? "off" : "on"))
+            }
+            // Mute the microphone, e.g. in a Discord call. While an app uses it, a mic
+            // shows on the taskbar button too.
+            Tile {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                icon: on ? "microphone-sensitivity-muted" : "audio-input-microphone"
+                title: i18n("Mute mic")
+                available: !!root.st.mic.available
+                on: !!root.st.mic.muted
+                subtitle: !available ? i18n("No microphone") : on ? i18n("Muted")
+                          : root.micInUse ? i18n("In use: %1", root.micAppsText) : i18n("Mic on")
+                onToggled: root.act("mic-mute")
             }
             Tile {
                 Layout.fillWidth: true
