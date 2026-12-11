@@ -5,6 +5,9 @@
 # short, plain-language highlights; releases in between the old and the new version
 # are all shown. A rebuild that keeps the version number needs no new section.
 
+## 27.03.2
+- The Horizon bar is taller, so the clock, Quick Settings and your picture have room to breathe.
+
 ## 27.03.1
 - The Start button is now the Ember Orb: a round button in the middle of the top bar, sitting on the horizon line like the sun touching it. It glows when you point at it and fills with ember while Start is open, and the menu drops straight down from it. The search box beside it is gone: open Start and just type to search.
 
