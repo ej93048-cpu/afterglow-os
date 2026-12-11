@@ -59,11 +59,16 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
   full-screen games too. gpu-screen-recorder keeps the replay in memory with the graphics card's own
   encoder, so games lose next to no frames; settings in `~/.config/afterglow/clips.json`,
   `afterglow-clips off` stops it
+- **Game compatibility:** every Steam game in Start's "Jump back in" row carries its
+  [ProtonDB](https://www.protondb.com) rating (Platinum, Gold, Silver, Bronze or Borked), and Lumen's
+  Games page lists all your installed Steam games by how well they run on Linux, worst first, each
+  a click away from its ProtonDB reports (`/usr/libexec/afterglow-protondb`; ratings are kept in
+  `~/.cache/afterglow/protondb.json` and re-checked every 3 days, so they show offline too)
 - **Downloads:** a pill at the bottom right while a Steam game downloads or an OS update is on its
   way: cover art, progress, speed and time left, then "Ready to play"
 - **Afterglow Updates:** OS and app updates in one place, with a taskbar icon that appears when
   something is waiting; installed PCs follow the images published by GitHub Actions
-- **Branding:** shows as "Afterglow OS 27.02.7 (Charoite)", imagined by Jones Tech (`ID` and `VERSION_ID` stay Fedora's for compatibility)
+- **Branding:** shows as "Afterglow OS 27.02.10 (Charoite)", imagined by Jones Tech (`ID` and `VERSION_ID` stay Fedora's for compatibility)
 - **NVIDIA edition:** open kernel driver (RTX 20-series and newer, incl. RTX 50) built in
 
 ## Build

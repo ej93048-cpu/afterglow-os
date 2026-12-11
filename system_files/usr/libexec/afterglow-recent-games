@@ -6,8 +6,12 @@
     afterglow-recent-games --launch heroic <appName> <runner>
 
 Reads Steam's local play history (only installed games; Proton/runtimes skipped) and
-Heroic's (Epic/GOG/Amazon), with their cover art when it's on disk.
+Heroic's (Epic/GOG/Amazon), with their cover art when it's on disk. Steam games carry their
+ProtonDB rating ("protondb": {"tier": "gold", ...}) from afterglow-protondb's cache; ratings
+that are missing or old are fetched in the background, for the next time Start opens.
 """
+import importlib.machinery
+import importlib.util
 import glob
 import json
 import os
@@ -118,6 +122,31 @@ def heroic_games():
     return games
 
 
+def load_protondb(path="/usr/libexec/afterglow-protondb"):
+    try:
+        loader = importlib.machinery.SourceFileLoader("afterglow_protondb", path)
+        spec = importlib.util.spec_from_loader("afterglow_protondb", loader)
+        mod = importlib.util.module_from_spec(spec)
+        loader.exec_module(mod)
+        return mod
+    except (OSError, ImportError, SyntaxError):
+        return None
+
+
+def add_protondb(games, protondb=None):
+    """Cached ProtonDB ratings on Steam games (never waits on the network)."""
+    protondb = protondb or load_protondb()
+    ids = [g["id"] for g in games if g["source"] == "steam"]
+    if not protondb or not ids:
+        return games
+    ratings = protondb.lookup(ids, network=False)
+    for g in games:
+        if g["source"] == "steam" and g["id"] in ratings:
+            g["protondb"] = ratings[g["id"]]
+    protondb.refresh_in_background(ids)
+    return games
+
+
 def launch(source, gid, runner=""):
     if not ID_RE.match(gid) or (runner and not ID_RE.match(runner)):
         sys.exit("bad id")
@@ -136,7 +165,12 @@ def main():
         return
     games = steam_games() + heroic_games()
     games.sort(key=lambda g: -g["lastPlayed"])
-    print(json.dumps(games[:8]))
+    games = games[:8]
+    try:
+        add_protondb(games)
+    except Exception:   # ratings are a nice extra: never lose the row over them
+        pass
+    print(json.dumps(games))
 
 
 if __name__ == "__main__":
