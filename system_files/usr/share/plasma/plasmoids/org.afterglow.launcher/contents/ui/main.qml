@@ -35,7 +35,7 @@ PlasmoidItem {
     // Width of the open menu's window (FullView reports it). On the islands taskbar the
     // Search box stretches so the left island is exactly this wide, and the menu opens
     // flush on top of it. Until the menu has opened once, a close estimate.
-    property real menuWidth: Kirigami.Units.gridUnit * 34
+    property real menuWidth: Kirigami.Units.gridUnit * 30
 
     toolTipMainText: i18n("Start")
     toolTipSubText: ""

@@ -1,13 +1,6 @@
 /*
- * The Start menu popup.
- *
- *   [ Search…                                  ]
- *   [ Pinned | All apps | Servers ]
- *   ┌──────────────────────────────────────────┐
- *   │ grid of pinned apps / A–Z list / servers │
- *   │ (or search results while typing)         │
- *   └──────────────────────────────────────────┘
- *   (avatar) name                 🔒 ⏏ ⏾ ↻ ⏻
+ * The Start menu popup, "Ember Drop": it pours down from the glow in the middle of
+ * the Horizon taskbar's sunset line. The layout is drawn out above "Layout" below.
  */
 import QtQuick
 import QtQuick.Layouts
@@ -28,8 +21,8 @@ Item {
     readonly property var searchResults: launcher.runnerModel.count > 0
                                          ? launcher.runnerModel.modelForRow(0) : null
 
-    Layout.preferredWidth: Kirigami.Units.gridUnit * 32
-    Layout.preferredHeight: Kirigami.Units.gridUnit * 38
+    Layout.preferredWidth: Kirigami.Units.gridUnit * 28
+    Layout.preferredHeight: Kirigami.Units.gridUnit * 36
     Layout.minimumWidth: Kirigami.Units.gridUnit * 26
     Layout.minimumHeight: Kirigami.Units.gridUnit * 26
 
@@ -42,12 +35,10 @@ Item {
 
     function reset() {
         searchField.text = "";
-        tabs.currentIndex = 0;
+        page = 0;
         searchField.forceActiveFocus();
-        // Re-read servers.json on every open so edits show up without a re-login;
-        // the result handler then refreshes each server's status.
-        loadServers();
-        discover();
+        // servers.json is re-read (and the servers checked) each time Servers is opened,
+        // so edits show up without a re-login and nothing is pinged while you game.
         runner.connectSource(recentCommand);
         runner.connectSource(statusCommand);
     }
@@ -55,7 +46,7 @@ Item {
     Connections {
         target: view.launcher
         function onExpandedChanged() {
-            if (view.launcher.expanded) { view.centrePopup(); view.reset(); }
+            if (view.launcher.expanded) { view.centrePopup(); view.reset(); view.playOpen(); }
         }
     }
 
@@ -305,23 +296,151 @@ Item {
     Timer {
         interval: 15000
         repeat: true
-        running: view.launcher.expanded && tabs.currentIndex === 2 && !view.searching
+        running: view.launcher.expanded && view.page === 2 && !view.searching
         onTriggered: view.refreshServers()
     }
     // Look for new/stopped services every minute while the Servers tab is open.
     Timer {
         interval: 60000
         repeat: true
-        running: view.launcher.expanded && tabs.currentIndex === 2 && !view.searching
+        running: view.launcher.expanded && view.page === 2 && !view.searching
         onTriggered: view.discover()
     }
 
     Sessions.SessionManagement { id: session }
 
-    // ── Layout ────────────────────────────────────────────────────────────
+    // ── Layout: "Ember Drop" ─────────────────────────────────────────────
+    // The menu pours down from the glow in the middle of the horizon line:
+    //   ───────────── ember ─────────────
+    //   [ Search…                         ]
+    //   JUMP BACK IN
+    //   ┌──────────────────┐ ┌──────────┐
+    //   │  last game  Play │ ├──────────┤   (up to three recent games)
+    //   └──────────────────┘ └──────────┘
+    //   PINNED                [All apps] [Servers]
+    //   grid of pinned apps / A–Z list / servers / search results
+    //   status                 power capsule
+
+    // What the menu shows below the search: 0 home (games + pinned), 1 all apps, 2 servers.
+    // Searching shows the results over whichever it is.
+    property int page: 0
+    // All apps, Servers and search results are only built the first time they're opened,
+    // and Servers only looks for its machines while it's showing.
+    property bool allOpened: false
+    property bool serversOpened: false
+    property bool searchOpened: false
+    onPageChanged: {
+        if (page === 1) allOpened = true;
+        if (page === 2) { serversOpened = true; loadServers(); discover(); }
+    }
+    onSearchingChanged: if (searching) searchOpened = true
+    function togglePage(p) { page = (page === p ? 0 : p); }
+    function focusList() {
+        const l = searching ? searchLoader.item : page === 1 ? allLoader.item : page === 2 ? serversLoader.item : null;
+        if (l) l.list.forceActiveFocus();
+        else if (page === 0) pinnedGrid.forceActiveFocus();
+    }
+
+    // Opening: a quick fade and a short drop from the horizon. Only opacity and
+    // position move, so it costs the GPU next to nothing.
+    function playOpen() {
+        content.opacity = 0;
+        drop.y = -Kirigami.Units.gridUnit;
+        openAnim.restart();
+    }
+    ParallelAnimation {
+        id: openAnim
+        NumberAnimation { target: content; property: "opacity"; to: 1; duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
+        NumberAnimation { target: drop; property: "y"; to: 0; duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
+    }
+
+    // The ember: where the menu meets the horizon line, a bright orange seam that
+    // fades out to both sides, with a faint warm glow spilling down into the menu.
+    Rectangle {
+        anchors.top: parent.top
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: parent.width
+        height: Kirigami.Units.gridUnit * 2.5
+        gradient: Gradient {
+            GradientStop { position: 0; color: Qt.rgba(0.984, 0.573, 0.235, 0.16) }
+            GradientStop { position: 1; color: "transparent" }
+        }
+    }
+    Rectangle {
+        anchors.top: parent.top
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: parent.width * 0.85
+        height: 3
+        radius: 1.5
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: "transparent" }
+            GradientStop { position: 0.25; color: "#c026d3" }
+            GradientStop { position: 0.5; color: "#fb923c" }
+            GradientStop { position: 0.75; color: "#c026d3" }
+            GradientStop { position: 1; color: "transparent" }
+        }
+    }
+
+    component SectionHeading: PlasmaExtras.Heading {
+        level: 5
+        color: Kirigami.Theme.highlightColor
+        leftPadding: Kirigami.Units.smallSpacing
+    }
+
+    // A pill-shaped switch for All apps / Servers next to the section heading.
+    component Chip: MouseArea {
+        id: chip
+        property string text
+        property string iconName
+        property bool checked: false
+        signal activated()
+        onClicked: activated()
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        activeFocusOnTab: true
+        Accessible.name: text
+        Accessible.role: Accessible.Button
+        Accessible.checkable: true
+        Accessible.checked: checked
+        Keys.onReturnPressed: activated()
+        Keys.onSpacePressed: activated()
+        implicitWidth: chipRow.implicitWidth + 2 * Kirigami.Units.largeSpacing
+        implicitHeight: Math.round(Kirigami.Units.gridUnit * 1.5)
+        readonly property color accent: Kirigami.Theme.highlightColor
+        Rectangle {
+            anchors.fill: parent
+            radius: height / 2
+            color: chip.checked ? Qt.rgba(chip.accent.r, chip.accent.g, chip.accent.b, 0.3)
+                 : chip.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+            border.width: 1
+            border.color: chip.checked || chip.activeFocus ? chip.accent : Qt.rgba(1, 1, 1, 0.16)
+            Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
+        }
+        RowLayout {
+            id: chipRow
+            anchors.centerIn: parent
+            spacing: Kirigami.Units.smallSpacing
+            Kirigami.Icon {
+                source: chip.iconName
+                isMask: true
+                color: Kirigami.Theme.textColor
+                implicitWidth: Kirigami.Units.iconSizes.small
+                implicitHeight: implicitWidth
+            }
+            PlasmaComponents3.Label { text: chip.text; font: Kirigami.Theme.smallFont }
+        }
+    }
+
+    Item {
+        id: content
+        anchors.fill: parent
+        transform: Translate { id: drop }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: Kirigami.Units.largeSpacing
+        anchors.topMargin: Kirigami.Units.largeSpacing + Kirigami.Units.smallSpacing
         spacing: Kirigami.Units.largeSpacing
 
         PlasmaExtras.SearchField {
@@ -333,28 +452,70 @@ Item {
             Keys.onEnterPressed: view.launch(view.searchResults, 0)
             Keys.onEscapePressed: {
                 if (text.length > 0) text = "";
+                else if (view.page !== 0) view.page = 0;
                 else view.launcher.expanded = false;
             }
-            Keys.onDownPressed: [pinnedGrid, allList, serverList, searchList][pages.currentIndex].forceActiveFocus()
+            Keys.onDownPressed: view.focusList()
         }
 
-        PlasmaComponents3.TabBar {
-            id: tabs
+        // Jump back in: the last game big, with Play, and the two before it beside it.
+        SectionHeading {
+            visible: view.page === 0 && !view.searching && view.recentGames.length > 0
+            text: i18n("JUMP BACK IN")
+            color: "#fdba74"
+        }
+        RowLayout {
+            visible: view.page === 0 && !view.searching && view.recentGames.length > 0
             Layout.fillWidth: true
+            Layout.preferredHeight: Kirigami.Units.gridUnit * 8
+            spacing: Kirigami.Units.largeSpacing
+
+            GameCard {
+                Layout.fillHeight: true
+                Layout.fillWidth: true
+                Layout.preferredWidth: 16
+                hero: true
+                game: view.recentGames.length > 0 ? view.recentGames[0] : ({})
+                onActivated: view.launchGame(game)
+            }
+            ColumnLayout {
+                visible: view.recentGames.length > 1
+                Layout.fillHeight: true
+                Layout.fillWidth: true
+                Layout.preferredWidth: 10
+                spacing: Kirigami.Units.smallSpacing * 2
+                Repeater {
+                    model: view.recentGames.slice(1, 3)
+                    delegate: GameCard {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        game: modelData
+                        onActivated: view.launchGame(modelData)
+                    }
+                }
+                // Keep the one game card half height when there are only two games.
+                Item { visible: view.recentGames.length === 2; Layout.fillWidth: true; Layout.fillHeight: true }
+            }
+        }
+
+        RowLayout {
             visible: !view.searching
-            // Every visible tab gets an equal share of the width, all with monochrome icons.
-            readonly property int shown: 3
-            PlasmaComponents3.TabButton {
-                text: i18n("Pinned"); icon.name: "starred-symbolic"
-                width: tabs.width / tabs.shown
+            Layout.fillWidth: true
+            spacing: Kirigami.Units.smallSpacing
+            SectionHeading {
+                Layout.fillWidth: true
+                text: view.page === 1 ? i18n("ALL APPS") : view.page === 2 ? i18n("SERVERS") : i18n("PINNED")
             }
-            PlasmaComponents3.TabButton {
-                text: i18n("All apps"); icon.name: "view-app-grid-symbolic"
-                width: tabs.width / tabs.shown
+            Chip {
+                text: i18n("All apps"); iconName: "view-app-grid-symbolic"
+                checked: view.page === 1
+                onActivated: view.togglePage(1)
             }
-            PlasmaComponents3.TabButton {
-                text: i18n("Servers"); icon.name: "network-server-symbolic"
-                width: tabs.width / tabs.shown
+            Chip {
+                text: i18n("Servers"); iconName: "network-server-symbolic"
+                checked: view.page === 2
+                onActivated: view.togglePage(2)
             }
         }
 
@@ -362,111 +523,16 @@ Item {
             id: pages
             Layout.fillWidth: true
             Layout.fillHeight: true
-            currentIndex: view.searching ? 3 : tabs.currentIndex
+            currentIndex: view.searching ? 3 : view.page
 
-            // 0: Pinned, with "Jump back in" (recent games) above it
-            ColumnLayout {
-                spacing: Kirigami.Units.smallSpacing
-
-                PlasmaExtras.Heading {
-                    visible: view.recentGames.length > 0
-                    level: 5
-                    text: i18n("JUMP BACK IN")
-                    color: Kirigami.Theme.highlightColor
-                    leftPadding: Kirigami.Units.smallSpacing
-                }
-                // The row scrolls sideways: arrows at each end (shown only when there is
-                // more that way) move it most of a page at a time.
-                Item {
-                    visible: view.recentGames.length > 0
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: Kirigami.Units.gridUnit * 7.4
-
-                    ListView {
-                        id: recentRow
-                        anchors.fill: parent
-                        orientation: ListView.Horizontal
-                        spacing: Kirigami.Units.largeSpacing
-                        clip: true
-                        model: view.recentGames
-                        boundsBehavior: Flickable.StopAtBounds
-                        delegate: GameCard {
-                            required property var modelData
-                            game: modelData
-                            height: recentRow.height
-                            onActivated: view.launchGame(modelData)
-                        }
-                        readonly property real maxX: Math.max(0, contentWidth - width + originX)
-                        function page(dir) {
-                            scrollAnim.to = Math.max(originX, Math.min(maxX, contentX + dir * width * 0.8));
-                            scrollAnim.restart();
-                        }
-                        NumberAnimation on contentX {
-                            id: scrollAnim
-                            running: false
-                            duration: Kirigami.Units.longDuration
-                            easing.type: Easing.OutCubic
-                        }
-                    }
-
-                    component RowArrow: MouseArea {
-                        id: arrow
-                        property int dir: 1
-                        property bool shown: false
-                        width: Kirigami.Units.gridUnit * 1.8
-                        height: width
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.verticalCenterOffset: -Kirigami.Units.gridUnit * 0.6   // centre on the cover, not the title
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        enabled: shown
-                        opacity: shown ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
-                        onClicked: recentRow.page(dir)
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: width / 2
-                            color: arrow.containsMouse ? Kirigami.Theme.highlightColor : Qt.rgba(0.05, 0.06, 0.08, 0.85)
-                            border.width: 1
-                            border.color: Qt.rgba(Kirigami.Theme.highlightColor.r, Kirigami.Theme.highlightColor.g, Kirigami.Theme.highlightColor.b, 0.7)
-                            Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
-                        }
-                        Kirigami.Icon {
-                            anchors.centerIn: parent
-                            width: Kirigami.Units.iconSizes.small; height: width
-                            source: arrow.dir < 0 ? "go-previous-symbolic" : "go-next-symbolic"
-                            color: "white"
-                            isMask: true
-                        }
-                    }
-                    RowArrow {
-                        dir: -1
-                        anchors.left: parent.left
-                        shown: recentRow.contentX > recentRow.originX + 1
-                    }
-                    RowArrow {
-                        dir: 1
-                        anchors.right: parent.right
-                        shown: recentRow.contentX < recentRow.maxX - 1
-                    }
-                }
-                Kirigami.Separator {
-                    visible: view.recentGames.length > 0
-                    Layout.fillWidth: true
-                    Layout.topMargin: Kirigami.Units.smallSpacing
-                    Layout.bottomMargin: Kirigami.Units.smallSpacing
-                    opacity: 0.5
-                }
-
+            // 0: Pinned
             GridView {
                 id: pinnedGrid
-                Layout.fillWidth: true
-                Layout.fillHeight: true
                 clip: true
                 model: view.launcher.favoritesModel
-                readonly property int columns: Math.max(3, Math.floor(width / (Kirigami.Units.gridUnit * 5.5)))
+                readonly property int columns: Math.max(4, Math.floor(width / (Kirigami.Units.gridUnit * 4.4)))
                 cellWidth: Math.floor(width / columns)
-                cellHeight: Kirigami.Units.gridUnit * 6
+                cellHeight: Kirigami.Units.gridUnit * 5.4
                 keyNavigationEnabled: true
                 highlightFollowsCurrentItem: true
                 delegate: AppTile {
@@ -486,130 +552,151 @@ Item {
                     explanation: i18n("Right-click an app in All apps to pin it here.")
                 }
             }
-            }
 
-            // 1: All apps, A–Z
-            PlasmaComponents3.ScrollView {
-                ListView {
-                    id: allList
-                    model: view.launcher.allAppsModel
-                    keyNavigationEnabled: true
-                    section.property: "display"
-                    section.criteria: ViewSection.FirstCharacter
-                    section.delegate: PlasmaExtras.Heading {
-                        required property string section
-                        level: 5
-                        text: section.toUpperCase()
-                        color: Kirigami.Theme.highlightColor
-                        leftPadding: Kirigami.Units.smallSpacing
-                        topPadding: Kirigami.Units.smallSpacing
-                    }
-                    delegate: AppRow {
-                        width: allList.width
-                        isCurrent: ListView.isCurrentItem && allList.activeFocus
-                        onActivated: view.launch(allList.model, index)
-                        onContextRequested: pinMenu.show(this, model.favoriteId, false)
-                    }
-                    Keys.onReturnPressed: view.launch(model, currentIndex)
-                }
-            }
-
-            // 2: Servers
-            PlasmaComponents3.ScrollView {
-                ListView {
-                    id: serverList
-                    model: view.groupedServers
-                    spacing: Kirigami.Units.smallSpacing
-                    delegate: ColumnLayout {
-                        id: entry
-                        required property var modelData
-                        readonly property var srv: modelData.server
-                        width: serverList.width
-                        spacing: Kirigami.Units.smallSpacing
-                        PlasmaExtras.Heading {
-                            visible: entry.modelData.heading !== ""
+            // 1: All apps, A–Z (built the first time it's needed)
+            Loader {
+                id: allLoader
+                active: view.allOpened
+                sourceComponent: Component {
+                PlasmaComponents3.ScrollView {
+                    property alias list: allList
+                    ListView {
+                        id: allList
+                        model: view.launcher.allAppsModel
+                        keyNavigationEnabled: true
+                        section.property: "display"
+                        section.criteria: ViewSection.FirstCharacter
+                        section.delegate: PlasmaExtras.Heading {
+                            required property string section
                             level: 5
-                            text: entry.modelData.heading.toUpperCase()
+                            text: section.toUpperCase()
                             color: Kirigami.Theme.highlightColor
                             leftPadding: Kirigami.Units.smallSpacing
                             topPadding: Kirigami.Units.smallSpacing
                         }
-                        ServerRow {
-                            Layout.fillWidth: true
-                            server: entry.srv
-                            isService: entry.srv.type === "service"
-                            // Discovered services are only listed while running.
-                            online: entry.srv.discovered === true || view.serverOnline[entry.srv.host] === true
-                            checked: entry.srv.discovered === true || view.serverOnline[entry.srv.host] !== undefined
-                            canWake: view.macPattern.test(entry.srv.mac || "")
-                            canShutdown: entry.srv.type !== "service" && entry.srv.shutdown !== false
-                            note: view.serverNotes[entry.srv.host] ? view.serverNotes[entry.srv.host].text : ""
-                            noteIsError: view.serverNotes[entry.srv.host] ? view.serverNotes[entry.srv.host].error : false
-                            onOpenWebUi: view.openWebUi(entry.srv)
-                            onOpenSsh: view.sshTo(entry.srv)
-                            onWake: view.wake(entry.srv)
-                            onShutdown: view.shutdown(entry.srv)
+                        delegate: AppRow {
+                            width: allList.width
+                            isCurrent: ListView.isCurrentItem && allList.activeFocus
+                            onActivated: view.launch(allList.model, index)
+                            onContextRequested: pinMenu.show(this, model.favoriteId, false)
                         }
+                        Keys.onReturnPressed: view.launch(model, currentIndex)
                     }
-                    // Shown instead of the list until servers.json has at least one entry.
-                    PlasmaExtras.PlaceholderMessage {
-                        anchors.centerIn: parent
-                        width: parent.width - Kirigami.Units.gridUnit * 4
-                        visible: view.servers.length === 0 && view.discovered.length === 0
-                        iconName: "network-server-symbolic"
-                        text: i18n("No servers are available")
-                        explanation: i18n("Add your servers to ~/.config/afterglow/servers.json")
-                    }
-                    footer: ColumnLayout {
-                        width: serverList.width
-                        visible: view.servers.length > 0
-                        spacing: Kirigami.Units.smallSpacing
-                        // Nodes that couldn't be asked for their services (offline nodes are skipped quietly).
-                        Repeater {
-                            model: view.discoveryErrors.filter(e => !/No route|timed out|Connection refused|Connection timed out/.test(e.error))
-                            delegate: PlasmaComponents3.Label {
-                                required property var modelData
-                                Layout.fillWidth: true
-                                Layout.topMargin: Kirigami.Units.smallSpacing
-                                text: i18n("Couldn't list services on %1: %2", modelData.name, modelData.error)
-                                color: Kirigami.Theme.neutralTextColor
-                                font: Kirigami.Theme.smallFont
-                                wrapMode: Text.Wrap
-                            }
-                        }
-                        PlasmaComponents3.Label {
-                            Layout.fillWidth: true
-                            topPadding: Kirigami.Units.largeSpacing
-                            horizontalAlignment: Text.AlignHCenter
-                            opacity: 0.6
-                            font: Kirigami.Theme.smallFont
-                            text: view.discovering ? i18n("Looking for services on your nodes…")
-                                                   : i18n("Status refreshes every 15 s · edit ~/.config/afterglow/servers.json")
-                        }
-                    }
+                }
+
                 }
             }
 
-            // 3: Search results
-            PlasmaComponents3.ScrollView {
-                ListView {
-                    id: searchList
-                    model: view.searchResults
-                    keyNavigationEnabled: true
-                    delegate: AppRow {
-                        width: searchList.width
-                        isCurrent: ListView.isCurrentItem && (searchList.activeFocus || index === 0)
-                        onActivated: view.launch(searchList.model, index)
-                        onContextRequested: pinMenu.show(this, model.favoriteId, false)
+            // 2: Servers (built the first time it's needed)
+            Loader {
+                id: serversLoader
+                active: view.serversOpened
+                sourceComponent: Component {
+                PlasmaComponents3.ScrollView {
+                    property alias list: serverList
+                    ListView {
+                        id: serverList
+                        model: view.groupedServers
+                        spacing: Kirigami.Units.smallSpacing
+                        delegate: ColumnLayout {
+                            id: entry
+                            required property var modelData
+                            readonly property var srv: modelData.server
+                            width: serverList.width
+                            spacing: Kirigami.Units.smallSpacing
+                            PlasmaExtras.Heading {
+                                visible: entry.modelData.heading !== ""
+                                level: 5
+                                text: entry.modelData.heading.toUpperCase()
+                                color: Kirigami.Theme.highlightColor
+                                leftPadding: Kirigami.Units.smallSpacing
+                                topPadding: Kirigami.Units.smallSpacing
+                            }
+                            ServerRow {
+                                Layout.fillWidth: true
+                                server: entry.srv
+                                isService: entry.srv.type === "service"
+                                // Discovered services are only listed while running.
+                                online: entry.srv.discovered === true || view.serverOnline[entry.srv.host] === true
+                                checked: entry.srv.discovered === true || view.serverOnline[entry.srv.host] !== undefined
+                                canWake: view.macPattern.test(entry.srv.mac || "")
+                                canShutdown: entry.srv.type !== "service" && entry.srv.shutdown !== false
+                                note: view.serverNotes[entry.srv.host] ? view.serverNotes[entry.srv.host].text : ""
+                                noteIsError: view.serverNotes[entry.srv.host] ? view.serverNotes[entry.srv.host].error : false
+                                onOpenWebUi: view.openWebUi(entry.srv)
+                                onOpenSsh: view.sshTo(entry.srv)
+                                onWake: view.wake(entry.srv)
+                                onShutdown: view.shutdown(entry.srv)
+                            }
+                        }
+                        // Shown instead of the list until servers.json has at least one entry.
+                        PlasmaExtras.PlaceholderMessage {
+                            anchors.centerIn: parent
+                            width: parent.width - Kirigami.Units.gridUnit * 4
+                            visible: view.servers.length === 0 && view.discovered.length === 0
+                            iconName: "network-server-symbolic"
+                            text: i18n("No servers are available")
+                            explanation: i18n("Add your servers to ~/.config/afterglow/servers.json")
+                        }
+                        footer: ColumnLayout {
+                            width: serverList.width
+                            visible: view.servers.length > 0
+                            spacing: Kirigami.Units.smallSpacing
+                            // Nodes that couldn't be asked for their services (offline nodes are skipped quietly).
+                            Repeater {
+                                model: view.discoveryErrors.filter(e => !/No route|timed out|Connection refused|Connection timed out/.test(e.error))
+                                delegate: PlasmaComponents3.Label {
+                                    required property var modelData
+                                    Layout.fillWidth: true
+                                    Layout.topMargin: Kirigami.Units.smallSpacing
+                                    text: i18n("Couldn't list services on %1: %2", modelData.name, modelData.error)
+                                    color: Kirigami.Theme.neutralTextColor
+                                    font: Kirigami.Theme.smallFont
+                                    wrapMode: Text.Wrap
+                                }
+                            }
+                            PlasmaComponents3.Label {
+                                Layout.fillWidth: true
+                                topPadding: Kirigami.Units.largeSpacing
+                                horizontalAlignment: Text.AlignHCenter
+                                opacity: 0.6
+                                font: Kirigami.Theme.smallFont
+                                text: view.discovering ? i18n("Looking for services on your nodes…")
+                                                       : i18n("Status refreshes every 15 s · edit ~/.config/afterglow/servers.json")
+                            }
+                        }
                     }
-                    Keys.onReturnPressed: view.launch(model, currentIndex)
-                    PlasmaExtras.PlaceholderMessage {
-                        anchors.centerIn: parent
-                        width: parent.width - Kirigami.Units.gridUnit * 4
-                        visible: searchList.count === 0 && !view.launcher.runnerModel.querying
-                        iconName: "edit-find"
-                        text: i18n("No results")
+                }
+                }
+            }
+
+            // 3: Search results (built the first time it's needed)
+            Loader {
+                id: searchLoader
+                active: view.searchOpened
+                sourceComponent: Component {
+                PlasmaComponents3.ScrollView {
+                    property alias list: searchList
+                    ListView {
+                        id: searchList
+                        model: view.searchResults
+                        keyNavigationEnabled: true
+                        delegate: AppRow {
+                            width: searchList.width
+                            isCurrent: ListView.isCurrentItem && (searchList.activeFocus || index === 0)
+                            onActivated: view.launch(searchList.model, index)
+                            onContextRequested: pinMenu.show(this, model.favoriteId, false)
+                        }
+                        Keys.onReturnPressed: view.launch(model, currentIndex)
+                        PlasmaExtras.PlaceholderMessage {
+                            anchors.centerIn: parent
+                            width: parent.width - Kirigami.Units.gridUnit * 4
+                            visible: searchList.count === 0 && !view.launcher.runnerModel.querying
+                            iconName: "edit-find"
+                            text: i18n("No results")
+                        }
                     }
+                }
                 }
             }
         }
@@ -711,8 +798,8 @@ Item {
                             radius: height / 2
                             gradient: Gradient {
                                 orientation: Gradient.Horizontal
-                                GradientStop { position: 0; color: shutDown.containsMouse ? "#9b72ff" : "#7c4dea" }
-                                GradientStop { position: 1; color: shutDown.containsMouse ? "#e160f5" : "#b13fd0" }
+                                GradientStop { position: 0; color: shutDown.containsMouse ? "#e160f5" : "#b13fd0" }
+                                GradientStop { position: 1; color: shutDown.containsMouse ? "#ea580c" : "#c2410c" }
                             }
                         }
                         RowLayout {
@@ -732,6 +819,7 @@ Item {
                 }
             }
         }
+    }
     }
 
     // Right-click menu: pin / unpin, in Start and on the taskbar

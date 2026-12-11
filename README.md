@@ -35,7 +35,7 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
 - **Window glow:** every window lights up into place when it opens and closes in a burst of light;
   every window gets rounded corners and a violet-to-magenta outline (Brave, Discord and Steam included),
   and the active KDE window a violet glow
-- **Desktop:** Afterglow Neon theme, Horizon taskbar (a bar along the top with Start and Search on the left and status on the right, its bottom edge a violet-to-ember sunset line; apps on a floating island at the bottom that slips away when a window or game touches it), custom Start menu with a Servers tab (right-click an app to pin it to Start or the taskbar)
+- **Desktop:** Afterglow Neon theme, Horizon taskbar (a bar along the top with Start and Search on the left and status on the right, its bottom edge a violet-to-ember sunset line; apps on a floating island at the bottom that slips away when a window or game touches it), the "Ember Drop" Start menu (it pours down from the glow in the middle of the horizon: your last game big with a Play button and the two before it, pinned apps, and All apps and Servers one click away; right-click an app to pin it to Start or the taskbar)
   (`~/.config/afterglow/servers.json`: status, web UI, SSH, wake and shut down), Quick Settings
   (Wi-Fi, Bluetooth, sound output, Do Not Disturb, Night Light, mic mute, performance mode, refresh rate;
   notifications stay quiet in full-screen games, and a mic shows on the taskbar while an app uses it)

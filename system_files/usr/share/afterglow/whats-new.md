@@ -5,6 +5,9 @@
 # short, plain-language highlights; releases in between the old and the new version
 # are all shown. A rebuild that keeps the version number needs no new section.
 
+## 27.02.13
+- A new Start menu, Ember Drop: it pours down from the glow in the middle of the horizon line. The game you played last sits on top, big, with a Play button, next to the two before it, and your pinned apps are right below. All apps and Servers are one click away, and the menu opens faster because they only load when you open them.
+
 ## 27.02.12
 - The living wallpaper really moves now: its glow breathes and drifts, sparks rise across the screen, and you can bring any Afterglow wallpaper to life. Right-click the desktop, pick Configure Desktop and Wallpaper, and choose a scene.
 
