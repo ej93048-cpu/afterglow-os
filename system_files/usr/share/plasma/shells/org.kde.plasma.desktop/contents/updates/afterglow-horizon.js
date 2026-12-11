@@ -108,7 +108,7 @@ panels().forEach(function (home) {
     home.location = "top";
     home.alignment = "center";
     home.lengthMode = "fill";
-    home.height = 2 * Math.ceil(gridUnit * 2.4 / 2);
+    home.height = Math.max(44, 2 * Math.ceil(gridUnit * 2.4 / 2));
     home.floating = false;
     home.hiding = "none";
 

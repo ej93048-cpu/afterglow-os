@@ -181,8 +181,12 @@ PlasmoidItem {
                 height: width
                 x: (orb.width - width) / 2
                 y: (above - height) / 2 + orb.height * 0.04
-                source: Plasmoid.icon
-                isMask: true
+                // The Afterglow logo is a full-colour rounded square, which tinting turns
+                // into a plain white block, so the Orb uses the bare "A" (images/orb-mark.svg)
+                // unless someone picked their own Start icon.
+                readonly property bool own: !!Plasmoid.configuration.icon && Plasmoid.configuration.icon !== "afterglow-logo"
+                source: own ? Plasmoid.icon : Qt.resolvedUrl("../images/orb-mark.svg")
+                isMask: !own
                 color: root.expanded ? "#1a0b2e" : "white"
             }
         }
