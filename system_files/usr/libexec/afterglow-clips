@@ -1,0 +1,207 @@
+#!/usr/bin/python3
+"""Afterglow Clips: press Meta+Alt+G to save the last 30 seconds of what's on screen.
+
+gpu-screen-recorder keeps a short replay buffer in memory while you're signed in to the
+desktop. It records with the graphics card's own video encoder and grabs the screen
+straight from the display (no copies through the CPU), so games lose next to no frames;
+the buffer costs about 150 MB of memory. Nothing touches the disk until you save.
+
+    afterglow-clips run              the replay buffer (afterglow-clips.service runs this)
+    afterglow-clips should-run       exit 0 if the buffer should run (the service checks)
+    afterglow-clips save             save the buffer now (the Meta+Alt+G shortcut)
+    afterglow-clips on|off           start or stop keeping the buffer (remembered)
+    afterglow-clips open <file>      play a saved clip (or show it in Dolphin)
+    afterglow-clips <file> <type>    gpu-screen-recorder calls this after saving a clip
+
+What the "Clip saved" pill shows comes from $XDG_RUNTIME_DIR/afterglow-clips.json:
+    {"id": 1765472000123, "state": "saving"|"saved"|"failed"|"off"|"missing",
+     "path": "/home/me/Videos/Clips/Replay_2026-12-11_17-40-12.mp4"}
+
+Settings (all optional) in ~/.config/afterglow/clips.json:
+    {"enabled": true, "seconds": 30, "folder": "~/Videos/Clips", "screen": "auto",
+     "audio": true}
+"screen" is "auto" (the primary screen) or a connector name such as "DP-1".
+"""
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+SERVICE = "afterglow-clips.service"
+RECORDER = "gpu-screen-recorder"
+DEFAULTS = {"enabled": True, "seconds": 30, "folder": "~/Videos/Clips",
+            "screen": "auto", "audio": True}
+FPS = 60
+BITRATE_KBPS = 40000       # constant bitrate keeps the in-memory buffer a fixed size
+CLIP_TYPES = ("replay", "regular")
+
+
+def config_dir():
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "afterglow"
+
+
+def state_file():
+    run = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    return Path(run) / "afterglow-clips.json"
+
+
+def load_config():
+    conf = dict(DEFAULTS)
+    try:
+        user = json.loads((config_dir() / "clips.json").read_text())
+        if isinstance(user, dict):
+            conf.update({k: v for k, v in user.items() if k in DEFAULTS})
+    except (OSError, ValueError):
+        pass
+    try:
+        conf["seconds"] = max(5, min(300, int(conf["seconds"])))
+    except (TypeError, ValueError):
+        conf["seconds"] = DEFAULTS["seconds"]
+    return conf
+
+
+def save_config(conf):
+    d = config_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    path = d / "clips.json"
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(conf, indent=2) + "\n")
+    tmp.replace(path)
+
+
+def write_state(state, path=""):
+    f = state_file()
+    tmp = f.with_name(f.name + ".tmp")
+    tmp.write_text(json.dumps({"id": int(time.time() * 1000), "state": state, "path": path}))
+    tmp.replace(f)
+
+
+def clips_folder(conf):
+    return Path(os.path.expanduser(str(conf["folder"])))
+
+
+def primary_screen():
+    """Connector name of the primary screen (KDE's priority 1), or "screen" (the first)."""
+    try:
+        out = subprocess.run(["kscreen-doctor", "-j"], capture_output=True, text=True,
+                             timeout=5).stdout
+        outputs = json.loads(out).get("outputs", [])
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return "screen"
+    live = [o for o in outputs if o.get("enabled") and o.get("connected") and o.get("name")]
+    live.sort(key=lambda o: o.get("priority") or 99)
+    return live[0]["name"] if live else "screen"
+
+
+def recorder_command(conf, screen):
+    cmd = [RECORDER,
+           "-w", screen,
+           "-c", "mp4",
+           "-f", str(FPS),
+           "-r", str(conf["seconds"]),
+           "-replay-storage", "ram",
+           "-bm", "cbr", "-q", str(BITRATE_KBPS),
+           "-o", str(clips_folder(conf)),
+           "-sc", "/usr/libexec/afterglow-clips"]
+    if conf.get("audio"):
+        cmd += ["-a", "default_output"]     # game sound, not the microphone
+    return cmd
+
+
+def should_run(env=None, conf=None):
+    env = os.environ if env is None else env
+    conf = load_config() if conf is None else conf
+    if not conf.get("enabled") or shutil.which(RECORDER) is None:
+        return False
+    # Desktop only: Game Mode (Steam's gamescope session) has Steam's own recording.
+    return "KDE" in env.get("XDG_CURRENT_DESKTOP", "").split(":")
+
+
+def systemctl(*args):
+    return subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True)
+
+
+def cmd_run():
+    conf = load_config()
+    clips_folder(conf).mkdir(parents=True, exist_ok=True)
+    screen = conf["screen"] if conf["screen"] != "auto" else primary_screen()
+    os.execvp(RECORDER, recorder_command(conf, screen))
+
+
+def cmd_save():
+    if shutil.which(RECORDER) is None:
+        write_state("missing")
+        return 1
+    if systemctl("is-active", "--quiet", SERVICE).returncode != 0:
+        write_state("off")
+        return 1
+    write_state("saving")
+    r = systemctl("kill", "--kill-whom=main", f"--signal={int(signal.SIGUSR1)}", SERVICE)
+    if r.returncode != 0:
+        write_state("failed")
+        return 1
+    return 0
+
+
+def cmd_saved(path, kind):
+    """gpu-screen-recorder saved a clip: tell the pill, play the camera sound."""
+    if kind not in CLIP_TYPES:
+        return 0
+    write_state("saved", path)
+    sound = Path("/usr/share/sounds/afterglow/stereo/screen-capture.oga")
+    if sound.exists() and shutil.which("pw-play"):
+        subprocess.Popen(["pw-play", "--media-role", "Notification", str(sound)],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return 0
+
+
+def cmd_switch(on):
+    conf = load_config()
+    conf["enabled"] = on
+    save_config(conf)
+    if on:
+        r = systemctl("start", SERVICE)
+        return r.returncode
+    systemctl("stop", SERVICE)
+    return 0
+
+
+def cmd_open(path):
+    p = Path(path)
+    if not p.is_file():
+        return 1
+    player = subprocess.run(["xdg-mime", "query", "default", "video/mp4"],
+                            capture_output=True, text=True).stdout.strip()
+    cmd = ["xdg-open", str(p)] if player else ["dolphin", "--select", str(p)]
+    subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
+    return 0
+
+
+def main(argv):
+    if len(argv) == 2 and argv[0].startswith("/") and argv[1] in CLIP_TYPES + ("screenshot",):
+        return cmd_saved(argv[0], argv[1])
+    if not argv:
+        print(__doc__.strip())
+        return 2
+    cmd, rest = argv[0], argv[1:]
+    if cmd == "run":
+        return cmd_run()
+    if cmd == "should-run":
+        return 0 if should_run() else 1
+    if cmd == "save":
+        return cmd_save()
+    if cmd in ("on", "off"):
+        return cmd_switch(cmd == "on")
+    if cmd == "open" and len(rest) == 1:
+        return cmd_open(rest[0])
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

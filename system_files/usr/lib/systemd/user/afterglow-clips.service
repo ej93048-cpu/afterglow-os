@@ -1,0 +1,20 @@
+[Unit]
+Description=Afterglow Clips: keep the last 30 seconds on screen, ready to save with Meta+Alt+G
+PartOf=graphical-session.target
+After=graphical-session.target plasma-workspace.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+# Off in Afterglow Clips' settings, in Game Mode, or without gpu-screen-recorder: skipped.
+ExecCondition=/usr/libexec/afterglow-clips should-run
+ExecStart=/usr/libexec/afterglow-clips run
+# SIGINT stops gpu-screen-recorder cleanly (it saves nothing on the way out).
+KillSignal=SIGINT
+Restart=on-failure
+RestartSec=10
+# Below games for the CPU; the encoding itself happens on the graphics card.
+Nice=5
+
+[Install]
+WantedBy=graphical-session.target
