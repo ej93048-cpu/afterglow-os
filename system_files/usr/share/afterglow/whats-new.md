@@ -5,6 +5,9 @@
 # short, plain-language highlights; releases in between the old and the new version
 # are all shown. A rebuild that keeps the version number needs no new section.
 
+## 27.02.6
+- Night Light and Mute mic in Quick Settings. While an app like Discord uses your microphone, a mic shows on the taskbar: click it to mute or unmute.
+
 ## 27.02.5
 - Download and file-copy pop-ups now sit fully on screen in the bottom-right corner, above the taskbar, instead of hanging off the edge.
 

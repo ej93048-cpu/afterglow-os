@@ -6,6 +6,11 @@
     afterglow-quicksettings bluetooth on|off
     afterglow-quicksettings volume <0-150>
     afterglow-quicksettings mute
+    afterglow-quicksettings mic-mute               mute or unmute the microphone (toggle)
+    afterglow-quicksettings mic                    JSON: microphone muted, and which apps use it
+                                                   now (polled often for the taskbar indicator)
+    afterglow-quicksettings nightlight on|off      Night Light (warmer screen colours; on = until
+                                                   switched off)
     afterglow-quicksettings output <node-id>       play sound through this output (speakers,
                                                    headset, HDMI...)
     afterglow-quicksettings dnd on|off             Do Not Disturb (on = until switched off)
@@ -77,15 +82,19 @@ def volume():
     return {"available": bool(m), "level": round(float(m.group(1)) * 100) if m else 0, "muted": "MUTED" in out}
 
 
+def pw_dump():
+    code, out = run(["pw-dump"], timeout=6)
+    try:
+        return json.loads(out)
+    except ValueError:
+        return []
+
+
 def audio_outputs(dump=None):
     """Every sound output (speakers, headset, HDMI screen, Bluetooth...) and which one
     plays sound now. `dump` is `pw-dump`'s JSON (for tests)."""
     if dump is None:
-        code, out = run(["pw-dump"], timeout=6)
-        try:
-            dump = json.loads(out)
-        except ValueError:
-            return []
+        dump = pw_dump()
     default = ""
     for obj in dump:
         if obj.get("type") == "PipeWire:Interface:Metadata" and \
@@ -124,6 +133,46 @@ def audio_outputs(dump=None):
         result.append({"id": str(obj.get("id")), "label": desc, "icon": icon, "default": name == default})
     result.sort(key=lambda o: o["label"].lower())
     return result
+
+
+def mic(dump=None, vol=None):
+    """The microphone: is there one, is it muted, and which apps are recording from it
+    right now (e.g. Discord in a voice channel). `dump` is `pw-dump`'s JSON and `vol`
+    `wpctl get-volume`'s output (for tests)."""
+    if vol is None:
+        code, vol = run(["wpctl", "get-volume", "@DEFAULT_AUDIO_SOURCE@"])
+    available = bool(re.search(r"Volume:\s*[\d.]+", vol or ""))
+    if dump is None:
+        dump = pw_dump()
+    nodes = {o.get("id"): o for o in dump if o.get("type") == "PipeWire:Interface:Node"}
+
+    def props(o):
+        return (o.get("info") or {}).get("props") or {}
+
+    # Real inputs only: a sink's "monitor" (what you hear) is part of the sink node,
+    # so recording the desktop's sound doesn't count as using the microphone.
+    sources = {nid for nid, o in nodes.items()
+               if str(props(o).get("media.class", "")).startswith("Audio/Source")}
+    recording = set()
+    for o in dump:
+        if o.get("type") != "PipeWire:Interface:Link":
+            continue
+        info = o.get("info") or {}
+        src, dst = info.get("output-node-id"), info.get("input-node-id")
+        if src in sources and dst in nodes:
+            recording.add(dst)
+    apps = []
+    for nid in sorted(recording, key=str):
+        o = nodes[nid]
+        p = props(o)
+        if p.get("media.class") != "Stream/Input/Audio" or (o.get("info") or {}).get("state") != "running":
+            continue                         # paused, or not an app (e.g. a loopback)
+        if p.get("stream.monitor") in (True, "true") or p.get("stream.capture.sink") in (True, "true"):
+            continue                         # level meters, desktop-sound capture
+        name = p.get("application.name") or p.get("application.process.binary") or p.get("node.description") or ""
+        if name and name not in apps:
+            apps.append(name)
+    return {"available": available, "muted": "MUTED" in (vol or ""), "inUse": apps}
 
 
 def set_output(node_id):
@@ -177,6 +226,50 @@ def dnd_until(now=None):
 def set_dnd(on):
     base = ["kwriteconfig6", "--notify", "--file", "plasmanotifyrc", "--group", "DoNotDisturb", "--key", "Until"]
     run(base + ([dnd_until()] if on else ["--delete"]))
+
+
+# Night Light is KWin's: its settings live in kwinrc [NightColor], so Plasma's own
+# Night Light settings page shows the same thing. "On" from Quick Settings means on
+# all the time (Mode=Constant) until it is switched off again; a schedule set up in
+# System Settings shows as "Scheduled".
+NIGHTLIGHT_DBUS = ["busctl", "--user", "--json=short", "get-property", "org.kde.KWin",
+                   "/org/kde/KWin/NightLight", "org.kde.KWin.NightLight"]
+
+
+def night_light(active=None, mode=None, props=None):
+    """{"available", "on": switched on, "constant": on all the time (not on a schedule),
+    "warm": the screen is warmer right now}. `props` is KWin's NightLight D-Bus
+    properties (for tests)."""
+    if active is None:
+        code, active = run(["kreadconfig6", "--file", "kwinrc", "--group", "NightColor",
+                            "--key", "Active", "--default", "false"])
+    if mode is None:
+        code, mode = run(["kreadconfig6", "--file", "kwinrc", "--group", "NightColor",
+                          "--key", "Mode", "--default", "DarkLight"])
+    on = active.strip().lower() == "true"
+    constant = on and mode.strip() == "Constant"
+    if props is None:
+        props = {}
+        for name in ("available", "running", "daylight"):
+            code, out = run(NIGHTLIGHT_DBUS + [name])
+            try:
+                props[name] = bool(json.loads(out)["data"])
+            except (ValueError, KeyError, TypeError):
+                pass
+    # running: switched on and not paused; daylight: a schedule's daytime
+    running = props.get("running", on)
+    warm = on and running and (constant or not props.get("daylight", False))
+    return {"available": props.get("available", True), "on": on, "constant": constant, "warm": warm}
+
+
+def set_night_light(on):
+    base = ["kwriteconfig6", "--notify", "--file", "kwinrc", "--group", "NightColor"]
+    if on:
+        run(base + ["--key", "Mode", "Constant"])
+    run(base + ["--key", "Active", "true" if on else "false"])
+    # --notify is enough for KWin's config watcher; reconfigure in case it isn't
+    run(["dbus-send", "--session", "--type=method_call", "--dest=org.kde.KWin",
+         "/KWin", "org.kde.KWin.reconfigure"])
 
 
 def profile():
@@ -429,8 +522,10 @@ def battery():
 
 
 def status():
+    dump = pw_dump()
     print(json.dumps({"wifi": wifi(), "bluetooth": bluetooth(), "volume": volume(),
-                      "outputs": audio_outputs(), "dnd": dnd(),
+                      "outputs": audio_outputs(dump), "dnd": dnd(), "mic": mic(dump),
+                      "nightlight": night_light(),
                       "profile": profile(), "displays": displays(), "battery": battery()}))
 
 
@@ -450,6 +545,12 @@ def main():
         run(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f"{level / 100:.2f}"])
     elif a[0] == "mute":
         run(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"])
+    elif a[0] == "mic-mute":
+        run(["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "toggle"])
+    elif a[0] == "mic":
+        print(json.dumps(mic()))
+    elif a[0] == "nightlight" and a[1:] in (["on"], ["off"]):
+        set_night_light(a[1] == "on")
     elif a[0] == "output" and len(a) == 2:
         sys.exit(0 if set_output(a[1]) else 1)
     elif a[0] == "dnd" and a[1:] in (["on"], ["off"]):

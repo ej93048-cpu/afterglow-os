@@ -1,5 +1,5 @@
-"""Tests for the Quick Settings back end: sound outputs, Do Not Disturb and the
-"best screen settings" offered by Afterglow Welcome.
+"""Tests for the Quick Settings back end: sound outputs, the microphone, Night Light,
+Do Not Disturb and the "best screen settings" offered by Afterglow Welcome.
 
     python3 -m unittest tests/test_quicksettings.py
 """
@@ -64,6 +64,77 @@ class AudioOutputsTest(unittest.TestCase):
 
     def test_empty(self):
         self.assertEqual(qs.audio_outputs([]), [])
+
+
+def stream(nid, app, state="running", **extra):
+    n = node(nid, "stream." + app, app, cls="Stream/Input/Audio", **{"application.name": app, **extra})
+    n["info"]["state"] = state
+    return n
+
+
+def link(src, dst):
+    return {"id": 900 + dst, "type": "PipeWire:Interface:Link",
+            "info": {"output-node-id": src, "input-node-id": dst, "state": "active"}}
+
+
+VOL_LIVE = "Volume: 1.00\n"
+VOL_MUTED = "Volume: 1.00 [MUTED]\n"
+
+
+class MicTest(unittest.TestCase):
+    def test_nobody_listening(self):
+        self.assertEqual(qs.mic(DUMP, VOL_LIVE), {"available": True, "muted": False, "inUse": []})
+
+    def test_discord_in_a_call(self):
+        dump = DUMP + [stream(70, "Discord"), link(60, 70)]
+        m = qs.mic(dump, VOL_MUTED)
+        self.assertEqual(m["inUse"], ["Discord"])
+        self.assertTrue(m["muted"])
+
+    def test_paused_stream_not_counted(self):
+        dump = DUMP + [stream(70, "Discord", state="idle"), link(60, 70)]
+        self.assertEqual(qs.mic(dump, VOL_LIVE)["inUse"], [])
+
+    def test_recording_desktop_sound_not_counted(self):
+        # OBS capturing what you hear: linked from a sink (its monitor), not a source
+        dump = DUMP + [stream(71, "OBS"), link(51, 71),
+                       stream(72, "Volume meter", **{"stream.monitor": "true"}), link(60, 72)]
+        self.assertEqual(qs.mic(dump, VOL_LIVE)["inUse"], [])
+
+    def test_each_app_once(self):
+        dump = DUMP + [stream(70, "Discord"), link(60, 70), stream(73, "Discord"), link(60, 73),
+                       stream(74, "Firefox"), link(60, 74)]
+        self.assertEqual(qs.mic(dump, VOL_LIVE)["inUse"], ["Discord", "Firefox"])
+
+    def test_no_microphone(self):
+        self.assertFalse(qs.mic([], "")["available"])
+
+
+class NightLightTest(unittest.TestCase):
+    def test_off(self):
+        n = qs.night_light("false\n", "DarkLight\n", {"available": True, "running": False, "daylight": True})
+        self.assertEqual(n, {"available": True, "on": False, "constant": False, "warm": False})
+
+    def test_on_from_quick_settings(self):
+        n = qs.night_light("true\n", "Constant\n", {"available": True, "running": True, "daylight": False})
+        self.assertTrue(n["on"] and n["constant"] and n["warm"])
+
+    def test_scheduled_daytime(self):
+        n = qs.night_light("true\n", "DarkLight\n", {"available": True, "running": True, "daylight": True})
+        self.assertTrue(n["on"])
+        self.assertFalse(n["constant"] or n["warm"])
+
+    def test_scheduled_night(self):
+        n = qs.night_light("true\n", "DarkLight\n", {"available": True, "running": True, "daylight": False})
+        self.assertTrue(n["warm"])
+
+    def test_paused(self):
+        n = qs.night_light("true\n", "Constant\n", {"running": False})
+        self.assertFalse(n["warm"])
+
+    def test_kwin_not_answering(self):
+        n = qs.night_light("true\n", "Constant\n", {})
+        self.assertEqual(n, {"available": True, "on": True, "constant": True, "warm": True})
 
 
 class DoNotDisturbTest(unittest.TestCase):
