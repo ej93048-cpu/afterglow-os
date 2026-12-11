@@ -1,0 +1,42 @@
+#!/usr/bin/bash
+# Performance power profile while a game runs:  afterglow-gamemode-power start|end
+#
+# GameMode runs `start` when the first game starts and `end` when the last one quits
+# (see /etc/gamemode.ini). The profile goes through the same power-profiles service as
+# Quick Settings, so Quick Settings shows Performance while you play.
+#
+# `end` puts back the profile you had before, unless you changed it yourself in the
+# meantime (then your choice stays). PCs without a Performance profile are left alone.
+set -u
+
+OBJ=(net.hadess.PowerProfiles /net/hadess/PowerProfiles net.hadess.PowerProfiles)
+saved="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/afterglow-gamemode-profile"
+
+current() {
+    busctl --system get-property "${OBJ[@]}" ActiveProfile 2>/dev/null \
+        | sed -n 's/^s "\(.*\)"$/\1/p'
+}
+
+set_profile() {
+    busctl --system set-property "${OBJ[@]}" ActiveProfile s "$1" >/dev/null 2>&1
+}
+
+case "${1:-}" in
+    start)
+        before="$(current)"
+        # No power-profiles service, or already on Performance: nothing to do or undo.
+        [ -n "$before" ] && [ "$before" != performance ] || exit 0
+        if set_profile performance && [ "$(current)" = performance ]; then
+            printf '%s\n' "$before" > "$saved"
+        fi
+        ;;
+    end)
+        [ -f "$saved" ] || exit 0
+        before="$(cat "$saved")"
+        rm -f "$saved"
+        case "$before" in power-saver|balanced) ;; *) exit 0 ;; esac
+        if [ "$(current)" = performance ]; then set_profile "$before"; fi
+        ;;
+    *) echo "usage: afterglow-gamemode-power start|end" >&2; exit 2 ;;
+esac
+exit 0

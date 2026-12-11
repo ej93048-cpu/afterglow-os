@@ -172,6 +172,23 @@ Kirigami.ScrollablePage {
             QQC2.Button { text: "Switch to Game Mode"; icon.name: "input-gaming"; onClicked: backend.switchToGameMode() }
         }
 
+        Kirigami.Heading { text: "Game boost"; level: 4; Layout.topMargin: Kirigami.Units.largeSpacing }
+        SettingRow {
+            id: boostRow
+            property bool copied: false
+            title: "Boost Steam games"
+            description: "While a game runs, Afterglow gives it priority over everything else and switches to "
+                       + "the Performance power profile (GameMode). Lutris and Heroic games get this by "
+                       + "themselves. For a Steam game, open its Properties and put this in Launch Options: "
+                       + "gamemoderun %command%"
+            QQC2.Button {
+                text: boostRow.copied ? "Copied" : "Copy launch option"
+                icon.name: boostRow.copied ? "checkmark" : "edit-copy"
+                onClicked: { backend.copyText("gamemoderun %command%"); boostRow.copied = true; copiedTimer.restart() }
+                Timer { id: copiedTimer; interval: 2500; onTriggered: boostRow.copied = false }
+            }
+        }
+
         Kirigami.Heading { text: "Performance overlay"; level: 4; Layout.topMargin: Kirigami.Units.largeSpacing }
         SettingRow {
             title: "Show FPS and temperatures in games"
