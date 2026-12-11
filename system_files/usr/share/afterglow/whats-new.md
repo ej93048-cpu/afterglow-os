@@ -5,6 +5,9 @@
 # short, plain-language highlights; releases in between the old and the new version
 # are all shown. A rebuild that keeps the version number needs no new section.
 
+## 27.02.9
+- The Horizon taskbar: Start, Search and status move to a bar along the top, edged with a violet-to-ember sunset line, and the Start menu drops from its glowing middle. Your apps float on an island at the bottom that slips away when a window or game touches it; move the pointer to the bottom edge to bring it back.
+
 ## 27.02.8
 - Shut down and Restart now always finish: apps get a few seconds to close, then anything still open, like a frozen game or a window asking to save, is closed for you.
 

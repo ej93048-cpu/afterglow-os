@@ -8,6 +8,11 @@ sliders, ...) falls back to Breeze, which already follows the Afterglow colour s
 
 Look: dark violet-tinted glass, generous rounded corners, a thin violet rim that glows
 slightly, and a soft shadow with a hint of violet. Tweak the STYLE table and re-run.
+
+A taskbar along the top of the screen (the Horizon bar) gets its own "north-" frame:
+the same glass, with its bottom edge drawn as the horizon, a sunset line that runs
+violet to magenta to an ember glow in the middle and back, with light rising off it.
+Plasma picks "north-" pieces for top-edge panels and falls back to the plain ones.
 """
 import base64
 import gzip
@@ -22,6 +27,11 @@ OUT = ROOT / "system_files/usr/share/plasma/desktoptheme/afterglow"
 
 GLASS = (16, 18, 27)          # base surface colour (matches the colour scheme's window bg)
 VIOLET = (139, 92, 246)       # accent
+# The horizon line along the bottom of the Horizon bar, left to right (offset, colour,
+# opacity): the Afterglow logo's colours, brightest in the middle like a sun just set.
+HORIZON = [(0.00, (139, 92, 246), 0.85), (0.30, (192, 38, 211), 0.95),
+           (0.50, (249, 115, 22), 1.00), (0.70, (192, 38, 211), 0.95), (1.00, (139, 92, 246), 0.85)]
+HORIZON_GLOW = [0.32, 0.20, 0.12, 0.07, 0.04, 0.02]   # light rising off the line, row by row
 
 # per surface: corner radius, content margin, rim opacity, shadow size/offset/strength
 STYLE = {
@@ -88,7 +98,12 @@ def ring(cx, cy, dx, dy, r_out, r_in):
     return arc(cx, cy, dx, dy, r_out, True) + " " + back
 
 
-def frame(sheet, prefix, R, fill, alpha, rim, highlight=True):
+def horizon_gradient(gid):
+    stops = "".join(f'<stop offset="{o}" stop-color="{rgb(c)}" stop-opacity="{a}"/>' for o, c, a in HORIZON)
+    return f'<defs><linearGradient id="{gid}" x1="0" y1="0" x2="1" y2="0">{stops}</linearGradient></defs>'
+
+
+def frame(sheet, prefix, R, fill, alpha, rim, highlight=True, horizon=False):
     # Everything here is filled, never stroked: Plasma sizes each piece from its bounding
     # box, and a stroke pokes half a pixel outside it. That made the pieces 1 px too big,
     # which shows up as seams along the edges and gaps next to the corners.
@@ -112,6 +127,16 @@ def frame(sheet, prefix, R, fill, alpha, rim, highlight=True):
     def edge(name, w, h, line):
         def body(ox, oy):
             out = f'<rect {fa} x="{ox}" y="{oy}" width="{w}" height="{h}"/>'
+            if horizon and name == "bottom":
+                # Plasma stretches this piece along the whole bar (hint-stretch-borders),
+                # so the gradient runs from one end of the bar to the other.
+                gid = prefix.replace("-", "") + "horizon"
+                out += horizon_gradient(gid)
+                y = oy + h - 2
+                out += f'<rect fill="url(#{gid})" x="{ox}" y="{y}" width="{w}" height="2"/>'
+                for i, a in enumerate(HORIZON_GLOW):
+                    out += f'<rect fill="url(#{gid})" fill-opacity="{a}" x="{ox}" y="{y - 1 - i}" width="{w}" height="1"/>'
+                return out
             if rim and line:
                 x, y, lw, lh = line(ox, oy)
                 out += f'<rect {rim_fill} x="{x}" y="{y}" width="{lw}" height="{lh}"/>'
@@ -177,13 +202,16 @@ def build(element, variant, alpha):
     st = STYLE[element]
     R, S = st["radius"], st["shadow"]
     sheet = Sheet()
-    frame(sheet, "", R, GLASS, alpha, st["rim"])
-    if alpha < 1:
-        # blur region: same shape, fully opaque
-        frame(sheet, "mask-", R, (0, 0, 0), 1.0, 0, highlight=False)
-    for side in ("top", "bottom", "left", "right"):
-        size = st["margin"]
-        sheet.rect(f"hint-{side}-margin", size, size)
+    # The taskbar also gets the Horizon bar's "north-" frame (for top-edge panels).
+    prefixes = ["", "north-"] if element == "widgets/panel-background" else [""]
+    for pre in prefixes:
+        frame(sheet, pre, R, GLASS, alpha, st["rim"], horizon=pre == "north-")
+        if alpha < 1:
+            # blur region: same shape, fully opaque
+            frame(sheet, "mask-" + pre, R, (0, 0, 0), 1.0, 0, highlight=False)
+        for side in ("top", "bottom", "left", "right"):
+            size = st["margin"]
+            sheet.rect(f"{pre}hint-{side}-margin", size, size)
     # Stretch edges and centre instead of tiling them: tiled 8-px pieces show faint seams
     # (a striped "comb" along the rim). Plasma only stretches if these hints exist.
     sheet.rect("hint-stretch-borders", 1, 1)

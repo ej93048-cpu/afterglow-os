@@ -32,7 +32,7 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
 - **Window glow:** every window lights up into place when it opens and closes in a burst of light;
   every window gets rounded corners and a violet-to-magenta outline (Brave, Discord and Steam included),
   and the active KDE window a violet glow
-- **Desktop:** Afterglow Neon theme, "islands" taskbar (three floating bars: Start and Search on the left, apps in the middle, status on the right), custom Start menu with a Servers tab (right-click an app to pin it to Start or the taskbar)
+- **Desktop:** Afterglow Neon theme, Horizon taskbar (a bar along the top with Start and Search on the left and status on the right, its bottom edge a violet-to-ember sunset line; apps on a floating island at the bottom that slips away when a window or game touches it), custom Start menu with a Servers tab (right-click an app to pin it to Start or the taskbar)
   (`~/.config/afterglow/servers.json`: status, web UI, SSH, wake and shut down), Quick Settings
   (Wi-Fi, Bluetooth, sound output, Do Not Disturb, Night Light, mic mute, performance mode, refresh rate;
   notifications stay quiet in full-screen games, and a mic shows on the taskbar while an app uses it)
@@ -103,7 +103,8 @@ Add a few plain-language highlights for each release to
 8. ~~**27.02 "Charoite"**~~: the islands taskbar (Start and Search, apps, status as three floating
    bars), window glow (rounded corners, violet-to-magenta outline, Afterglow open/close animation)
 9. After 27.02: automatic VM test of every build in CI, ~~a one-click rollback in Afterglow Updates~~
-   (27.02.2), and ~~a desktop Game Mode toggle in Quick Settings~~ (27.01.3)
+   (27.02.2), ~~a desktop Game Mode toggle in Quick Settings~~ (27.01.3), and ~~the Horizon
+   taskbar~~ (27.02.9)
 10. ~~A built-in fix for crackling game audio~~ (26.12.5). ~~Smaller updates~~ (26.12.6: the image is
    split into ~96 layers grouped by package, so an update only downloads the packages that changed;
    the first update after 26.12.6 is still a full download). Also planned:
