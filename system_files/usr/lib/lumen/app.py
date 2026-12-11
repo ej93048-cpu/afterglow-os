@@ -35,7 +35,7 @@ TILES = [
      "keywords": "theme dark light colour color wallpaper icons fonts look"},
     {"key": "games", "name": "Games", "icon": "input-gaming-symbolic", "page": "games",
      "description": "Launchers, Game Mode and the performance overlay",
-     "keywords": "steam heroic proton protonup mangohud overlay fps gamemode controller"},
+     "keywords": "steam heroic proton protonup mangohud overlay fps gamemode gamemoderun boost priority controller"},
     {"key": "updates", "name": "Updates", "icon": "software-update-available-symbolic", "app": "org.afterglow.Updates",
      "description": "Keep Afterglow OS and your apps up to date", "keywords": "upgrade software system flatpak"},
     {"key": "storage", "name": "Storage", "icon": "drive-harddisk-symbolic", "app": "org.afterglow.Storage",
@@ -211,6 +211,9 @@ class Backend(QObject):
 
     @pyqtSlot()
     def switchToGameMode(self): core.switch_to_game_mode()
+
+    @pyqtSlot(str)
+    def copyText(self, text): QGuiApplication.clipboard().setText(text)
 
     @pyqtProperty(bool, notify=changed)
     def mangohud(self): return self._mangohud

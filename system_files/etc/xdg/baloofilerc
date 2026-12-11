@@ -1,0 +1,8 @@
+# Afterglow OS: file search without slowing down games.
+# Search finds files by name everywhere in your home folder; it doesn't read inside
+# them, which used to keep the disk and CPU busy at random moments (in the middle of a
+# game too). Game folders are skipped: thousands of game files nobody searches for.
+# Content search can be turned back on in System Settings > Search > File Search.
+[General]
+only basic indexing=true
+exclude folders[$e]=$HOME/Games/
