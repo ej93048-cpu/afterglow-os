@@ -23,7 +23,7 @@ var bar = new Panel;
 bar.location = "top";
 bar.alignment = "center";
 bar.lengthMode = "fill";
-bar.height = 2 * Math.ceil(gridUnit * 1.9 / 2);
+bar.height = 2 * Math.ceil(gridUnit * 2.4 / 2);   // 44 px at the usual 18 px grid unit
 bar.floating = false;
 bar.hiding = "none";
 
