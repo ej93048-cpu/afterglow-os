@@ -1,4 +1,4 @@
-// Afterglow OS 27.03.1: a taller Horizon bar. 27.03 made it 1.9 grid units (32 px on most
+// Afterglow OS 27.03.2: a taller Horizon bar. 27.03 made it 1.9 grid units (32 px on most
 // screens), which looked cramped next to the Welcome picture, Quick Settings and the clock;
 // it's now 2.4 (44 px). Only a top bar holding the Afterglow Start button and still thinner
 // than that is changed, so a height someone picked by hand that's taller stays as it is.

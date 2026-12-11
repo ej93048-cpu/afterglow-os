@@ -1,13 +1,14 @@
 // Afterglow OS default desktop: wallpaper + the Horizon taskbar.
 //
-//   Welcome Ed  [logo] [ Search ]                                 quick settings  tray  clock
-//   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ the horizon ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//   Welcome Ed                         ( Start )                   quick settings  tray  clock
+//   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ the horizon ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 //
 //                                  ( pinned & open apps )
 //
 // The Horizon bar runs along the top; its bottom edge is a sunset line in the Afterglow
-// colours, brightest in the middle (the Plasma style's "north-" frame draws it), and the
-// Start menu drops from that bright middle. Apps sit on a floating island at the bottom
+// colours, brightest in the middle (the Plasma style's "north-" frame draws it). The Start
+// button sits right on that bright middle, and the Start menu drops from it (typing in the
+// open menu searches, so the bar needs no search box). Apps sit on a floating island at the bottom
 // that slips away when a window or game touches it, and comes back at the screen edge.
 
 var desktopsArray = desktopsForActivity(currentActivity());
@@ -18,7 +19,7 @@ for (var j = 0; j < desktopsArray.length; j++) {
     desk.wallpaperPlugin = "org.afterglow.living";
 }
 
-// ---- The Horizon bar: who's signed in, Start and Search on the left, status on the right
+// ---- The Horizon bar: who's signed in on the left, Start in the middle, status on the right
 var bar = new Panel;
 bar.location = "top";
 bar.alignment = "center";
@@ -28,11 +29,6 @@ bar.floating = false;
 bar.hiding = "none";
 
 bar.addWidget("org.afterglow.welcome");
-var start = bar.addWidget("org.afterglow.launcher");
-start.currentConfigGroup = ["General"];
-start.writeConfig("showSearch", true);
-start.currentConfigGroup = ["Shortcuts"];
-start.writeConfig("global", "Alt+F1");
 
 // Now Playing, controller alerts, downloads and clips take no room on the bar; each
 // shows a glowing pill when there's something to show.
@@ -41,6 +37,14 @@ bar.addWidget("org.afterglow.controllers");
 bar.addWidget("org.afterglow.downloads");
 bar.addWidget("org.afterglow.clips");
 
+// Start between two stretching spacers: Plasma sizes a pair like this so whatever sits
+// between them is centred on the whole bar, right where the horizon glows brightest.
+bar.addWidget("org.kde.plasma.panelspacer");
+var start = bar.addWidget("org.afterglow.launcher");
+start.currentConfigGroup = ["General"];
+start.writeConfig("showSearch", false);
+start.currentConfigGroup = ["Shortcuts"];
+start.writeConfig("global", "Alt+F1");
 bar.addWidget("org.kde.plasma.panelspacer");
 
 if (["ja", "ko", "zh_CN", "zh_TW", "vi", "th", "hi"].indexOf(languageId) != -1) {
