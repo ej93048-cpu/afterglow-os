@@ -4,9 +4,9 @@
 [DoNotDisturb]
 WhenFullscreen=true
 
-# Pop-ups go in the bottom-right corner, above the taskbar. Plasma's default
-# ("near the notification icon") lines a pop-up up with the tray's panel, and the
-# right island is a fit-content panel narrower than a pop-up, so download and
+# Pop-ups go in the bottom-right corner, with the game and download pills. Plasma's
+# default ("near the notification icon") lines a pop-up up with the tray's panel, and
+# on the islands taskbar the right island was narrower than a pop-up, so download and
 # file-copy progress pop-ups hung off the right edge of the screen.
 # Users can still pick another spot in System Settings > Notifications.
 [Notifications]

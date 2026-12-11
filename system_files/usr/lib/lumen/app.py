@@ -35,7 +35,7 @@ TILES = [
      "keywords": "theme dark light colour color wallpaper icons fonts look"},
     {"key": "games", "name": "Games", "icon": "input-gaming-symbolic", "page": "games",
      "description": "Launchers, Game Mode and the performance overlay",
-     "keywords": "steam heroic proton protonup mangohud overlay fps gamemode gamemoderun boost priority controller"},
+     "keywords": "steam heroic proton protondb compatibility rating protonup mangohud overlay fps gamemode gamemoderun boost priority controller"},
     {"key": "updates", "name": "Updates", "icon": "software-update-available-symbolic", "app": "org.afterglow.Updates",
      "description": "Keep Afterglow OS and your apps up to date", "keywords": "upgrade software system flatpak"},
     {"key": "storage", "name": "Storage", "icon": "drive-harddisk-symbolic", "app": "org.afterglow.Storage",
@@ -56,6 +56,7 @@ class Backend(QObject):
     screensChanged = pyqtSignal()
     statusChanged = pyqtSignal()
     revertChanged = pyqtSignal()
+    gamesChanged = pyqtSignal()
     applyFailed = pyqtSignal(str)
     _done = pyqtSignal(object, object)          # (callback, result) from worker threads
 
@@ -69,6 +70,7 @@ class Backend(QObject):
         self._revert = []
         self._seconds = 0
         self._mangohud = core.mangohud_enabled()
+        self._games, self._games_state = [], ""     # "", "loading", "done"
         self._done.connect(lambda cb, r: cb(r))
         self._timer = QTimer(self)
         self._timer.setInterval(1000)
@@ -215,6 +217,33 @@ class Backend(QObject):
     @pyqtSlot(str)
     def copyText(self, text): QGuiApplication.clipboard().setText(text)
 
+    # ProtonDB ratings for installed Steam games (Games > How your games run)
+    @pyqtProperty("QVariantList", notify=gamesChanged)
+    def protonGames(self): return self._games
+
+    @pyqtProperty(str, notify=gamesChanged)
+    def protonState(self): return self._games_state
+
+    @pyqtSlot()
+    def refreshProtonGames(self):
+        """Cached ratings straight away, then fresh ones from ProtonDB."""
+        if self._games_state == "loading":
+            return
+        self._games_state = "loading"
+        self.gamesChanged.emit()
+
+        def cached(games):
+            if games:
+                self._games = games
+                self.gamesChanged.emit()
+            self._bg(core.protondb_library, fresh)
+
+        def fresh(games):
+            self._games = games or self._games
+            self._games_state = "done"
+            self.gamesChanged.emit()
+        self._bg(lambda: core.protondb_library(offline=True), cached)
+
     @pyqtProperty(bool, notify=changed)
     def mangohud(self): return self._mangohud
 
@@ -222,6 +251,7 @@ class Backend(QObject):
     def setMangohud(self, on):
         core.set_mangohud(on)
         self._mangohud = core.mangohud_enabled()
+        self._games, self._games_state = [], ""     # "", "loading", "done"
         self.changed.emit()
 
 

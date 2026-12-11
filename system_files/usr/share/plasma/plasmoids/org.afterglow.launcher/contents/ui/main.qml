@@ -27,8 +27,8 @@ PlasmoidItem {
     hideOnWindowDeactivate: true
 
     // The menu uses Plasma's normal applet popup, but anchored to a marker at the middle
-    // of the bar the Start button is on: centred on a full-width taskbar, just above the
-    // left island on the islands taskbar. The compact button publishes the marker here;
+    // of the bar the Start button is on: on the Horizon bar it drops from the bright middle
+    // of the horizon, and on the islands taskbar it sits just above the left island. The compact button publishes the marker here;
     // FullView hands it to the popup window.
     property Item centreAnchor: null
 

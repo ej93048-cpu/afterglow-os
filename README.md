@@ -35,7 +35,7 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
 - **Window glow:** every window lights up into place when it opens and closes in a burst of light;
   every window gets rounded corners and a violet-to-magenta outline (Brave, Discord and Steam included),
   and the active KDE window a violet glow
-- **Desktop:** Afterglow Neon theme, "islands" taskbar (three floating bars: Start and Search on the left, apps in the middle, status on the right), custom Start menu with a Servers tab (right-click an app to pin it to Start or the taskbar)
+- **Desktop:** Afterglow Neon theme, Horizon taskbar (a bar along the top with Start and Search on the left and status on the right, its bottom edge a violet-to-ember sunset line; apps on a floating island at the bottom that slips away when a window or game touches it), custom Start menu with a Servers tab (right-click an app to pin it to Start or the taskbar)
   (`~/.config/afterglow/servers.json`: status, web UI, SSH, wake and shut down), Quick Settings
   (Wi-Fi, Bluetooth, sound output, Do Not Disturb, Night Light, mic mute, performance mode, refresh rate;
   notifications stay quiet in full-screen games, and a mic shows on the taskbar while an app uses it)
@@ -62,11 +62,16 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
   full-screen games too. gpu-screen-recorder keeps the replay in memory with the graphics card's own
   encoder, so games lose next to no frames; settings in `~/.config/afterglow/clips.json`,
   `afterglow-clips off` stops it
+- **Game compatibility:** every Steam game in Start's "Jump back in" row carries its
+  [ProtonDB](https://www.protondb.com) rating (Platinum, Gold, Silver, Bronze or Borked), and Lumen's
+  Games page lists all your installed Steam games by how well they run on Linux, worst first, each
+  a click away from its ProtonDB reports (`/usr/libexec/afterglow-protondb`; ratings are kept in
+  `~/.cache/afterglow/protondb.json` and re-checked every 3 days, so they show offline too)
 - **Downloads:** a pill at the bottom right while a Steam game downloads or an OS update is on its
   way: cover art, progress, speed and time left, then "Ready to play"
 - **Afterglow Updates:** OS and app updates in one place, with a taskbar icon that appears when
   something is waiting; installed PCs follow the images published by GitHub Actions
-- **Branding:** shows as "Afterglow OS 27.02.7 (Charoite)", imagined by Jones Tech (`ID` and `VERSION_ID` stay Fedora's for compatibility)
+- **Branding:** shows as "Afterglow OS 27.02.10 (Charoite)", imagined by Jones Tech (`ID` and `VERSION_ID` stay Fedora's for compatibility)
 - **NVIDIA edition:** open kernel driver (RTX 20-series and newer, incl. RTX 50) built in
 
 ## Build
@@ -106,7 +111,8 @@ Add a few plain-language highlights for each release to
 8. ~~**27.02 "Charoite"**~~: the islands taskbar (Start and Search, apps, status as three floating
    bars), window glow (rounded corners, violet-to-magenta outline, Afterglow open/close animation)
 9. After 27.02: automatic VM test of every build in CI, ~~a one-click rollback in Afterglow Updates~~
-   (27.02.2), and ~~a desktop Game Mode toggle in Quick Settings~~ (27.01.3)
+   (27.02.2), ~~a desktop Game Mode toggle in Quick Settings~~ (27.01.3), and ~~the Horizon
+   taskbar~~ (27.02.9)
 10. ~~A built-in fix for crackling game audio~~ (26.12.5). ~~Smaller updates~~ (26.12.6: the image is
    split into ~96 layers grouped by package, so an update only downloads the packages that changed;
    the first update after 26.12.6 is still a full download). Also planned:
