@@ -21,6 +21,9 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
 - **Gaming:** Steam, Gamescope, GameMode, MangoHud, vkBasalt, GOverlay, Lutris, 32-bit Mesa/Vulkan,
   and an **Afterglow Game Mode** session (Steam Big Picture, full screen, for a controller), one click
   away in Quick Settings; Steam's "Switch to Desktop" goes straight back to the desktop
+- **Claude:** the Claude desktop app (Chat, Cowork and Claude Code) is built in, taken from
+  Anthropic's official Linux package at build time, with QEMU/KVM set up so Cowork works for the
+  signed-in user; new versions arrive with the weekly image build
 - **First boot:** Brave, Discord, Heroic Games Launcher, ProtonUp-Qt and Flatseal from Flathub
 - **Tuning:** GameMode set up to raise games' priority and switch to the Performance power profile
   while they run, NTSYNC loaded for Proton, 12 GB shader caches, file search by name only (game folders
