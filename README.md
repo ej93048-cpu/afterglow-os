@@ -22,7 +22,10 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
   and an **Afterglow Game Mode** session (Steam Big Picture, full screen, for a controller), one click
   away in Quick Settings; Steam's "Switch to Desktop" goes straight back to the desktop
 - **First boot:** Brave, Discord, Heroic Games Launcher, ProtonUp-Qt and Flatseal from Flathub
-- **Tuning:** split-lock mitigation off, high `vm.max_map_count`, low swappiness, and no crackling sound
+- **Tuning:** GameMode set up to raise games' priority and switch to the Performance power profile
+  while they run, NTSYNC loaded for Proton, 12 GB shader caches, file search by name only (game folders
+  skipped), fewer memory stalls (no proactive compaction or watermark boosts, zram read page by page),
+  split-lock mitigation off, high `vm.max_map_count`, low swappiness, and no crackling sound
   in Windows games or over HDMI/DisplayPort (bigger audio buffers just where they're needed), and
   quick shutdowns that no app can block (Shut down and Restart give open apps a few seconds to close, then
   force-close whatever is left, so a hung game or an "unsaved changes" prompt never keeps the PC on)
