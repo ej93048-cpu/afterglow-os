@@ -5,6 +5,9 @@
 # short, plain-language highlights; releases in between the old and the new version
 # are all shown. A rebuild that keeps the version number needs no new section.
 
+## 27.02.7
+- Shut down and Restart now always finish: apps get a few seconds to close, then anything still open, like a frozen game or a window asking to save, is closed for you.
+
 ## 27.02.6
 - Night Light and Mute mic in Quick Settings. While an app like Discord uses your microphone, a mic shows on the taskbar: click it to mute or unmute.
 

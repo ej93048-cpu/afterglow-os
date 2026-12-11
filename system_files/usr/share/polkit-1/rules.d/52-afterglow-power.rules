@@ -1,0 +1,16 @@
+// Shut down / Restart in Afterglow always goes through, even when an app is blocking it
+// (afterglow-power runs `systemctl poweroff|reboot --check-inhibitors=no` once apps had
+// their chance to close). Only for the person sitting at the PC, in the active session.
+polkit.addRule(function(action, subject) {
+    var allowed = [
+        "org.freedesktop.login1.power-off",
+        "org.freedesktop.login1.power-off-ignore-inhibit",
+        "org.freedesktop.login1.power-off-multiple-sessions",
+        "org.freedesktop.login1.reboot",
+        "org.freedesktop.login1.reboot-ignore-inhibit",
+        "org.freedesktop.login1.reboot-multiple-sessions"
+    ];
+    if (allowed.indexOf(action.id) >= 0 && subject.active && subject.local) {
+        return polkit.Result.YES;
+    }
+});

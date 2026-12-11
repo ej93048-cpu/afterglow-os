@@ -24,7 +24,8 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
 - **First boot:** Brave, Discord, Heroic Games Launcher, ProtonUp-Qt and Flatseal from Flathub
 - **Tuning:** split-lock mitigation off, high `vm.max_map_count`, low swappiness, and no crackling sound
   in Windows games or over HDMI/DisplayPort (bigger audio buffers just where they're needed), and
-  quick shutdowns (a game that won't close is stopped after 10 s instead of holding things up for a minute)
+  quick shutdowns that no app can block (Shut down and Restart give open apps a few seconds to close, then
+  force-close whatever is left, so a hung game or an "unsaved changes" prompt never keeps the PC on)
 - **Goodbye animation:** Shut down and Restart in Start fade the desktop to black, light the
   Afterglow logo in a violet ring ("See you soon, <name>"), then the ring cools to an ember while
   the PC powers off (Esc cancels for the first few seconds)
