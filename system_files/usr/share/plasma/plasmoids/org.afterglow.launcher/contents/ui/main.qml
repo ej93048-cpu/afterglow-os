@@ -127,7 +127,8 @@ PlasmoidItem {
             source: Plasmoid.icon
             active: button.containsMouse || root.expanded
 
-            // Afterglow violet glow around the logo on hover (and while the menu is open).
+            // Afterglow violet glow around the logo on hover; while the menu is open it burns
+            // ember, like the seam where the menu meets the horizon.
             readonly property bool lit: button.containsMouse || root.expanded
             property real glow: lit ? 1 : 0
             Behavior on glow { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
@@ -135,7 +136,7 @@ PlasmoidItem {
             layer.effect: MultiEffect {
                 autoPaddingEnabled: true
                 shadowEnabled: true
-                shadowColor: "#8b5cf6"
+                shadowColor: root.expanded ? "#fb923c" : "#8b5cf6"
                 shadowHorizontalOffset: 0
                 shadowVerticalOffset: 0
                 shadowBlur: 1.0

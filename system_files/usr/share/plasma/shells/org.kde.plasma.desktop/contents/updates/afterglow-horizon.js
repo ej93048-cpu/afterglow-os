@@ -1,7 +1,7 @@
 // Afterglow OS 27.02.9: turn the islands taskbar (or the older one-piece Afterglow taskbar)
 // into the Horizon taskbar:
 //
-//   Welcome  Start  Search                                     quick settings  tray  clock
+//   Welcome                         ( Start )                     quick settings  tray  clock
 //   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ the horizon ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 //
 //                                  ( pinned & open apps )
@@ -91,12 +91,17 @@ panels().forEach(function (home) {
     // Every other bottom bar (the status island) goes; its widgets come back on the bar.
     bottom.forEach(function (p) { if (p.id != home.id && p.id != dock.id) p.remove(); });
 
-    // The Horizon bar: the bar with Start on it, down to Welcome and Start (+ Search).
+    // The Horizon bar: the bar with Start on it, down to Welcome and Start. Start goes in
+    // the middle (27.03.1), with no search box: typing in the open menu searches.
+    var start = null, welcome = null;
     home.widgets().forEach(function (w) {
         if (w.type == "org.afterglow.launcher") {
+            start = w;
             w.currentConfigGroup = ["General"];
-            w.writeConfig("showSearch", true);
-        } else if (w.type != "org.afterglow.welcome") {
+            w.writeConfig("showSearch", false);
+        } else if (w.type == "org.afterglow.welcome") {
+            welcome = w;
+        } else {
             w.remove();
         }
     });
@@ -107,15 +112,26 @@ panels().forEach(function (home) {
     home.floating = false;
     home.hiding = "none";
 
-    pills.forEach(function (t) { home.addWidget(t); });
-    home.addWidget("org.kde.plasma.panelspacer");
-    if (kimpanel) home.addWidget("org.kde.plasma.kimpanel");
-    home.addWidget("org.afterglow.quicksettings");
-    var tray = trayConfig(home.addWidget("org.kde.plasma.systemtray"));
+    // Order: Welcome, pills, spacer, Start, spacer, status. Kept Start comes first in the
+    // panel's saved order, so the order is written out below; the panel reads it when its
+    // view loads, after this script.
+    var order = welcome ? [welcome.id] : [];
+    pills.forEach(function (t) { order.push(home.addWidget(t).id); });
+    order.push(home.addWidget("org.kde.plasma.panelspacer").id);
+    order.push(start.id);
+    order.push(home.addWidget("org.kde.plasma.panelspacer").id);
+    if (kimpanel) order.push(home.addWidget("org.kde.plasma.kimpanel").id);
+    order.push(home.addWidget("org.afterglow.quicksettings").id);
+    var trayApplet = home.addWidget("org.kde.plasma.systemtray");
+    order.push(trayApplet.id);
+    var tray = trayConfig(trayApplet);
     tray.writeConfig("hiddenItems", hidden || ["org.kde.plasma.networkmanagement", "org.kde.plasma.volume",
                                                "org.kde.plasma.bluetooth", "org.kde.plasma.battery"]);
     if (shown) tray.writeConfig("shownItems", shown);
     var c = home.addWidget("org.kde.plasma.digitalclock");
+    order.push(c.id);
+    home.currentConfigGroup = ["General"];
+    home.writeConfig("AppletOrder", order.join(";"));
     c.currentConfigGroup = ["Appearance"];
     c.writeConfig("autoFontAndSize", false);
     c.writeConfig("fontFamily", "Inter");

@@ -5,6 +5,9 @@
 # short, plain-language highlights; releases in between the old and the new version
 # are all shown. A rebuild that keeps the version number needs no new section.
 
+## 27.03.1
+- The Start button now sits in the middle of the top bar, glowing right where the horizon is brightest, and the Start menu drops straight down from it. The search box beside it is gone: open Start and just type to search.
+
 ## 27.03 "Horizon"
 - Welcome to Afterglow OS Horizon, named for its new look: a bar along the top edged with a violet-to-ember sunset line, the Ember Drop Start menu pouring from its glow, and boot, sign-in, lock and notifications all set on the same horizon.
 - Also in Horizon: ProtonDB ratings for your games, smoother play with GameMode and NTSYNC, one-key game clips (Meta+Alt+G), a living wallpaper that really moves, Night Light and Mute mic in Quick Settings, and Shut down and Restart that always finish.
