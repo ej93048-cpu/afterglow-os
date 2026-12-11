@@ -110,15 +110,86 @@ PlasmoidItem {
         }
         onWithSearchChanged: Qt.callLater(fitToMenu)
 
-        Layout.minimumWidth: withSearch ? height + Kirigami.Units.smallSpacing + searchBox.width : height
+        // On the Horizon bar (top edge, no Search box) Start is the Ember Orb: a round
+        // button sitting on the horizon line, the line running through its lower part like
+        // the sun touching the horizon. It fills with ember while the menu is open.
+        readonly property bool orbStyle: !withSearch && Plasmoid.location === PlasmaCore.Types.TopEdge
+        // Distance from the button's bottom to the bar window's bottom edge (the horizon
+        // line), so the orb can sit on the line whatever the panel margins are.
+        property real toLine: 0
+        function measureLine() {
+            const w = Window.window;
+            if (!w) return;
+            const p = button.mapToItem(null, 0, button.height);
+            toLine = Math.max(0, w.height - p.y);
+        }
+        onHeightChanged: Qt.callLater(measureLine)
+        onYChanged: Qt.callLater(measureLine)
+        Connections {
+            target: button.Window.window
+            function onHeightChanged() { Qt.callLater(button.measureLine) }
+        }
+        readonly property real orbSize: Math.round(height + toLine * 0.9)
+
+        Layout.minimumWidth: withSearch ? height + Kirigami.Units.smallSpacing + searchBox.width
+                             : orbStyle ? orbSize + 2 * Kirigami.Units.smallSpacing : height
         Layout.preferredWidth: Layout.minimumWidth
         Layout.maximumWidth: Layout.minimumWidth
 
         onPressed: wasExpanded = root.expanded
         onClicked: root.expanded = !wasExpanded
 
+        // ── The Ember Orb ───────────────────────────────────────────────────
+        Item {
+            id: orb
+            visible: button.orbStyle
+            readonly property bool lit: button.containsMouse || root.expanded
+            width: button.orbSize
+            height: width
+            anchors.horizontalCenter: parent.horizontalCenter
+            // A quarter of the orb drops below the horizon line (the bar's bottom edge),
+            // where the bar window cuts it off.
+            y: button.height + button.toLine - height * 0.78
+
+            // The glow is the disc's own shadow: violet-magenta at rest, ember while open.
+            // It only changes with hover or opening Start, never while you play.
+            Rectangle {
+                id: disc
+                anchors.fill: parent
+                radius: width / 2
+                color: root.expanded ? "#fb923c" : button.pressed ? "#2a1f3d" : "#1a1526"
+                border.width: 2
+                border.color: root.expanded ? "#fdba74" : orb.lit ? "#e879f9" : "#c026d3"
+                Behavior on color { ColorAnimation { duration: Kirigami.Units.longDuration } }
+                Behavior on border.color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
+                layer.enabled: true
+                layer.effect: MultiEffect {
+                    autoPaddingEnabled: true
+                    shadowEnabled: true
+                    shadowColor: root.expanded ? "#fb923c" : "#c026d3"
+                    shadowHorizontalOffset: 0
+                    shadowVerticalOffset: 0
+                    shadowBlur: 1.0
+                    blurMax: 24
+                    shadowOpacity: root.expanded ? 0.9 : orb.lit ? 0.7 : 0.45
+                }
+            }
+            // The logo, centred in the part of the orb above the line.
+            Kirigami.Icon {
+                readonly property real above: orb.height * 0.78
+                width: Math.round(orb.width * 0.5)
+                height: width
+                x: (orb.width - width) / 2
+                y: (above - height) / 2 + orb.height * 0.04
+                source: Plasmoid.icon
+                isMask: true
+                color: root.expanded ? "#1a0b2e" : "white"
+            }
+        }
+
         Kirigami.Icon {
             id: logo
+            visible: !button.orbStyle
             readonly property int pad: Math.round(parent.height * 0.08)
             x: pad
             width: parent.height - 2 * pad
@@ -195,8 +266,8 @@ PlasmoidItem {
                 height: parent ? parent.height : 0
             }
         }
-        Window.onWindowChanged: { makeMarker(); Qt.callLater(fitToMenu); }
-        Component.onCompleted: { makeMarker(); Qt.callLater(fitToMenu); }
+        Window.onWindowChanged: { makeMarker(); Qt.callLater(fitToMenu); Qt.callLater(measureLine); }
+        Component.onCompleted: { makeMarker(); Qt.callLater(fitToMenu); Qt.callLater(measureLine); }
         function makeMarker() {
             if (root.centreAnchor || !Window.window || !Window.window.contentItem) return;
             root.centreAnchor = markerComponent.createObject(Window.window.contentItem);
