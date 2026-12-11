@@ -115,8 +115,8 @@ PlasmoidItem {
         // horizon's sunset line. Pointed at, the underline glows; while Start is open the
         // pill fills with ember and the underline spreads across it.
         readonly property bool pillStyle: !withSearch && Plasmoid.location === PlasmaCore.Types.TopEdge
-        readonly property real pillHeight: Math.round(height * 0.68)
-        readonly property real pillWidth: Math.round(pillHeight * 1.7)
+        readonly property real pillHeight: Math.round(height * 0.84)
+        readonly property real pillWidth: Math.round(pillHeight * 2.1)
 
         Layout.minimumWidth: withSearch ? height + Kirigami.Units.smallSpacing + searchBox.width
                              : pillStyle ? pillWidth + 2 * Kirigami.Units.smallSpacing : height
@@ -163,10 +163,10 @@ PlasmoidItem {
             // The "A", a little above centre to leave room for its underline.
             Kirigami.Icon {
                 id: mark
-                width: Math.round(pill.height * 0.52)
+                width: Math.round(pill.height * 0.6)
                 height: width
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: Math.round(pill.height * 0.14)
+                y: Math.round(pill.height * 0.1)
                 // The Afterglow logo is a full-colour rounded square, which tinting turns
                 // into a plain block, so the pill uses the bare "A" (images/a-mark.svg)
                 // unless someone picked their own Start icon.
@@ -181,10 +181,10 @@ PlasmoidItem {
             // The underline: the horizon's sunset line in miniature.
             Rectangle {
                 id: underline
-                readonly property real rest: mark.width * 1.15
+                readonly property real rest: mark.width * 1.35
                 width: root.expanded ? pill.width - pill.height * 0.6 : rest
-                height: 2
-                radius: 1
+                height: 3
+                radius: 1.5
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: mark.y + mark.height + Math.max(1, Math.round(pill.height * 0.06))
                 opacity: root.expanded ? 0.55 : pill.hot ? 1.0 : 0.75
