@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Save game clip
+Comment=Save the last 30 seconds on screen to Videos/Clips
+Exec=/usr/libexec/afterglow-clips save
+Icon=media-record
+NoDisplay=true
+X-KDE-Shortcuts=Meta+Alt+G

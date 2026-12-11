@@ -54,11 +54,16 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
 - **Afterglow Controllers:** connected controllers and their batteries, Bluetooth pairing with
   tips for PlayStation, Xbox, 8BitDo and Switch pads, and a shortcut to Steam's button remapping;
   a pill above the taskbar when a controller connects or runs low
+- **Game clips:** Meta+Alt+G saves the last 30 seconds on screen (game sound included) to
+  `~/Videos/Clips`, and a "Clip saved" pill pops up at the top with a button to watch it, over
+  full-screen games too. gpu-screen-recorder keeps the replay in memory with the graphics card's own
+  encoder, so games lose next to no frames; settings in `~/.config/afterglow/clips.json`,
+  `afterglow-clips off` stops it
 - **Downloads:** a pill at the bottom right while a Steam game downloads or an OS update is on its
   way: cover art, progress, speed and time left, then "Ready to play"
 - **Afterglow Updates:** OS and app updates in one place, with a taskbar icon that appears when
   something is waiting; installed PCs follow the images published by GitHub Actions
-- **Branding:** shows as "Afterglow OS 27.02.4 (Charoite)", imagined by Jones Tech (`ID` and `VERSION_ID` stay Fedora's for compatibility)
+- **Branding:** shows as "Afterglow OS 27.02.7 (Charoite)", imagined by Jones Tech (`ID` and `VERSION_ID` stay Fedora's for compatibility)
 - **NVIDIA edition:** open kernel driver (RTX 20-series and newer, incl. RTX 50) built in
 
 ## Build
