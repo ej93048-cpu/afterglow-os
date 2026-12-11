@@ -22,8 +22,10 @@ var SPACER = "org.kde.plasma.panelspacer";
 function isStretchSpacer(w) {
     if (w.type != SPACER) return false;
     w.currentConfigGroup = ["General"];
+    // A spacer stretches unless it was set not to. Before the bar is drawn, an unset
+    // value can read back as undefined, null or "" depending on the Plasma version.
     var e = w.readConfig("expanding");
-    return e === undefined || e === null || e === true || e === "true";
+    return e !== false && e !== "false";
 }
 
 panels().forEach(function (bar) {

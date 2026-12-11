@@ -5,6 +5,10 @@
 # short, plain-language highlights; releases in between the old and the new version
 # are all shown. A rebuild that keeps the version number needs no new section.
 
+## 27.03.3
+- The Ember Orb is back in the middle of the Horizon bar, with the Afterglow "A" showing on it instead of a white square.
+- The Horizon bar is at least 44 px tall on every screen.
+
 ## 27.03.2
 - The Horizon bar is taller, so the clock, Quick Settings and your picture have room to breathe.
 

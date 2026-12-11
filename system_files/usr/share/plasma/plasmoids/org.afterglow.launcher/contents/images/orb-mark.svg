@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- The Afterglow "A" on its own (no rounded square behind it), for the Ember Orb.
+       Drawn in one colour: the Orb tints it (white at rest, dark while Start is open). -->
+  <path d="M36 98 L64 30 L92 98" fill="none" stroke="#ffffff" stroke-width="14"
+        stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="46" y="71" width="36" height="7" rx="3.5" fill="#ffffff"/>
+</svg>

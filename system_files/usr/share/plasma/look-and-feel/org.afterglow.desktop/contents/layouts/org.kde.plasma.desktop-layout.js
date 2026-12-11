@@ -24,7 +24,8 @@ var bar = new Panel;
 bar.location = "top";
 bar.alignment = "center";
 bar.lengthMode = "fill";
-bar.height = 2 * Math.ceil(gridUnit * 2.4 / 2);   // 44 px at the usual 18 px grid unit
+// 2.4 grid units, and never under 44 px (a 16 px grid unit alone would give 40).
+bar.height = Math.max(44, 2 * Math.ceil(gridUnit * 2.4 / 2));
 bar.floating = false;
 bar.hiding = "none";
 

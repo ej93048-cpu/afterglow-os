@@ -4,7 +4,7 @@
 // than that is changed, so a height someone picked by hand that's taller stays as it is.
 // Plasma runs this once per user, in no fixed order with afterglow-horizon.js (which
 // already makes new Horizon bars this tall).
-var height = 2 * Math.ceil(gridUnit * 2.4 / 2);
+var height = Math.max(44, 2 * Math.ceil(gridUnit * 2.4 / 2));
 panels().forEach(function (p) {
     if (p.location != "top") return;
     if (p.widgets("org.afterglow.launcher").length == 0) return;
