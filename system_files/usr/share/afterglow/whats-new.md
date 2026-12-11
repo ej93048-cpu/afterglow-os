@@ -5,6 +5,9 @@
 # short, plain-language highlights; releases in between the old and the new version
 # are all shown. A rebuild that keeps the version number needs no new section.
 
+## 27.02.12
+- The living wallpaper really moves now: its glow breathes and drifts, sparks rise across the screen, and you can bring any Afterglow wallpaper to life. Right-click the desktop, pick Configure Desktop and Wallpaper, and choose a scene.
+
 ## 27.02.11
 - Games run smoother: while one plays it gets priority over everything else and the PC switches to Performance (and back when you quit). Lutris and Heroic games get this by themselves; for Steam games, Lumen › Games shows the launch option to add.
 - Fewer stutters: Windows games use faster thread syncing (NTSYNC), compiled shaders are kept for longer instead of being rebuilt, file search no longer reads through your files in the background, and memory runs low more gracefully.
