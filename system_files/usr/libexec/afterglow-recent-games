@@ -68,7 +68,8 @@ def steam_games():
     for appid, ts in played.items():
         if appid in names and ts > 0:
             games.append({"title": names[appid], "source": "steam", "id": appid, "runner": "",
-                          "lastPlayed": ts, "art": steam_art(root, appid)})
+                          "lastPlayed": ts, "art": steam_art(root, appid),
+                          "wide": steam_wide_art(root, appid)})
     return games
 
 
@@ -77,6 +78,17 @@ def steam_art(root, appid):
     for pattern in (f"{appid}/library_600x900*.jpg", f"{appid}/*/library_600x900*.jpg",
                     f"{appid}_library_600x900.jpg", f"{appid}/header.jpg", f"{appid}/library_header.jpg",
                     f"{appid}_header.jpg", f"{appid}/*.jpg"):
+        hits = sorted(glob.glob(str(base / pattern)))
+        if hits:
+            return hits[0]
+    return ""
+
+
+def steam_wide_art(root, appid):
+    """Landscape art for Start's wide game cards: the library hero, else the store header."""
+    base = root / "appcache/librarycache"
+    for pattern in (f"{appid}/library_hero.jpg", f"{appid}/*/library_hero.jpg", f"{appid}_library_hero.jpg",
+                    f"{appid}/header.jpg", f"{appid}/library_header.jpg", f"{appid}_header.jpg"):
         hits = sorted(glob.glob(str(base / pattern)))
         if hits:
             return hits[0]
@@ -165,7 +177,7 @@ def main():
         return
     games = steam_games() + heroic_games()
     games.sort(key=lambda g: -g["lastPlayed"])
-    games = games[:8]
+    games = games[:3]   # Start shows the last game big and the two before it
     try:
         add_protondb(games)
     except Exception:   # ratings are a nice extra: never lose the row over them
