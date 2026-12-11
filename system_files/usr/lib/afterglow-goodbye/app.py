@@ -6,7 +6,8 @@
 The desktop fades to black, the Afterglow logo lights up in a violet ring with
 "See you soon, <name>" (or "Back in a moment"), and Esc or Cancel stops it for the
 first few seconds. Then Plasma closes the apps and shuts down or restarts, while the
-ring slowly cools to an ember. The boot splash's shutdown screen takes over from there.
+ring slowly cools to an ember. An app can't stop it: whatever hasn't closed after a few
+seconds is force-closed (afterglow-power). The boot splash's shutdown screen takes over from there.
 
 --preview plays the animation without shutting down (for testing).
 """
@@ -52,12 +53,20 @@ class Goodbye(QObject):
 
     @pyqtSlot()
     def go(self):
-        """The cancel window is over: ask Plasma to close everything and power off."""
+        """The cancel window is over: close everything and power off.
+
+        afterglow-power asks Plasma to close the apps, then shuts down anyway if one of
+        them holds it up. It runs as its own user unit so it outlives this window and the
+        apps Plasma closes."""
         if self._preview:
             return
-        method = "logoutAndReboot" if self._action == "reboot" else "logoutAndShutdown"
-        subprocess.Popen(["qdbus-qt6", "org.kde.Shutdown", "/Shutdown", "org.kde.Shutdown." + method],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        cmd = ["/usr/libexec/afterglow-power", self._action]
+        try:
+            subprocess.run(["systemd-run", "--user", "--quiet", "--collect",
+                            "--unit", f"afterglow-power-{os.getpid()}", *cmd],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, check=True)
+        except (OSError, subprocess.SubprocessError):
+            subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
     @pyqtSlot()
     def quit(self):

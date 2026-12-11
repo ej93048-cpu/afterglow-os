@@ -5,6 +5,9 @@
 # short, plain-language highlights; releases in between the old and the new version
 # are all shown. A rebuild that keeps the version number needs no new section.
 
+## 27.02.8
+- Shut down and Restart now always finish: apps get a few seconds to close, then anything still open, like a frozen game or a window asking to save, is closed for you.
+
 ## 27.02.7
 - Game clips: press Meta+Alt+G to save the last 30 seconds of your game to Videos › Clips. A "Clip saved" pill pops up with a button to watch it, and recording in the background costs next to no frames.
 

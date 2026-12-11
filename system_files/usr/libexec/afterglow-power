@@ -1,0 +1,30 @@
+#!/usr/bin/bash
+# Shut down or restart, and don't let any app stop it:  afterglow-power shutdown|reboot
+#
+# Plasma is asked first, so open apps close the normal way and get a moment to save.
+# But Plasma lets an app cancel that ("unsaved changes", a hung game, Steam still
+# syncing), which left the PC sitting on the desktop. So after a short grace period
+# the PC is shut down (or restarted) anyway: systemd then gives whatever is still
+# open 10 s to quit and force-closes the rest (see user.conf.d/50-afterglow-shutdown.conf).
+#
+# Run outside the apps being closed (afterglow-goodbye starts it as its own user unit),
+# so it outlives them. AFTERGLOW_POWER_GRACE sets the grace period in seconds (default 10).
+set -u
+
+case "${1:-}" in
+    shutdown|poweroff) verb=poweroff; method=logoutAndShutdown ;;
+    reboot|restart)    verb=reboot;   method=logoutAndReboot ;;
+    *) echo "usage: afterglow-power shutdown|reboot" >&2; exit 2 ;;
+esac
+grace=${AFTERGLOW_POWER_GRACE:-10}
+
+# Plasma is running: let it close the apps politely first. (Without it, e.g. in Game
+# Mode, there's nothing to wait for.)
+if qdbus-qt6 org.kde.Shutdown /Shutdown >/dev/null 2>&1; then
+    qdbus-qt6 org.kde.Shutdown /Shutdown "org.kde.Shutdown.$method" >/dev/null 2>&1 &
+    sleep "$grace"
+fi
+
+# Still here: an app held things up. Power off regardless of apps or inhibitors
+# (allowed for the person at the PC by 52-afterglow-power.rules).
+exec systemctl "$verb" --check-inhibitors=no
