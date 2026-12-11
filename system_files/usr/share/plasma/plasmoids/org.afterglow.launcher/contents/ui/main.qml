@@ -110,90 +110,111 @@ PlasmoidItem {
         }
         onWithSearchChanged: Qt.callLater(fitToMenu)
 
-        // On the Horizon bar (top edge, no Search box) Start is the Ember Orb: a round
-        // button sitting on the horizon line, the line running through its lower part like
-        // the sun touching the horizon. It fills with ember while the menu is open.
-        readonly property bool orbStyle: !withSearch && Plasmoid.location === PlasmaCore.Types.TopEdge
-        // Distance from the button's bottom to the bar window's bottom edge (the horizon
-        // line), so the orb can sit on the line whatever the panel margins are.
-        property real toLine: 0
-        function measureLine() {
-            const w = Window.window;
-            if (!w) return;
-            const p = button.mapToItem(null, 0, button.height);
-            toLine = Math.max(0, w.height - p.y);
-        }
-        onHeightChanged: Qt.callLater(measureLine)
-        onYChanged: Qt.callLater(measureLine)
-        Connections {
-            target: button.Window.window
-            function onHeightChanged() { Qt.callLater(button.measureLine) }
-        }
-        readonly property real orbSize: Math.round(height + toLine * 0.9)
+        // On the Horizon bar (top edge, no Search box) Start is the Ember Pill: a small
+        // rounded pill holding the Afterglow "A", underlined with a short copy of the
+        // horizon's sunset line. Pointed at, the underline glows; while Start is open the
+        // pill fills with ember and the underline spreads across it.
+        readonly property bool pillStyle: !withSearch && Plasmoid.location === PlasmaCore.Types.TopEdge
+        readonly property real pillHeight: Math.round(height * 0.68)
+        readonly property real pillWidth: Math.round(pillHeight * 1.7)
 
         Layout.minimumWidth: withSearch ? height + Kirigami.Units.smallSpacing + searchBox.width
-                             : orbStyle ? orbSize + 2 * Kirigami.Units.smallSpacing : height
+                             : pillStyle ? pillWidth + 2 * Kirigami.Units.smallSpacing : height
         Layout.preferredWidth: Layout.minimumWidth
         Layout.maximumWidth: Layout.minimumWidth
 
         onPressed: wasExpanded = root.expanded
         onClicked: root.expanded = !wasExpanded
 
-        // ── The Ember Orb ───────────────────────────────────────────────────
+        // ── The Ember Pill ──────────────────────────────────────────────────
+        // Colours only change on hover or when Start opens, never on a timer.
         Item {
-            id: orb
-            visible: button.orbStyle
-            readonly property bool lit: button.containsMouse || root.expanded
-            width: button.orbSize
-            height: width
-            anchors.horizontalCenter: parent.horizontalCenter
-            // A quarter of the orb drops below the horizon line (the bar's bottom edge),
-            // where the bar window cuts it off.
-            y: button.height + button.toLine - height * 0.78
+            id: pill
+            visible: button.pillStyle
+            readonly property bool hot: button.containsMouse && !root.expanded
+            width: button.pillWidth
+            height: button.pillHeight
+            anchors.centerIn: parent
 
-            // The glow is the disc's own shadow: violet-magenta at rest, ember while open.
-            // It only changes with hover or opening Start, never while you play.
             Rectangle {
-                id: disc
+                id: capsule
                 anchors.fill: parent
-                radius: width / 2
-                color: root.expanded ? "#fb923c" : button.pressed ? "#2a1f3d" : "#1a1526"
-                border.width: 2
-                border.color: root.expanded ? "#fdba74" : orb.lit ? "#e879f9" : "#c026d3"
+                radius: height / 2
+                color: root.expanded ? "#f97316"
+                     : button.pressed ? Qt.rgba(0.753, 0.149, 0.827, 0.28)
+                     : pill.hot ? Qt.rgba(0.753, 0.149, 0.827, 0.18) : Qt.rgba(0.05, 0.06, 0.08, 0.6)
+                border.width: 1.5
+                border.color: root.expanded ? "#fdba74" : pill.hot ? "#e879f9" : Qt.rgba(0.753, 0.149, 0.827, 0.7)
                 Behavior on color { ColorAnimation { duration: Kirigami.Units.longDuration } }
                 Behavior on border.color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
-                layer.enabled: true
+                layer.enabled: root.expanded || pill.hot
                 layer.effect: MultiEffect {
                     autoPaddingEnabled: true
                     shadowEnabled: true
-                    shadowColor: root.expanded ? "#fb923c" : "#c026d3"
+                    shadowColor: root.expanded ? "#f97316" : "#c026d3"
                     shadowHorizontalOffset: 0
                     shadowVerticalOffset: 0
                     shadowBlur: 1.0
-                    blurMax: 24
-                    shadowOpacity: root.expanded ? 0.9 : orb.lit ? 0.7 : 0.45
+                    blurMax: 20
+                    shadowOpacity: root.expanded ? 0.8 : 0.6
                 }
             }
-            // The logo, centred in the part of the orb above the line.
+
+            // The "A", a little above centre to leave room for its underline.
             Kirigami.Icon {
-                readonly property real above: orb.height * 0.78
-                width: Math.round(orb.width * 0.5)
+                id: mark
+                width: Math.round(pill.height * 0.52)
                 height: width
-                x: (orb.width - width) / 2
-                y: (above - height) / 2 + orb.height * 0.04
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: Math.round(pill.height * 0.14)
                 // The Afterglow logo is a full-colour rounded square, which tinting turns
-                // into a plain white block, so the Orb uses the bare "A" (images/orb-mark.svg)
+                // into a plain block, so the pill uses the bare "A" (images/a-mark.svg)
                 // unless someone picked their own Start icon.
-                readonly property bool own: !!Plasmoid.configuration.icon && Plasmoid.configuration.icon !== "afterglow-logo"
-                source: own ? Plasmoid.icon : Qt.resolvedUrl("../images/orb-mark.svg")
+                readonly property string chosen: Plasmoid.configuration.icon || ""
+                readonly property bool own: chosen !== "" && chosen !== "afterglow-logo"
+                                            && !chosen.endsWith("orb-mark.svg")
+                source: own ? Plasmoid.icon : Qt.resolvedUrl("../images/a-mark.svg")
                 isMask: !own
                 color: root.expanded ? "#1a0b2e" : "white"
+            }
+
+            // The underline: the horizon's sunset line in miniature.
+            Rectangle {
+                id: underline
+                readonly property real rest: mark.width * 1.15
+                width: root.expanded ? pill.width - pill.height * 0.6 : rest
+                height: 2
+                radius: 1
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: mark.y + mark.height + Math.max(1, Math.round(pill.height * 0.06))
+                opacity: root.expanded ? 0.55 : pill.hot ? 1.0 : 0.75
+                Behavior on width { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: root.expanded ? "#1a0b2e" : "#8b5cf6" }
+                    GradientStop { position: 0.3; color: root.expanded ? "#1a0b2e" : "#c026d3" }
+                    GradientStop { position: 0.5; color: root.expanded ? "#1a0b2e" : "#f97316" }
+                    GradientStop { position: 0.7; color: root.expanded ? "#1a0b2e" : "#c026d3" }
+                    GradientStop { position: 1.0; color: root.expanded ? "#1a0b2e" : "#8b5cf6" }
+                }
+                layer.enabled: pill.hot
+                layer.effect: MultiEffect {
+                    autoPaddingEnabled: true
+                    shadowEnabled: true
+                    shadowColor: "#f97316"
+                    shadowHorizontalOffset: 0
+                    shadowVerticalOffset: 0
+                    shadowBlur: 0.6
+                    blurMax: 12
+                    shadowOpacity: 0.9
+                }
             }
         }
 
         Kirigami.Icon {
             id: logo
-            visible: !button.orbStyle
+            visible: !button.pillStyle
             readonly property int pad: Math.round(parent.height * 0.08)
             x: pad
             width: parent.height - 2 * pad
@@ -270,8 +291,8 @@ PlasmoidItem {
                 height: parent ? parent.height : 0
             }
         }
-        Window.onWindowChanged: { makeMarker(); Qt.callLater(fitToMenu); Qt.callLater(measureLine); }
-        Component.onCompleted: { makeMarker(); Qt.callLater(fitToMenu); Qt.callLater(measureLine); }
+        Window.onWindowChanged: { makeMarker(); Qt.callLater(fitToMenu); }
+        Component.onCompleted: { makeMarker(); Qt.callLater(fitToMenu); }
         function makeMarker() {
             if (root.centreAnchor || !Window.window || !Window.window.contentItem) return;
             root.centreAnchor = markerComponent.createObject(Window.window.contentItem);
