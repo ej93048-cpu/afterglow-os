@@ -111,105 +111,94 @@ PlasmoidItem {
         }
         onWithSearchChanged: Qt.callLater(fitToMenu)
 
-        // On the Horizon bar (top edge, no Search box) Start is the Ember Pill: a small
-        // rounded pill holding the Afterglow "A", underlined with a short copy of the
-        // horizon's sunset line. Pointed at, the underline glows; while Start is open the
-        // pill fills with ember and the underline spreads across it.
+        // On the Ember Line (bottom edge) and the Horizon bar (top edge), with no Search
+        // box, Start is the Afterglow menu button: the full Afterglow logo next to the words
+        // AFTERGLOW MENU, with no pill or fill around them. Pointed at, the logo glows
+        // violet; while Start is open it glows ember and the words turn ember too.
         readonly property bool pillStyle: !withSearch && (Plasmoid.location === PlasmaCore.Types.TopEdge
                                                             || Plasmoid.location === PlasmaCore.Types.BottomEdge)
         readonly property real pillHeight: Math.round(height * 0.84)
-        readonly property real pillWidth: Math.round(pillHeight * 2.1)
 
         Layout.minimumWidth: withSearch ? height + Kirigami.Units.smallSpacing + searchBox.width
-                             : pillStyle ? pillWidth + 2 * Kirigami.Units.smallSpacing : height
+                             : pillStyle ? menuButton.implicitWidth + 2 * Kirigami.Units.smallSpacing : height
         Layout.preferredWidth: Layout.minimumWidth
         Layout.maximumWidth: Layout.minimumWidth
 
         onPressed: wasExpanded = root.expanded
         onClicked: root.expanded = !wasExpanded
 
-        // ── The Ember Pill ──────────────────────────────────────────────────
-        // Colours only change on hover or when Start opens, never on a timer.
+        // ── The Afterglow menu button ───────────────────────────────────────
+        // Colours and glow only change on hover or when Start opens, never on a timer,
+        // and the glow layers are switched off at rest so nothing is drawn extra in games.
         Item {
-            id: pill
+            id: menuButton
             visible: button.pillStyle
             readonly property bool hot: button.containsMouse && !root.expanded
-            width: button.pillWidth
+            readonly property bool lit: button.containsMouse || root.expanded
+            readonly property int pad: Kirigami.Units.smallSpacing
+            implicitWidth: pad + tile.width + Math.round(Kirigami.Units.smallSpacing * 2.5) + label.implicitWidth + pad
+            width: implicitWidth
             height: button.pillHeight
             anchors.centerIn: parent
 
-            Rectangle {
-                id: capsule
-                anchors.fill: parent
-                radius: height / 2
-                color: root.expanded ? "#f97316"
-                     : button.pressed ? Qt.rgba(0.753, 0.149, 0.827, 0.28)
-                     : pill.hot ? Qt.rgba(0.753, 0.149, 0.827, 0.18) : Qt.rgba(0.05, 0.06, 0.08, 0.6)
-                border.width: 1.5
-                border.color: root.expanded ? "#fdba74" : pill.hot ? "#e879f9" : Qt.rgba(0.753, 0.149, 0.827, 0.7)
-                Behavior on color { ColorAnimation { duration: Kirigami.Units.longDuration } }
-                Behavior on border.color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
-                layer.enabled: root.expanded || pill.hot
+            // The logo: the violet tile with the white A and its glowing crossbar.
+            Kirigami.Icon {
+                id: tile
+                x: menuButton.pad
+                width: Math.round(button.height * 0.5)
+                height: width
+                anchors.verticalCenter: parent.verticalCenter
+                // Someone who picked their own Start icon keeps it; the old bare-A and orb
+                // marks from earlier buttons map back to the full logo.
+                readonly property string chosen: Plasmoid.configuration.icon || ""
+                readonly property bool own: chosen !== "" && chosen !== "afterglow-logo"
+                                            && !chosen.endsWith("orb-mark.svg") && !chosen.endsWith("a-mark.svg")
+                source: own ? Plasmoid.icon : "afterglow-logo"
+                active: menuButton.lit
+
+                property real glow: menuButton.lit ? 1 : 0
+                Behavior on glow { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
+                layer.enabled: glow > 0
+                layer.effect: MultiEffect {
+                    autoPaddingEnabled: true
+                    shadowEnabled: true
+                    shadowColor: root.expanded ? "#f97316" : "#8b5cf6"
+                    shadowHorizontalOffset: 0
+                    shadowVerticalOffset: 0
+                    shadowBlur: 1.0
+                    blurMax: 24
+                    shadowScale: 1.2
+                    shadowOpacity: tile.glow
+                    brightness: tile.glow * 0.12
+                }
+            }
+
+            // AFTERGLOW MENU in light, widely spaced capitals.
+            PlasmaComponents3.Label {
+                id: label
+                anchors.left: tile.right
+                anchors.leftMargin: Math.round(Kirigami.Units.smallSpacing * 2.5)
+                anchors.verticalCenter: parent.verticalCenter
+                text: i18n("Afterglow menu")
+                font.capitalization: Font.AllUppercase
+                font.weight: Font.DemiBold
+                font.pixelSize: Math.max(11, Math.round(button.height * 0.26))
+                font.letterSpacing: Math.round(font.pixelSize * 0.2)
+                color: root.expanded ? "#fdba74" : menuButton.hot ? "#ffffff" : "#d9d6ea"
+                Behavior on color { ColorAnimation { duration: Kirigami.Units.shortDuration } }
+
+                property real glow: menuButton.lit ? 1 : 0
+                Behavior on glow { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
+                layer.enabled: glow > 0
                 layer.effect: MultiEffect {
                     autoPaddingEnabled: true
                     shadowEnabled: true
                     shadowColor: root.expanded ? "#f97316" : "#c026d3"
                     shadowHorizontalOffset: 0
                     shadowVerticalOffset: 0
-                    shadowBlur: 1.0
-                    blurMax: 20
-                    shadowOpacity: root.expanded ? 0.8 : 0.6
-                }
-            }
-
-            // The "A", a little above centre to leave room for its underline.
-            Kirigami.Icon {
-                id: mark
-                width: Math.round(pill.height * 0.6)
-                height: width
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: Math.round(pill.height * 0.1)
-                // The Afterglow logo is a full-colour rounded square, which tinting turns
-                // into a plain block, so the pill uses the bare "A" (images/a-mark.svg)
-                // unless someone picked their own Start icon.
-                readonly property string chosen: Plasmoid.configuration.icon || ""
-                readonly property bool own: chosen !== "" && chosen !== "afterglow-logo"
-                                            && !chosen.endsWith("orb-mark.svg")
-                source: own ? Plasmoid.icon : Qt.resolvedUrl("../images/a-mark.svg")
-                isMask: !own
-                color: root.expanded ? "#1a0b2e" : "white"
-            }
-
-            // The underline: the horizon's sunset line in miniature.
-            Rectangle {
-                id: underline
-                readonly property real rest: mark.width * 1.35
-                width: root.expanded ? pill.width - pill.height * 0.6 : rest
-                height: 3
-                radius: 1.5
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: mark.y + mark.height + Math.max(1, Math.round(pill.height * 0.06))
-                opacity: root.expanded ? 0.55 : pill.hot ? 1.0 : 0.75
-                Behavior on width { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
-                Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0.0; color: root.expanded ? "#1a0b2e" : "#8b5cf6" }
-                    GradientStop { position: 0.3; color: root.expanded ? "#1a0b2e" : "#c026d3" }
-                    GradientStop { position: 0.5; color: root.expanded ? "#1a0b2e" : "#f97316" }
-                    GradientStop { position: 0.7; color: root.expanded ? "#1a0b2e" : "#c026d3" }
-                    GradientStop { position: 1.0; color: root.expanded ? "#1a0b2e" : "#8b5cf6" }
-                }
-                layer.enabled: pill.hot
-                layer.effect: MultiEffect {
-                    autoPaddingEnabled: true
-                    shadowEnabled: true
-                    shadowColor: "#f97316"
-                    shadowHorizontalOffset: 0
-                    shadowVerticalOffset: 0
-                    shadowBlur: 0.6
-                    blurMax: 12
-                    shadowOpacity: 0.9
+                    shadowBlur: 0.7
+                    blurMax: 16
+                    shadowOpacity: label.glow * 0.8
                 }
             }
         }
