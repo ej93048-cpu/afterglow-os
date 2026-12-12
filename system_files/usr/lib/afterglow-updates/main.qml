@@ -236,6 +236,39 @@ Kirigami.ApplicationWindow {
                 }
             }
 
+            // ---- apps that updating can't fix: they run on something out of support
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: backend.endOfLife.length > 0
+                spacing: 0
+                Kirigami.Heading { text: "Waiting on their developers"; level: 4; Layout.bottomMargin: Kirigami.Units.smallSpacing }
+                Repeater {
+                    model: backend.endOfLife
+                    delegate: ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        readonly property var names: modelData.apps
+                        readonly property string list: names.length > 1
+                            ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1]
+                            : names[0]
+                        readonly property bool appItself: names.length === 1 && names[0] === modelData.name
+                        Kirigami.Separator { Layout.fillWidth: true }
+                        UpdateRow {
+                            icon: "dialog-information"
+                            title: appItself
+                                ? modelData.name + " is no longer supported"
+                                : list + (names.length > 1 ? " use " : " uses ") + modelData.name + ", which no longer gets fixes"
+                            subtitle: appItself
+                                ? "Still works, but it won't get fixes anymore."
+                                : "Up to date and still working. Updates arrive once the developer moves to a newer version."
+                            QQC2.ToolTip.text: modelData.reason
+                            QQC2.ToolTip.visible: eolHover.hovered
+                            HoverHandler { id: eolHover }
+                        }
+                    }
+                }
+            }
+
             RowLayout {
                 Layout.fillWidth: true
                 QQC2.Button {

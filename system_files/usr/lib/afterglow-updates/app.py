@@ -88,7 +88,7 @@ def window():
             self._phase = ""             # "checking" | "updating" | ""
             self._result = {"current": core.current_version(), "os": "", "staged": "",
                             "going_back": "", "rollback": "", "whats_new": None,
-                            "apps": [], "error": "", "time": self._conf["last_check"]}
+                            "apps": [], "end_of_life": [], "error": "", "time": self._conf["last_check"]}
             self._log = ""
             self._checked = False
             self._auto = core.auto_download_enabled()
@@ -119,6 +119,8 @@ def window():
         def needsRestart(self): return core.needs_restart(self._result)
         @pyqtProperty("QVariantList", notify=changed)
         def apps(self): return self._result["apps"]
+        @pyqtProperty("QVariantList", notify=changed)
+        def endOfLife(self): return self._result.get("end_of_life", [])
         @pyqtProperty(str, notify=changed)
         def error(self): return self._result["error"]
         @pyqtProperty(str, notify=changed)
