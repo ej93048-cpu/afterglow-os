@@ -54,6 +54,11 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
   a server over SSH (only what changed; the files it replaces are kept for the last 5 runs). On a fresh
   install, Afterglow Welcome finds the backup on a plugged-in drive and restores it in one click,
   reinstalling your Flatpak apps too
+- **Afterglow Files:** the Afterglow file manager, in the "Ember Rail" look: places and drives (with
+  how full each is) on the left, big thumbnails or a sortable list, a details panel, search as you type,
+  copy/move with progress cards, the shared Trash with Put back, a Games view (every Steam, Heroic and
+  Lutris game with its size, Proton version and shader cache) and This PC. Glow (Dolphin) stays the
+  default for opening folders for now; settings in `~/.config/afterglow/files.json`
 - **Afterglow Storage:** frees space in one click: shader caches and Proton prefixes left by
   uninstalled games (prefixes that may hold saves aren't ticked), installed games' shader caches if you
   want, unused Flatpak runtimes, update leftovers and the previous OS version
