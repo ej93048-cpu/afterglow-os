@@ -3,11 +3,22 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 
+// Home: the switches people flip most, then a tile per page with a live line under it.
 Kirigami.ScrollablePage {
     id: page
-    title: "Settings"
+    title: "Home"
     padding: Kirigami.Units.largeSpacing * 3
-    property var results: []
+
+    readonly property var st: backend.status
+    readonly property var tiles: {
+        var out = []
+        var s = backend.sidebar
+        for (var i = 0; i < s.length; i++)
+            if (!s[i].more) for (var j = 0; j < s[i].items.length; j++)
+                if (s[i].items[j].key !== "home") out.push(s[i].items[j])
+        return out
+    }
+    Component.onCompleted: backend.refreshStatus()
 
     // One line of live info under each tile, from the Quick Settings back end.
     function live(key) {
@@ -25,6 +36,8 @@ Kirigami.ScrollablePage {
             return st.wifi.available && !st.wifi.enabled ? "Wi-Fi is off" : "Not connected"
         } else if (key === "bluetooth") {
             return !st.bluetooth.available ? "No Bluetooth adapter" : st.bluetooth.powered ? "On" : "Off"
+        } else if (key === "notifications" && st.dnd) {
+            return st.dnd.on ? "Do Not Disturb is on" : ""
         } else if (key === "power" && st.profile.available) {
             var names = { "power-saver": "Power saver", "balanced": "Balanced", "performance": "Performance" }
             return (names[st.profile.active] || st.profile.active)
@@ -36,88 +49,67 @@ Kirigami.ScrollablePage {
     ColumnLayout {
         spacing: Kirigami.Units.largeSpacing * 2
 
-        RowLayout {
-            spacing: Kirigami.Units.largeSpacing * 1.5
-            Kirigami.Icon {
-                source: "afterglow-lumen"
-                implicitWidth: Kirigami.Units.iconSizes.huge
-                implicitHeight: implicitWidth
-            }
-            ColumnLayout {
-                spacing: 0
-                Layout.fillWidth: true
-                Kirigami.Heading { text: "Settings"; level: 1; font.pointSize: Kirigami.Theme.defaultFont.pointSize * 2.2 }
-                QQC2.Label { text: "Make Afterglow OS yours"; opacity: 0.65 }
-            }
+        ColumnLayout {
+            spacing: 0
+            Kirigami.Heading { text: "Make Afterglow yours"; level: 1; font.pointSize: Kirigami.Theme.defaultFont.pointSize * 2 }
+            QQC2.Label { text: "Everything about your PC, in one place"; opacity: 0.65 }
         }
 
-        Kirigami.SearchField {
-            id: search
-            Layout.fillWidth: true
-            Layout.maximumWidth: Kirigami.Units.gridUnit * 36
-            placeholderText: "Search settings, e.g. \"refresh rate\" or \"mouse\""
-            onTextChanged: page.results = backend.search(text)
-            Keys.onReturnPressed: if (page.results.length) applicationWindow().openItem(page.results[0])
-            Component.onCompleted: forceActiveFocus()
-        }
-
+        // ---- quick switches
         GridLayout {
-            id: grid
-            visible: search.text.length === 0
             Layout.fillWidth: true
-            columns: Math.max(2, Math.min(5, Math.floor(page.width / (Kirigami.Units.gridUnit * 11))))
+            columns: Math.max(2, Math.min(5, Math.floor(page.width / (Kirigami.Units.gridUnit * 10))))
+            rowSpacing: Kirigami.Units.largeSpacing
+            columnSpacing: rowSpacing
+            QuickSwitch {
+                visible: !!(page.st.wifi && page.st.wifi.available)
+                iconName: "network-wireless-symbolic"; label: "Wi-Fi"
+                detail: page.st.wifi ? (page.st.wifi.ssid || (page.st.wifi.enabled ? "Not connected" : "Off")) : ""
+                on: !!(page.st.wifi && page.st.wifi.enabled)
+                onSwitched: (v) => backend.setWifiEnabled(v)
+            }
+            QuickSwitch {
+                visible: !!(page.st.bluetooth && page.st.bluetooth.available)
+                iconName: "network-bluetooth-symbolic"; label: "Bluetooth"
+                detail: on ? "On" : "Off"
+                on: !!(page.st.bluetooth && page.st.bluetooth.powered)
+                onSwitched: (v) => backend.setBluetoothEnabled(v)
+            }
+            QuickSwitch {
+                iconName: "redshift-status-on"; label: "Night Light"
+                detail: on ? "Warmer colours" : "Off"
+                on: !!(page.st.nightlight && page.st.nightlight.on)
+                onSwitched: (v) => backend.setNightLight(v)
+            }
+            QuickSwitch {
+                iconName: "notifications-disabled-symbolic"; label: "Do Not Disturb"
+                detail: on ? "Notifications held" : "Off"
+                on: !!(page.st.dnd && page.st.dnd.on)
+                onSwitched: (v) => backend.setDnd(v)
+            }
+            QuickSwitch {
+                visible: !!(page.st.profile && page.st.profile.available)
+                iconName: "speedometer"; label: "Performance"
+                detail: on ? "Full speed" : "Balanced"
+                on: !!(page.st.profile && page.st.profile.active === "performance")
+                onSwitched: (v) => backend.setProfile(v ? "performance" : "balanced")
+            }
+        }
+
+        // ---- every page
+        GridLayout {
+            Layout.fillWidth: true
+            columns: Math.max(2, Math.min(4, Math.floor(page.width / (Kirigami.Units.gridUnit * 12))))
             rowSpacing: Kirigami.Units.largeSpacing * 1.5
             columnSpacing: rowSpacing
             Repeater {
-                model: backend.tiles
+                model: page.tiles
                 delegate: Tile {
                     required property var modelData
                     iconName: modelData.icon
                     title: modelData.name
                     subtitle: page.live(modelData.key) || modelData.description
-                    outlined: !!modelData.all
                     onClicked: applicationWindow().openItem(modelData)
-                }
-            }
-        }
-
-        // ---- search results
-        ColumnLayout {
-            visible: search.text.length > 0
-            Layout.fillWidth: true
-            spacing: 2
-            QQC2.Label {
-                visible: page.results.length === 0
-                text: "Nothing matches \"" + search.text + "\". Try All settings for everything KDE has."
-                opacity: 0.7
-                wrapMode: Text.Wrap
-                Layout.fillWidth: true
-            }
-            Repeater {
-                model: page.results
-                delegate: QQC2.ItemDelegate {
-                    required property var modelData
-                    Layout.fillWidth: true
-                    onClicked: applicationWindow().openItem(modelData)
-                    contentItem: RowLayout {
-                        spacing: Kirigami.Units.largeSpacing
-                        Loader {
-                            sourceComponent: modelData.own ? bubble : plain
-                            Component { id: bubble; IconBubble { name: modelData.icon; size: Kirigami.Units.iconSizes.medium + 4 } }
-                            Component { id: plain; Kirigami.Icon { source: modelData.icon; implicitWidth: Kirigami.Units.iconSizes.medium + 4; implicitHeight: implicitWidth; fallback: "preferences-system" } }
-                        }
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 0
-                            QQC2.Label { text: modelData.name; Layout.fillWidth: true; elide: Text.ElideRight }
-                            QQC2.Label {
-                                text: modelData.description + (modelData.own ? "" : "  ·  KDE settings")
-                                opacity: 0.6; font: Kirigami.Theme.smallFont
-                                Layout.fillWidth: true; elide: Text.ElideRight
-                            }
-                        }
-                        Kirigami.Icon { source: modelData.own ? "go-next" : "window-new"; implicitWidth: Kirigami.Units.iconSizes.small; implicitHeight: implicitWidth; opacity: 0.5 }
-                    }
                 }
             }
         }

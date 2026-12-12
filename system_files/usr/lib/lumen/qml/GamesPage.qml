@@ -32,7 +32,7 @@ Kirigami.ScrollablePage {
     ColumnLayout {
         spacing: Kirigami.Units.largeSpacing * 1.5
 
-        PageHeader { title: "Games"; subtitle: "Launchers, how your games run, Game Mode and the performance overlay"; icon: "input-gaming-symbolic" }
+        PageHeader { title: "Games"; subtitle: "Launchers, how your games run, Game Mode and the performance overlay"; icon: "applications-games-symbolic" }
 
         Kirigami.Heading { text: "Launchers"; level: 4; Layout.topMargin: Kirigami.Units.largeSpacing }
         GridLayout {

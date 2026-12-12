@@ -123,7 +123,7 @@ class Backend(QObject):
         ok = self._screen_set(apply)
         self._undo = revert if ok else []
         self._screen_message = "" if ok else \
-            "That didn't work on this screen. You can try again in Lumen's Display page."
+            "That didn't work on this screen. You can try again in Settings › Display."
         if not ok:
             self._screen_set(revert)
         self.changed.emit()
@@ -145,7 +145,7 @@ class Backend(QObject):
 
     @pyqtSlot()
     def openDisplaySettings(self):
-        subprocess.Popen(["lumen", "display"], start_new_session=True)
+        subprocess.Popen(["afterglow-settings", "display"], start_new_session=True)
 
     @pyqtProperty(str, constant=True)
     def userName(self):

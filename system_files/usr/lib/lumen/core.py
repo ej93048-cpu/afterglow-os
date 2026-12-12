@@ -1,4 +1,4 @@
-"""Lumen's non-GUI parts: screen changes, KDE module search, launching things.
+"""Afterglow Settings' non-GUI parts: screen changes, KDE module search, launching things.
 
 Screen data comes from /usr/libexec/afterglow-quicksettings (the same back end as the
 Quick Settings flyout), which wraps kscreen-doctor.
@@ -230,11 +230,16 @@ def search(query, own, modules):
     return [t[3] for t in scored[:40]]
 
 
-def open_kcm(kid):
-    if shutil.which("systemsettings"):
-        subprocess.Popen(["systemsettings", kid], start_new_session=True)
-    else:
-        subprocess.Popen(["kcmshell6", kid], start_new_session=True)
+def open_kcm(kid, extra=()):
+    """A KDE settings module in its own window. Always kcmshell6: `systemsettings` is
+    Afterglow Settings now and would send our own modules straight back to us."""
+    cmd = ["kcmshell6", kid]
+    if extra:
+        cmd += ["--args", " ".join(extra)]
+    try:
+        subprocess.Popen(cmd, start_new_session=True)
+    except OSError:
+        pass
 
 
 # ---------------------------------------------------------------- apps
@@ -290,7 +295,7 @@ def mangohud_enabled():
 def set_mangohud(on):
     if on:
         MANGOHUD_ENV.parent.mkdir(parents=True, exist_ok=True)
-        MANGOHUD_ENV.write_text("# Written by Lumen (Games > Performance overlay)\nMANGOHUD=1\n")
+        MANGOHUD_ENV.write_text("# Written by Afterglow Settings (Games > Performance overlay)\nMANGOHUD=1\n")
     else:
         try:
             MANGOHUD_ENV.unlink()

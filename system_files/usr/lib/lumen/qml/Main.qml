@@ -3,37 +3,226 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 
+// Afterglow Settings: the Ember Rail layout shared with Afterglow Files. A dark rail on
+// the left (search, then every section), the page on the right. KDE modules we don't
+// draw ourselves are listed under the rail's lower sections and open in their own window.
 Kirigami.ApplicationWindow {
     id: win
-    title: "Lumen"
-    width: Kirigami.Units.gridUnit * 50
-    height: Kirigami.Units.gridUnit * 40
-    minimumWidth: Kirigami.Units.gridUnit * 26
+    title: "Settings"
+    width: Kirigami.Units.gridUnit * 62
+    height: Kirigami.Units.gridUnit * 42
+    minimumWidth: Kirigami.Units.gridUnit * 36
     minimumHeight: Kirigami.Units.gridUnit * 26
     pageStack.globalToolBar.style: Kirigami.ApplicationHeaderStyle.None
     pageStack.columnView.columnResizeMode: Kirigami.ColumnView.SingleColumn
+    // Afterglow Files' night-violet ground, whatever colour scheme is in use.
+    color: "#100b1c"
+    Kirigami.Theme.inherit: false
+    Kirigami.Theme.colorSet: Kirigami.Theme.Window
+    Kirigami.Theme.backgroundColor: "#100b1c"
+    Kirigami.Theme.textColor: "#ece9f5"
 
-    // Afterglow colours
+    // Afterglow colours (the Ember Line taskbar's)
     readonly property color accent: "#8b5cf6"
     readonly property color magenta: "#d946ef"
+    readonly property color ember: "#f97316"
+    readonly property color ink: "#ece9f5"
+    readonly property color muted: "#9a96b3"
     function tint(a) { return Qt.rgba(accent.r, accent.g, accent.b, a) }
 
-    pageStack.initialPage: HomePage {}
+    property string current: startPage || "home"
+    property string query: ""
+    property bool showMore: false
+    readonly property var pages: ({
+        home: homePage, display: displayPage, sound: soundPage, network: networkPage,
+        bluetooth: bluetoothPage, appearance: appearancePage, notifications: notificationsPage,
+        power: powerPage, games: gamesPage, about: aboutPage
+    })
 
+    Component { id: homePage; HomePage {} }
     Component { id: displayPage; DisplayPage {} }
+    Component { id: soundPage; SoundPage {} }
+    Component { id: networkPage; NetworkPage {} }
+    Component { id: bluetoothPage; BluetoothPage {} }
+    Component { id: appearancePage; AppearancePage {} }
+    Component { id: notificationsPage; NotificationsPage {} }
+    Component { id: powerPage; PowerPage {} }
     Component { id: gamesPage; GamesPage {} }
+    Component { id: aboutPage; AboutPage {} }
+    Component { id: resultsPage; ResultsPage {} }
 
     function openPage(name) {
-        while (pageStack.depth > 1) pageStack.pop()
-        if (name === "display") pageStack.push(displayPage)
-        else if (name === "games") pageStack.push(gamesPage)
+        if (!pages[name]) name = "home"
+        query = ""
+        railSearch.text = ""
+        current = name
     }
     function openItem(item) {
         if (item.page) openPage(item.page)
         else backend.openItem(item)
     }
 
-    Component.onCompleted: if (startPage) openPage(startPage)
+    Connections {
+        target: backend
+        function onPageRequested(name) {
+            win.openPage(name)
+            win.show(); win.raise(); win.requestActivate()
+        }
+    }
+
+    pageStack.initialPage: Kirigami.Page {
+        padding: 0
+        globalToolBarStyle: Kirigami.ApplicationHeaderStyle.None
+
+        RowLayout {
+            anchors.fill: parent
+            spacing: 0
+
+            // ------------------------------------------------------------ the rail
+            Rectangle {
+                id: railBox
+                Layout.fillHeight: true
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 15
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "#130d22" }
+                    GradientStop { position: 1; color: "#0d0a16" }
+                }
+
+                // The sunset line down the rail's edge, like the taskbar's top edge.
+                Rectangle {
+                    anchors.right: parent.right
+                    width: 1
+                    height: parent.height
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: Qt.rgba(0.545, 0.361, 0.965, 0.55) }
+                        GradientStop { position: 0.6; color: Qt.rgba(0.851, 0.275, 0.937, 0.35) }
+                        GradientStop { position: 1; color: Qt.rgba(0.976, 0.451, 0.086, 0.30) }
+                    }
+                }
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: Kirigami.Units.largeSpacing
+                    anchors.rightMargin: Kirigami.Units.largeSpacing + 1
+                    spacing: Kirigami.Units.largeSpacing
+
+                    RowLayout {
+                        Layout.topMargin: Kirigami.Units.smallSpacing
+                        Layout.leftMargin: Kirigami.Units.smallSpacing
+                        spacing: Kirigami.Units.largeSpacing
+                        Kirigami.Icon {
+                            source: "afterglow-lumen"
+                            implicitWidth: Kirigami.Units.iconSizes.medium
+                            implicitHeight: implicitWidth
+                        }
+                        QQC2.Label {
+                            text: "Settings"
+                            color: win.ink
+                            font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.35
+                            font.weight: Font.DemiBold
+                        }
+                    }
+
+                    Kirigami.SearchField {
+                        id: railSearch
+                        Layout.fillWidth: true
+                        placeholderText: "Find a setting"
+                        onTextChanged: win.query = text
+                        Keys.onReturnPressed: {
+                            var r = backend.search(text)
+                            if (r.length) win.openItem(r[0])
+                        }
+                        Component.onCompleted: forceActiveFocus()
+                    }
+
+                    QQC2.ScrollView {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        QQC2.ScrollBar.horizontal.policy: QQC2.ScrollBar.AlwaysOff
+                        contentWidth: availableWidth
+
+                        ColumnLayout {
+                            width: parent.width
+                            spacing: 2
+
+                            Repeater {
+                                model: backend.sidebar
+                                delegate: ColumnLayout {
+                                    id: section
+                                    required property var modelData
+                                    required property int index
+                                    Layout.fillWidth: true
+                                    spacing: 2
+                                    // KDE's extra modules start folded, under one "More settings" heading.
+                                    readonly property bool firstMore: !!modelData.more && (index === 0 || !backend.sidebar[index - 1].more)
+                                    visible: !modelData.more || win.showMore || firstMore
+
+                                    QQC2.ToolButton {
+                                        id: moreToggleButton
+                                        visible: section.firstMore
+                                        Layout.fillWidth: true
+                                        Layout.topMargin: Kirigami.Units.largeSpacing
+                                        text: "More settings"
+                                        onClicked: win.showMore = !win.showMore
+                                        contentItem: RowLayout {
+                                            spacing: Kirigami.Units.smallSpacing
+                                            QQC2.Label {
+                                                text: "MORE SETTINGS"
+                                                color: win.muted
+                                                font.pointSize: Kirigami.Theme.smallFont.pointSize
+                                                font.letterSpacing: 1.2
+                                                font.weight: Font.DemiBold
+                                                Layout.fillWidth: true
+                                            }
+                                            Kirigami.Icon {
+                                                source: win.showMore ? "go-up-symbolic" : "go-down-symbolic"
+                                                implicitWidth: Kirigami.Units.iconSizes.small
+                                                implicitHeight: implicitWidth
+                                                color: win.muted
+                                                isMask: true
+                                            }
+                                        }
+                                        background: Item {}
+                                    }
+
+                                    QQC2.Label {
+                                        visible: section.modelData.title.length > 0 && (!section.modelData.more || win.showMore)
+                                        text: section.modelData.more ? section.modelData.title : section.modelData.title.toUpperCase()
+                                        color: win.muted
+                                        font.pointSize: Kirigami.Theme.smallFont.pointSize
+                                        font.letterSpacing: section.modelData.more ? 0 : 1.2
+                                        font.weight: Font.DemiBold
+                                        Layout.topMargin: Kirigami.Units.largeSpacing
+                                        Layout.leftMargin: Kirigami.Units.largeSpacing
+                                        Layout.bottomMargin: 2
+                                    }
+
+                                    Repeater {
+                                        model: (!section.modelData.more || win.showMore) ? section.modelData.items : []
+                                        delegate: RailItem {
+                                            required property var modelData
+                                            Layout.fillWidth: true
+                                            item: modelData
+                                            active: !win.query && modelData.page === win.current
+                                            onClicked: win.openItem(modelData)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ------------------------------------------------------------ the page
+            Loader {
+                id: pageLoader
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                sourceComponent: win.query.length ? resultsPage : (win.pages[win.current] || homePage)
+            }
+        }
+    }
 
     // ---- "Keep these display settings?" (reverts by itself, like KDE)
     QQC2.Popup {

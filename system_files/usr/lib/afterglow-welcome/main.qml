@@ -204,7 +204,7 @@ Kirigami.ApplicationWindow {
                             ? "Many gaming monitors start out slower than they can go. One click sets the fastest refresh rate your screen supports and turns on adaptive sync (VRR), so games look smoother and don't tear."
                             : backend.screens.length > 0
                                 ? "Your screen is already set up for games: fastest refresh rate" + (backend.screens.some(s => s.vrrCapable) ? " and adaptive sync on." : ".")
-                                : "Screen settings are in Lumen's Display page."
+                                : "Screen settings are in Settings › Display."
                     }
                     Repeater {
                         model: backend.screens
@@ -249,7 +249,7 @@ Kirigami.ApplicationWindow {
                             onClicked: backend.openDisplaySettings()
                         }
                     }
-                    // Like Lumen and System Settings: if the screen goes black, it comes back by itself.
+                    // Like Afterglow Settings: if the screen goes black, it comes back by itself.
                     Kirigami.InlineMessage {
                         Layout.fillWidth: true
                         visible: backend.screensPending

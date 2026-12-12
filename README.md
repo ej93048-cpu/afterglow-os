@@ -59,6 +59,13 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
   copy/move with progress cards, the shared Trash with Put back, a Games view (every Steam, Heroic and
   Lutris game with its size, Proton version and shader cache) and This PC. Glow (Dolphin) stays the
   default for opening folders for now; settings in `~/.config/afterglow/files.json`
+- **Afterglow Settings:** replaces KDE's System Settings, in the same Ember Rail look: a sidebar of
+  sections and a search box, with Afterglow's own pages for Display, Sound, Network (Wi-Fi, cable,
+  VPN), Bluetooth, Appearance (wallpaper, living or still, accent colour, Night Light, animation
+  speed), Notifications, Power, Games and About this PC. Every other KDE setting (mouse, keyboard,
+  shortcuts, printers, fonts, default apps...) is under "More settings" and opens in its own small
+  window. `systemsettings` and every "Configure…" button in Plasma lead here; KDE's own app is out
+  of sight in `/usr/libexec/afterglow/kde-systemsettings`, as a way back only
 - **Afterglow Storage:** frees space in one click: shader caches and Proton prefixes left by
   uninstalled games (prefixes that may hold saves aren't ticked), installed games' shader caches if you
   want, unused Flatpak runtimes, update leftovers and the previous OS version
@@ -71,7 +78,7 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
   encoder, so games lose next to no frames; settings in `~/.config/afterglow/clips.json`,
   `afterglow-clips off` stops it
 - **Game compatibility:** every Steam game in Start's "Jump back in" row carries its
-  [ProtonDB](https://www.protondb.com) rating (Platinum, Gold, Silver, Bronze or Borked), and Lumen's
+  [ProtonDB](https://www.protondb.com) rating (Platinum, Gold, Silver, Bronze or Borked), and Afterglow Settings'
   Games page lists all your installed Steam games by how well they run on Linux, worst first, each
   a click away from its ProtonDB reports (`/usr/libexec/afterglow-protondb`; ratings are kept in
   `~/.cache/afterglow/protondb.json` and re-checked every 3 days, so they show offline too)

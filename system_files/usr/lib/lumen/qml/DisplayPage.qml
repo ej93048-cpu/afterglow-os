@@ -174,7 +174,7 @@ Kirigami.ScrollablePage {
         PageHeader {
             title: "Display"
             subtitle: backend.screens.length === 1 ? "1 screen connected" : backend.screens.length + " screens connected"
-            icon: "video-display-symbolic"
+            icon: "monitor-symbolic"
             QQC2.Button {
                 text: "More settings"
                 icon.name: "configure"
@@ -194,7 +194,7 @@ Kirigami.ScrollablePage {
             Layout.fillWidth: true
             visible: backend.screensLoaded && backend.screens.length === 0
             type: Kirigami.MessageType.Warning
-            text: "Lumen couldn't read your screens. Display settings need a Plasma (Wayland) session."
+            text: "Settings couldn't read your screens. Display settings need a Plasma (Wayland) session."
         }
 
         Arrangement { page: page; visible: page.enabledScreens().length > 0 }

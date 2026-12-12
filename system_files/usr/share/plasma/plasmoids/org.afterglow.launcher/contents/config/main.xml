@@ -15,7 +15,7 @@
       <default>false</default>
     </entry>
     <entry name="defaultFavorites" type="StringList">
-      <default>steam.desktop,net.lutris.Lutris.desktop,preferred://browser,org.kde.dolphin.desktop,org.kde.konsole.desktop,org.kde.discover.desktop,systemsettings.desktop</default>
+      <default>steam.desktop,net.lutris.Lutris.desktop,preferred://browser,org.kde.dolphin.desktop,org.kde.konsole.desktop,org.kde.discover.desktop,org.afterglow.Settings.desktop</default>
     </entry>
   </group>
 </kcfg>
