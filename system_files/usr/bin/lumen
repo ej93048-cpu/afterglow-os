@@ -1,2 +1,3 @@
 #!/usr/bin/bash
-exec /usr/bin/python3 /usr/lib/lumen/app.py "$@"
+# Old name of Afterglow Settings, kept so existing shortcuts still work.
+exec /usr/bin/afterglow-settings "$@"

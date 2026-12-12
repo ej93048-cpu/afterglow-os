@@ -1,10 +1,17 @@
 #!/usr/bin/python3
-"""Lumen: Afterglow OS settings.
+"""Afterglow Settings (it began life as "Lumen"): every setting of Afterglow OS.
 
-    lumen                 open the home page
-    lumen display|games   open straight on that page
+    afterglow-settings                      open on Home
+    afterglow-settings display|sound|...    open on that page
+    afterglow-settings kcm_mouse            a KDE module, in its own window
+    systemsettings ...                      the same: KDE's System Settings is gone and its
+                                            command leads here (see 40-lumen.sh)
+
+A second start (KDE's "Configure Display Settings…", a taskbar button...) hands its page
+to the window that's already open, over D-Bus, instead of opening another window.
 """
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -12,43 +19,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import core  # noqa: E402
+import catalog  # noqa: E402
+import settings_sys as ss  # noqa: E402
 
-from PyQt6.QtCore import QObject, QTimer, QUrl, pyqtProperty, pyqtSignal, pyqtSlot  # noqa: E402
+from PyQt6.QtCore import QObject, QTimer, QUrl, pyqtProperty, pyqtSignal, pyqtSlot, pyqtClassInfo  # noqa: E402
+from PyQt6.QtDBus import QDBusConnection, QDBusInterface  # noqa: E402
 from PyQt6.QtGui import QGuiApplication, QIcon  # noqa: E402
 from PyQt6.QtQml import QQmlApplicationEngine  # noqa: E402
 
 REVERT_SECONDS = 15
 
-# Home page tiles. "page" opens one of ours; "kcm" a KDE module; "app" an application.
-TILES = [
-    {"key": "display", "name": "Display", "icon": "video-display-symbolic", "page": "display",
-     "description": "Refresh rate, resolution, size and arrangement",
-     "keywords": "screen monitor resolution refresh rate hz scale size rotation hdr vrr freesync brightness"},
-    {"key": "sound", "name": "Sound", "icon": "audio-volume-high-symbolic", "kcm": "kcm_pulseaudio",
-     "description": "Speakers, headsets and microphones", "keywords": "audio volume speaker headphones microphone"},
-    {"key": "network", "name": "Network", "icon": "network-wireless-symbolic", "kcm": "kcm_networkmanagement",
-     "description": "Wi-Fi, Ethernet and VPN", "keywords": "wifi wireless ethernet internet vpn connection"},
-    {"key": "bluetooth", "name": "Bluetooth", "icon": "bluetooth-active-symbolic", "kcm": "kcm_bluetooth",
-     "description": "Controllers, headphones and other devices", "keywords": "pair controller headset devices"},
-    {"key": "appearance", "name": "Appearance", "icon": "preferences-desktop-appearance-symbolic",
-     "kcm": "kcm_lookandfeel", "description": "Theme, colours, wallpaper and fonts",
-     "keywords": "theme dark light colour color wallpaper icons fonts look"},
-    {"key": "games", "name": "Games", "icon": "input-gaming-symbolic", "page": "games",
-     "description": "Launchers, Game Mode and the performance overlay",
-     "keywords": "steam heroic proton protondb compatibility rating protonup mangohud overlay fps gamemode gamemoderun boost priority controller"},
-    {"key": "updates", "name": "Updates", "icon": "software-update-available-symbolic", "app": "org.afterglow.Updates",
-     "description": "Keep Afterglow OS and your apps up to date", "keywords": "upgrade software system flatpak"},
-    {"key": "storage", "name": "Storage", "icon": "drive-harddisk-symbolic", "app": "org.afterglow.Storage",
-     "description": "See what's using space and free it up", "keywords": "disk space clean cleaner free shader cache proton prefix runtime"},
-    {"key": "backup", "name": "Backup", "icon": "document-save-symbolic", "app": "org.afterglow.Backup",
-     "description": "Back up files, game saves and settings, and restore them", "keywords": "backup restore saves copy drive usb nas server"},
-    {"key": "accounts", "name": "Accounts", "icon": "system-users-symbolic", "kcm": "kcm_users",
-     "description": "Your account, password and picture", "keywords": "user users password login avatar"},
-    {"key": "power", "name": "Power", "icon": "battery-full-charging-symbolic", "kcm": "kcm_powerdevilprofilesconfig",
-     "description": "Sleep, screen off and battery", "keywords": "energy battery sleep suspend screen off performance"},
-    {"key": "all", "name": "All settings", "icon": "view-app-grid-symbolic", "all": True,
-     "description": "Every KDE setting, in System Settings", "keywords": "system settings kde advanced more"},
-]
+DBUS_NAME = "org.afterglow.Settings"
 
 
 class Backend(QObject):
@@ -75,13 +56,27 @@ class Backend(QObject):
         self._timer = QTimer(self)
         self._timer.setInterval(1000)
         self._timer.timeout.connect(self._tick)
+        self._networks, self._wired, self._vpns = [], [], []
+        self._scanning, self._joining = False, ""
+        self._devices, self._bt_present, self._bt_on = [], False, False
+        self._searching, self._bt_busy = False, ""
+        self._bt_timer = QTimer(self)                 # while searching: list what turns up
+        self._bt_timer.setInterval(3000)
+        self._bt_timer.timeout.connect(self.refreshDevices)
+        self._look, self._walls, self._about = {}, [], {}
 
     def _bg(self, fn, cb):
         threading.Thread(target=lambda: self._done.emit(cb, fn()), daemon=True).start()
 
-    # ---------------------------------------------------------- home
+    # ---------------------------------------------------------- sidebar, home, search
     @pyqtProperty("QVariantList", constant=True)
-    def tiles(self): return TILES
+    def sidebar(self):
+        return catalog.sidebar(self._installed())
+
+    def _installed(self):
+        if self._modules is None:
+            self._modules = core.kde_modules()
+        return {m["id"] for m in self._modules} if self._modules else None
 
     @pyqtProperty("QVariantMap", notify=statusChanged)
     def status(self): return self._status
@@ -96,18 +91,22 @@ class Backend(QObject):
 
     @pyqtSlot(str, result="QVariantList")
     def search(self, text):
-        if self._modules is None:
-            self._modules = core.kde_modules()
-        own = [dict(t, own=True) for t in TILES if not t.get("all")]
-        return core.search(text, own, self._modules)
+        self._installed()
+        own = [dict(i, own=True) for i in catalog.own_items() if i["key"] != "home"]
+        names = {i["kcm"]: i["name"] for s in catalog.sidebar(None) for i in s["items"] if i.get("more")}
+        mods = [dict(m, name=names.get(m["id"], m["name"]),
+                     keywords=m["keywords"] + " " + catalog.MORE_KEYWORDS.get(m["id"], ""))
+                for m in (self._modules or []) if m["id"] not in catalog.KCM_TO_PAGE]
+        return core.search(text, own, mods)
 
     @pyqtSlot("QVariantMap")
     def openItem(self, item):
-        """Open a tile or search result that isn't one of our pages."""
-        if item.get("all"):
-            subprocess.Popen(["systemsettings"], start_new_session=True)
-        elif item.get("app"):
-            core.launch(item["app"])
+        """Open a sidebar entry or search result that isn't one of our pages."""
+        if hasattr(item, "toVariant"):
+            item = item.toVariant()
+        if item.get("app"):
+            if not core.launch(item["app"]):
+                core.open_store(item["app"])
         elif item.get("kcm"):
             core.open_kcm(item["kcm"])
         elif item.get("id"):
@@ -115,6 +114,14 @@ class Backend(QObject):
 
     @pyqtSlot(str)
     def openKcm(self, kid): core.open_kcm(kid)
+
+    @pyqtSlot(str)
+    def launchApp(self, app_id):
+        if not core.launch(app_id):
+            core.open_store(app_id)
+
+    # Another start of the app asked for a page (D-Bus, see main()).
+    pageRequested = pyqtSignal(str)
 
     # ---------------------------------------------------------- display
     @pyqtProperty("QVariantList", notify=screensChanged)
@@ -255,18 +262,292 @@ class Backend(QObject):
         self.changed.emit()
 
 
+    # ---------------------------------------------------------- quick settings actions
+    def _qs(self, *args):
+        self._bg(lambda: core.run([core.QS, *args]), lambda r: self.refreshStatus())
+
+    @pyqtSlot(int)
+    def setVolume(self, v): self._qs("volume", str(max(0, min(150, int(v)))))
+
+    @pyqtSlot()
+    def toggleMute(self): self._qs("mute")
+
+    @pyqtSlot()
+    def toggleMic(self): self._qs("mic-mute")
+
+    @pyqtSlot(str)
+    def setOutput(self, node_id): self._qs("output", str(node_id))
+
+    @pyqtSlot(bool)
+    def setDnd(self, on): self._qs("dnd", "on" if on else "off")
+
+    @pyqtSlot(bool)
+    def setNightLight(self, on): self._qs("nightlight", "on" if on else "off")
+
+    @pyqtSlot(str)
+    def setProfile(self, p):
+        if p in ("power-saver", "balanced", "performance"):
+            self._qs("profile", p)
+
+    @pyqtSlot(bool)
+    def setWifiEnabled(self, on):
+        self._bg(lambda: core.run([core.QS, "wifi", "on" if on else "off"]),
+                 lambda r: (self.refreshStatus(), self.refreshNetworks()))
+
+    @pyqtSlot(bool)
+    def setBluetoothEnabled(self, on):
+        self._bg(lambda: (ss.bt_power(on), core.run([core.QS, "bluetooth", "on" if on else "off"])),
+                 lambda r: (self.refreshStatus(), self.refreshDevices()))
+
+    # ---------------------------------------------------------- network
+    networksChanged = pyqtSignal()
+    networkMessage = pyqtSignal(str)
+
+    @pyqtProperty("QVariantList", notify=networksChanged)
+    def networks(self): return self._networks
+
+    @pyqtProperty("QVariantList", notify=networksChanged)
+    def wiredPorts(self): return self._wired
+
+    @pyqtProperty("QVariantList", notify=networksChanged)
+    def vpnList(self): return self._vpns
+
+    @pyqtProperty(bool, notify=networksChanged)
+    def scanning(self): return self._scanning
+
+    @pyqtProperty(str, notify=networksChanged)
+    def joining(self): return self._joining
+
+    @pyqtSlot()
+    def refreshNetworks(self):
+        if self._scanning:
+            return
+        self._scanning = True
+        self.networksChanged.emit()
+
+        def done(r):
+            self._networks, self._wired, self._vpns = r
+            self._scanning = False
+            self.networksChanged.emit()
+        self._bg(lambda: (ss.wifi_networks(), ss.wired(), ss.vpns()), done)
+
+    @pyqtSlot(str, str)
+    def joinWifi(self, ssid, password):
+        self._joining = ssid
+        self.networksChanged.emit()
+
+        def done(err):
+            self._joining = ""
+            self.networksChanged.emit()
+            if err:
+                self.networkMessage.emit(err)
+            self.refreshStatus()
+            self.refreshNetworks()
+        self._bg(lambda: ss.wifi_connect(ssid, password), done)
+
+    @pyqtSlot()
+    def leaveWifi(self):
+        self._bg(ss.wifi_disconnect, lambda r: (self.refreshStatus(), self.refreshNetworks()))
+
+    @pyqtSlot(str)
+    def forgetWifi(self, ssid):
+        self._bg(lambda: ss.wifi_forget(ssid), lambda r: self.refreshNetworks())
+
+    @pyqtSlot(str, bool)
+    def setVpn(self, name, on):
+        def done(err):
+            if err:
+                self.networkMessage.emit(err)
+            self.refreshNetworks()
+        self._bg(lambda: ss.set_vpn(name, on), done)
+
+    # ---------------------------------------------------------- bluetooth
+    devicesChanged = pyqtSignal()
+    bluetoothMessage = pyqtSignal(str)
+
+    @pyqtProperty("QVariantList", notify=devicesChanged)
+    def devices(self): return self._devices
+
+    @pyqtProperty(bool, notify=devicesChanged)
+    def hasBluetooth(self): return self._bt_present
+
+    @pyqtProperty(bool, notify=devicesChanged)
+    def bluetoothOn(self): return self._bt_on
+
+    @pyqtProperty(bool, notify=devicesChanged)
+    def searching(self): return self._searching
+
+    @pyqtProperty(str, notify=devicesChanged)
+    def btBusy(self): return self._bt_busy
+
+    @pyqtSlot()
+    def refreshDevices(self):
+        def done(r):
+            (path, on), devs = r
+            self._bt_present, self._bt_on, self._devices = bool(path), bool(on), devs
+            self.devicesChanged.emit()
+        self._bg(lambda: (ss.bt_adapter(), ss.bt_devices()), done)
+
+    @pyqtSlot(bool)
+    def setSearching(self, on):
+        self._searching = bool(on)
+        self.devicesChanged.emit()
+        self._bg(lambda: ss.bt_discovery(on), lambda r: self.refreshDevices())
+        if on:
+            self._bt_timer.start()
+        else:
+            self._bt_timer.stop()
+
+    def _bt_device(self, path, fn):
+        self._bt_busy = path
+        self.devicesChanged.emit()
+
+        def done(err):
+            self._bt_busy = ""
+            if err:
+                self.bluetoothMessage.emit(err)
+            self.refreshDevices()
+        self._bg(lambda: fn(path), done)
+
+    @pyqtSlot(str)
+    def connectDevice(self, path): self._bt_device(path, ss.bt_connect)
+
+    @pyqtSlot(str)
+    def disconnectDevice(self, path): self._bt_device(path, ss.bt_disconnect)
+
+    @pyqtSlot(str)
+    def forgetDevice(self, path): self._bt_device(path, ss.bt_forget)
+
+    # ---------------------------------------------------------- appearance
+    appearanceChanged = pyqtSignal()
+
+    @pyqtProperty("QVariantMap", notify=appearanceChanged)
+    def look(self): return self._look
+
+    @pyqtProperty("QVariantList", constant=True)
+    def accents(self): return ss.ACCENTS
+
+    @pyqtProperty("QVariantList", notify=appearanceChanged)
+    def wallpapers(self): return self._walls
+
+    @pyqtSlot()
+    def refreshAppearance(self):
+        def done(r):
+            self._look, self._walls = r
+            self.appearanceChanged.emit()
+        self._bg(lambda: (ss.appearance(), ss.wallpapers()), done)
+
+    def _set_look(self, key, value):
+        self._look = dict(self._look, **{key: value})
+        self.appearanceChanged.emit()
+
+    @pyqtSlot(str)
+    def setAccent(self, colour):
+        ss.set_accent(colour)
+        self._set_look("accent", colour)
+
+    @pyqtSlot(float)
+    def setAnimation(self, factor):
+        self._bg(lambda: ss.set_animation(factor), lambda r: None)
+        self._set_look("animation", factor)
+
+    @pyqtSlot(bool)
+    def setSingleClick(self, on):
+        self._bg(lambda: ss.set_single_click(on), lambda r: None)
+        self._set_look("singleClick", on)
+
+    @pyqtSlot(str, bool)
+    def setScene(self, scene, living):
+        self._bg(lambda: ss.set_wallpaper(scene=scene, living=living), lambda r: self.refreshAppearance())
+        self._set_look("wallpaper", {"plugin": ss.LIVING if living else "org.kde.image",
+                                     "scene": scene, "image": ""})
+
+    @pyqtSlot(str)
+    def setWallpaperImage(self, path):
+        if hasattr(path, "toString"):
+            path = path.toString()
+        path = str(path)
+        if path.startswith("file://"):
+            path = path[len("file://"):]
+        if not os.path.isfile(path) and not os.path.isdir(path):
+            return
+        if os.path.isdir(path):
+            imgs = sorted(Path(path, "contents/images").glob("*"))
+            path = str(imgs[-1]) if imgs else ""
+        self._bg(lambda: ss.set_wallpaper(path=path), lambda r: self.refreshAppearance())
+
+    # ---------------------------------------------------------- about
+    aboutChanged = pyqtSignal()
+    aboutMessage = pyqtSignal(str)
+
+    @pyqtProperty("QVariantMap", notify=aboutChanged)
+    def about(self): return self._about
+
+    @pyqtSlot()
+    def refreshAbout(self):
+        def done(r):
+            self._about = r
+            self.aboutChanged.emit()
+        self._bg(ss.about, done)
+
+    @pyqtSlot(str)
+    def renamePc(self, name):
+        def done(err):
+            self.aboutMessage.emit(err or "Renamed. Other devices see the new name from now on.")
+            self.refreshAbout()
+        self._bg(lambda: ss.rename_pc(name), done)
+
+    @pyqtSlot(str)
+    def runAppAction(self, cmd):
+        """Buttons that open a small helper (KDE's info centre...)."""
+        allowed = {"kinfocenter": ["kinfocenter"], "plasma-systemmonitor": ["plasma-systemmonitor"]}
+        if cmd in allowed and shutil.which(allowed[cmd][0]):
+            subprocess.Popen(allowed[cmd], start_new_session=True)
+
+
+@pyqtClassInfo("D-Bus Interface", "org.afterglow.Settings")
+class DBusService(QObject):
+    """org.afterglow.Settings /Settings: Open(page) shows the window on that page."""
+
+    def __init__(self, handler):
+        super().__init__()
+        self._handler = handler
+
+    @pyqtSlot(str)
+    def Open(self, page):
+        self._handler(str(page))
+
+
 def main():
+    where = catalog.route(sys.argv[1:])
+    if where[0] == "kcm":                      # a KDE module: its own window, nothing else
+        core.open_kcm(where[1], where[2])
+        return 0
+    page = where[1] if where[0] == "page" else "home"
+
     os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "org.kde.desktop")
     app = QGuiApplication(sys.argv)
-    app.setApplicationName("Lumen")
-    app.setApplicationDisplayName("Lumen")
-    app.setDesktopFileName("org.afterglow.Lumen")
+    app.setApplicationName("afterglow-settings")
+    app.setApplicationDisplayName("Settings")
+    app.setDesktopFileName("org.afterglow.Settings")
     app.setWindowIcon(QIcon.fromTheme("afterglow-lumen"))
+
+    # Already open? Show that window on the page asked for, and stop here.
+    bus = QDBusConnection.sessionBus()
+    if bus.isConnected() and not bus.registerService(DBUS_NAME):
+        iface = QDBusInterface(DBUS_NAME, "/Settings", "org.afterglow.Settings", bus)
+        if iface.isValid():
+            iface.call("Open", page)
+            return 0
+
     backend = Backend()
+    service = DBusService(lambda name: backend.pageRequested.emit(name if name in catalog.OWN_PAGES else "home"))
+    if bus.isConnected():
+        bus.registerObject("/Settings", service, QDBusConnection.RegisterOption.ExportAllSlots)
+
     engine = QQmlApplicationEngine()
     engine.rootContext().setContextProperty("backend", backend)
-    start = next((a for a in sys.argv[1:] if a in ("display", "games")), "")
-    engine.rootContext().setContextProperty("startPage", start)
+    engine.rootContext().setContextProperty("startPage", page)
     engine.load(QUrl.fromLocalFile(str(Path(__file__).resolve().parent / "qml" / "Main.qml")))
     if not engine.rootObjects():
         return 1
@@ -275,7 +556,6 @@ def main():
     code = app.exec()
     del engine                                     # before the backend it uses
     return code
-
 
 if __name__ == "__main__":
     sys.exit(main())

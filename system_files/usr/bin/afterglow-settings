@@ -1,0 +1,3 @@
+#!/usr/bin/bash
+# Afterglow Settings (see /usr/lib/lumen/app.py)
+exec /usr/bin/python3 /usr/lib/lumen/app.py "$@"

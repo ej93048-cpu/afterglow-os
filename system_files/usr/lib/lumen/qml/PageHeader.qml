@@ -9,7 +9,7 @@ RowLayout {
     property string title
     property string subtitle
     property string icon
-    property bool back: true
+    property bool back: false
     default property alias extra: extraSlot.data
     Layout.fillWidth: true
     spacing: Kirigami.Units.largeSpacing
@@ -21,7 +21,7 @@ RowLayout {
         text: "Back"
         QQC2.ToolTip.text: text
         QQC2.ToolTip.visible: hovered
-        onClicked: applicationWindow().pageStack.pop()
+        onClicked: applicationWindow().openPage("home")
     }
     IconBubble { name: root.icon; size: Kirigami.Units.gridUnit * 2.6 }
     ColumnLayout {

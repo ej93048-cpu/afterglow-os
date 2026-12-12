@@ -17,7 +17,7 @@
     afterglow-quicksettings profile power-saver|balanced|performance
     afterglow-quicksettings mode <output> <mode-id>     change a screen's refresh rate
 
-  Screens in detail (used by Lumen's Display page):
+  Screens in detail (used by Afterglow Settings' Display page):
     afterglow-quicksettings screens                JSON: every connected screen, its modes
                                                    grouped by resolution, scale, rotation,
                                                    position, VRR, HDR, brightness, tearing

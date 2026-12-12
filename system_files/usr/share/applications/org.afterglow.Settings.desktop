@@ -1,0 +1,37 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+GenericName=Afterglow Settings
+Comment=Display, sound, network, Bluetooth, appearance, games and every other setting
+Exec=afterglow-settings %U
+Icon=afterglow-lumen
+Categories=Settings;DesktopSettings;Qt;KDE;
+Keywords=settings;system settings;systemsettings;control panel;preferences;configure;options;display;screen;monitor;refresh rate;resolution;sound;volume;network;wifi;bluetooth;appearance;wallpaper;theme;accent;games;power;accounts;mouse;keyboard;shortcuts;lumen;
+StartupNotify=true
+SingleMainWindow=true
+Actions=display;sound;network;bluetooth;games;
+
+[Desktop Action display]
+Name=Display
+Icon=monitor-symbolic
+Exec=afterglow-settings display
+
+[Desktop Action sound]
+Name=Sound
+Icon=audio-volume-high-symbolic
+Exec=afterglow-settings sound
+
+[Desktop Action network]
+Name=Network
+Icon=network-wireless-symbolic
+Exec=afterglow-settings network
+
+[Desktop Action bluetooth]
+Name=Bluetooth
+Icon=network-bluetooth-symbolic
+Exec=afterglow-settings bluetooth
+
+[Desktop Action games]
+Name=Games
+Icon=applications-games-symbolic
+Exec=afterglow-settings games

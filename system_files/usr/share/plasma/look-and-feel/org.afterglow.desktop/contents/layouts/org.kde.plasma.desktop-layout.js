@@ -56,7 +56,7 @@ tasks.writeConfig("launchers", [
     "applications:com.brave.Browser.desktop",
     "applications:org.kde.dolphin.desktop",
     "applications:org.kde.konsole.desktop",
-    "applications:systemsettings.desktop"
+    "applications:org.afterglow.Settings.desktop"
 ]);
 bar.addWidget("org.kde.plasma.panelspacer");
 
