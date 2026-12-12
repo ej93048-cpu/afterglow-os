@@ -1,8 +1,8 @@
 # Afterglow Settings (/usr/lib/lumen, /usr/bin/afterglow-settings; `lumen` is its old name).
 #
-# It replaces KDE's System Settings. The plasma-systemsettings package itself has to
-# stay (plasma-desktop depends on it), so instead it is taken out of everything people
-# see and its command now leads to Afterglow Settings:
+# It replaces KDE's System Settings. The plasma-systemsettings package itself stays
+# (other Plasma packages can require it, and removing it could take them along), so it
+# is taken out of everything people see and its command leads to Afterglow Settings:
 #   - /usr/bin/systemsettings is our small wrapper. Every way into KDE's app goes through
 #     that command (Plasma's "Configure…" buttons and applets use it, KRunner too), so
 #     each lands on the matching Afterglow page, or on the one KDE module asked for in
