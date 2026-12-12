@@ -16,6 +16,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import core  # noqa: E402
 
+LOG = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "afterglow" / "updates.log"
+
 
 # ---------------------------------------------------------------- background check
 def background_check(force=False):
@@ -78,7 +80,6 @@ def window():
 
     class Backend(QObject):
         changed = pyqtSignal()
-        logChanged = pyqtSignal()
         _done = pyqtSignal(object)      # results from worker threads -> main thread
 
         def __init__(self):
@@ -89,7 +90,7 @@ def window():
             self._result = {"current": core.current_version(), "os": "", "staged": "",
                             "going_back": "", "rollback": "", "whats_new": None,
                             "apps": [], "end_of_life": [], "error": "", "time": self._conf["last_check"]}
-            self._log = ""
+            self._failed = ""            # what an update or rollback couldn't finish
             self._checked = False
             self._auto = core.auto_download_enabled()
             self._server = core.updateserver.status()
@@ -129,8 +130,8 @@ def window():
         def lastChecked(self):
             t = self._result["time"]
             return time.strftime("%-d %b, %H:%M", time.localtime(t)) if t else "never"
-        @pyqtProperty(str, notify=logChanged)
-        def log(self): return self._log
+        @pyqtProperty(str, notify=changed)
+        def failed(self): return self._failed
         @pyqtProperty(bool, notify=changed)
         def notify(self): return self._conf["notify"]
         @pyqtProperty(str, notify=changed)
@@ -161,37 +162,43 @@ def window():
                 core.save(self._conf)
             self.changed.emit()
 
-        def _append(self, line):
-            self._log = (self._log + line + "\n")[-6000:]
-            self.logChanged.emit()
-
         def _stream(self, cmd):
-            self._append("$ " + " ".join(cmd))
-            p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
-            for line in p.stdout:
-                line = line.rstrip()
-                if line:
-                    self._append(line)
-            return p.wait()
+            """Run a step, keeping its output in ~/.cache/afterglow/updates.log (for
+            troubleshooting; the window doesn't show it). True if it worked."""
+            try:
+                LOG.parent.mkdir(parents=True, exist_ok=True)
+                big = LOG.exists() and LOG.stat().st_size > 512 * 1024    # start over now and then
+                with open(LOG, "w" if big else "a") as log:
+                    log.write(time.strftime("\n[%Y-%m-%d %H:%M:%S] $ ") + " ".join(cmd) + "\n")
+                    log.flush()
+                    return subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT).returncode == 0
+            except OSError:
+                return False
 
         def _check(self):
             return core.check_all(self._conf["seen_deployment"], packages=True)
 
         @pyqtSlot()
         def check(self):
+            self._failed = ""
             self._start("checking", self._check)
 
         @pyqtSlot()
         def updateAll(self):
             def work():
-                self._log = ""
-                if self._result["os"]:
-                    self._stream(["rpm-ostree", "upgrade"])
+                failed = []
+                if self._result["os"] and not self._stream(["rpm-ostree", "upgrade"]):
+                    failed.append("the system update")
+                ok = True
                 if any(a["scope"] == "system" for a in self._result["apps"]):
-                    self._stream(["flatpak", "update", "--system", "-y", "--noninteractive"])
+                    ok &= self._stream(["flatpak", "update", "--system", "-y", "--noninteractive"])
                 if any(a["scope"] == "user" for a in self._result["apps"]):
-                    self._stream(["flatpak", "update", "--user", "-y", "--noninteractive"])
+                    ok &= self._stream(["flatpak", "update", "--user", "-y", "--noninteractive"])
+                if not ok:
+                    failed.append("app updates")
+                self._failed = "Couldn't finish " + " or ".join(failed) if failed else ""
                 return self._check()
+            self._failed = ""
             self._start("updating", work)
 
         @pyqtSlot()
@@ -199,9 +206,10 @@ def window():
             """Boot the version kept from before the last update (or, after a rollback,
             the newer one again) on the next restart. rpm-ostree asks for the password."""
             def work():
-                self._log = ""
-                self._stream(["rpm-ostree", "rollback"])
+                if not self._stream(["rpm-ostree", "rollback"]):
+                    self._failed = "Couldn't get the other version ready"
                 return self._check()
+            self._failed = ""
             self._start("rollback", work)
 
         @pyqtSlot()

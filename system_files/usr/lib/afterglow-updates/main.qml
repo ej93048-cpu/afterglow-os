@@ -61,11 +61,11 @@ Kirigami.ApplicationWindow {
                         Kirigami.Icon {
                             anchors.fill: parent
                             visible: !backend.busy
-                            source: backend.error ? "dialog-warning"
+                            source: backend.failed || backend.error ? "dialog-warning"
                                   : backend.needsRestart ? "system-reboot"
                                   : win.pending ? "update-high" : "checkmark"
                             color: win.pending || backend.needsRestart ? win.accent : Kirigami.Theme.positiveTextColor
-                            isMask: !backend.error
+                            isMask: !backend.failed && !backend.error
                         }
                     }
                     ColumnLayout {
@@ -78,6 +78,7 @@ Kirigami.ApplicationWindow {
                             text: backend.phase === "checking" ? "Checking for updates…"
                                 : backend.phase === "updating" ? "Updating…"
                                 : backend.phase === "rollback" ? "Getting the other version ready…"
+                                : backend.failed ? backend.failed
                                 : backend.error ? "Couldn't check for updates"
                                 : backend.summary ? backend.summary
                                 : backend.checked ? "You're up to date" : "Checking for updates…"
@@ -86,7 +87,8 @@ Kirigami.ApplicationWindow {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
                             opacity: 0.7
-                            text: backend.error ? backend.error
+                            text: backend.failed ? "Try again in a moment. If it keeps happening, restart your PC and try again."
+                                : backend.error ? backend.error
                                 : backend.phase === "updating" ? "You can keep using your PC. System updates finish on the next restart."
                                 : backend.goingBack ? "Your files, apps and games stay as they are."
                                 : "Last checked " + backend.lastChecked
@@ -285,21 +287,6 @@ Kirigami.ApplicationWindow {
                     text: win.pending === 1 ? "Update" : "Update all"
                     icon.name: "update-none"
                     onClicked: backend.updateAll()
-                }
-            }
-
-            // ---- progress output
-            QQC2.ScrollView {
-                Layout.fillWidth: true
-                Layout.preferredHeight: Kirigami.Units.gridUnit * 7
-                visible: backend.log.length > 0
-                QQC2.TextArea {
-                    readOnly: true
-                    wrapMode: Text.WrapAnywhere
-                    font.family: "monospace"
-                    font.pointSize: Kirigami.Theme.smallFont.pointSize
-                    text: backend.log
-                    onTextChanged: cursorPosition = length
                 }
             }
 
