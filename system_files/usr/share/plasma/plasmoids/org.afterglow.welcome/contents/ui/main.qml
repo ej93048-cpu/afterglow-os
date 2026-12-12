@@ -2,10 +2,15 @@
  * Afterglow Welcome: "Welcome <first name>" at the left end of the taskbar, with the
  * account picture in a round frame with a violet ring (initials if there's no picture).
  * Click it to change the picture or name (System Settings > Users).
+ *
+ * On the Ember Line it shares the bottom-left corner with the pills: while music plays, a
+ * game downloads or a controller needs charging, Welcome steps aside and that pill takes
+ * its place; it comes back when they're gone. The pills sit right after Welcome in the bar.
  */
 import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid
+import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.components as PlasmaComponents3
 import org.kde.kirigami as Kirigami
 import org.kde.coreaddons as KCoreAddons
@@ -23,6 +28,22 @@ PlasmoidItem {
     }
     readonly property bool hasPicture: kuser.faceIconUrl.toString() !== ""
 
+    // A pill on the same bar is showing (pills report Active while they're up).
+    readonly property var pillTypes: ["org.afterglow.nowplaying", "org.afterglow.downloads",
+                                      "org.afterglow.controllers"]
+    readonly property bool editing: Plasmoid.containment && Plasmoid.containment.corona
+                                    && Plasmoid.containment.corona.editMode
+    readonly property bool pillUp: {
+        if (editing || !Plasmoid.containment) return false;
+        const applets = Plasmoid.containment.applets || [];
+        for (let i = 0; i < applets.length; i++) {
+            const a = applets[i];
+            if (a && pillTypes.indexOf(a.pluginName) >= 0 && a.status === PlasmaCore.Types.ActiveStatus)
+                return true;
+        }
+        return false;
+    }
+
     preferredRepresentation: fullRepresentation
     Plasmoid.backgroundHints: "NoBackground"
     toolTipMainText: kuser.fullName || kuser.loginName
@@ -32,8 +53,14 @@ PlasmoidItem {
         id: area
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        Layout.minimumWidth: row.implicitWidth
-        Layout.preferredWidth: row.implicitWidth
+        // Steps aside (to nothing) while a pill has the corner.
+        readonly property real shownWidth: root.pillUp ? 0 : row.implicitWidth
+        Layout.minimumWidth: shownWidth
+        Layout.preferredWidth: shownWidth
+        Layout.maximumWidth: shownWidth
+        opacity: root.pillUp ? 0 : 1
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
         Layout.fillHeight: true
         onClicked: KCMUtils.KCMLauncher.openSystemSettings("kcm_users")
 

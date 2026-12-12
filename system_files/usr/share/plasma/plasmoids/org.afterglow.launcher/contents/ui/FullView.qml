@@ -1,10 +1,13 @@
 /*
  * The Start menu popup, "Ember Drop": it pours down from the glow in the middle of
- * the Horizon taskbar's sunset line. The layout is drawn out above "Layout" below.
+ * the Horizon taskbar's sunset line, or, on the Ember Line (the bottom taskbar), rises
+ * from the glow in the middle of the bar's top edge. The layout is drawn out above
+ * "Layout" below.
  */
 import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid
+import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.components as PlasmaComponents3
 import org.kde.plasma.extras as PlasmaExtras
 import org.kde.plasma.plasma5support as P5Support
@@ -21,8 +24,11 @@ Item {
     readonly property var searchResults: launcher.runnerModel.count > 0
                                          ? launcher.runnerModel.modelForRow(0) : null
 
-    Layout.preferredWidth: Kirigami.Units.gridUnit * 28
-    Layout.preferredHeight: Kirigami.Units.gridUnit * 36
+    // The menu meets the taskbar at its bottom edge when Start is on the Ember Line.
+    readonly property bool fromBottom: Plasmoid.location === PlasmaCore.Types.BottomEdge
+
+    Layout.preferredWidth: Kirigami.Units.gridUnit * 29
+    Layout.preferredHeight: Kirigami.Units.gridUnit * 40
     Layout.minimumWidth: Kirigami.Units.gridUnit * 26
     Layout.minimumHeight: Kirigami.Units.gridUnit * 26
 
@@ -345,7 +351,7 @@ Item {
     // position move, so it costs the GPU next to nothing.
     function playOpen() {
         content.opacity = 0;
-        drop.y = -Kirigami.Units.gridUnit;
+        drop.y = view.fromBottom ? Kirigami.Units.gridUnit : -Kirigami.Units.gridUnit;
         openAnim.restart();
     }
     ParallelAnimation {
@@ -354,20 +360,21 @@ Item {
         NumberAnimation { target: drop; property: "y"; to: 0; duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
     }
 
-    // The ember: where the menu meets the horizon line, a bright orange seam that
-    // fades out to both sides, with a faint warm glow spilling down into the menu.
+    // The ember: where the menu meets the taskbar's sunset line, a bright orange seam that
+    // fades out to both sides, with a faint warm glow spilling into the menu (along the
+    // top on the Horizon bar, along the bottom on the Ember Line).
     Rectangle {
-        anchors.top: parent.top
+        y: view.fromBottom ? parent.height - height : 0
         anchors.horizontalCenter: parent.horizontalCenter
         width: parent.width
         height: Kirigami.Units.gridUnit * 2.5
         gradient: Gradient {
-            GradientStop { position: 0; color: Qt.rgba(0.984, 0.573, 0.235, 0.16) }
-            GradientStop { position: 1; color: "transparent" }
+            GradientStop { position: 0; color: view.fromBottom ? "transparent" : Qt.rgba(0.984, 0.573, 0.235, 0.16) }
+            GradientStop { position: 1; color: view.fromBottom ? Qt.rgba(0.984, 0.573, 0.235, 0.16) : "transparent" }
         }
     }
     Rectangle {
-        anchors.top: parent.top
+        y: view.fromBottom ? parent.height - height : 0
         anchors.horizontalCenter: parent.horizontalCenter
         width: parent.width * 0.85
         height: 3
@@ -467,7 +474,7 @@ Item {
         RowLayout {
             visible: view.page === 0 && !view.searching && view.recentGames.length > 0
             Layout.fillWidth: true
-            Layout.preferredHeight: Kirigami.Units.gridUnit * 8
+            Layout.preferredHeight: Kirigami.Units.gridUnit * 9.5
             spacing: Kirigami.Units.largeSpacing
 
             GameCard {
