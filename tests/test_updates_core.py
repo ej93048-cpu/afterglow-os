@@ -171,3 +171,49 @@ class WhatsNewTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+GNOME49 = ("The GNOME 49 runtime is no longer supported as of October 18, 2026. "
+           "Please ask your application developer to migrate to a supported platform.")
+FLATPAK_LIST = "\n".join([
+    "fr.handbrake.ghb/x86_64/stable\tHandBrake\torg.gnome.Platform/x86_64/49\tcurrent",
+    "org.x.Warpinator/x86_64/stable\tWarpinator\torg.gnome.Platform/x86_64/49\tcurrent",
+    "com.vysp3r.ProtonPlus/x86_64/stable\tProtonPlus\torg.gnome.Platform/x86_64/51\tcurrent",
+    "com.example.Old/x86_64/stable\tOld App\torg.gnome.Platform/x86_64/51\tcurrent,eol=Unmaintained, sorry",
+    "org.gnome.Platform/x86_64/49\tGNOME Application Platform version 49\t\teol=" + GNOME49,
+    "org.gnome.Platform/x86_64/51\tGNOME Application Platform version 51\t\t",
+    "org.kde.Platform/x86_64/5.15-23.08\tKDE Application Platform\t\teol=old,eol-rebase=org.kde.Platform/x86_64/5.15-24.08",
+]) + "\n"
+
+
+class EndOfLife(unittest.TestCase):
+    def check(self, system, user=""):
+        def run(cmd, timeout=600):
+            return 0, (system if "--system" in cmd else user), ""
+        with mock.patch.object(core, "run", run):
+            return core.check_end_of_life()
+
+    def test_apps_grouped_by_runtime(self):
+        groups = self.check(FLATPAK_LIST)
+        self.assertEqual(groups[0], {"name": "GNOME 49", "ref": "org.gnome.Platform/x86_64/49",
+                                     "reason": GNOME49, "apps": ["HandBrake", "Warpinator"]})
+
+    def test_end_of_life_app_itself(self):
+        old = self.check(FLATPAK_LIST)[1]
+        self.assertEqual((old["name"], old["reason"], old["apps"]),
+                         ("Old App", "Unmaintained, sorry", ["Old App"]))
+
+    def test_unused_and_supported_runtimes_left_out(self):
+        self.assertEqual(len(self.check(FLATPAK_LIST)), 2)
+
+    def test_nothing_end_of_life(self):
+        self.assertEqual(self.check(FLATPAK_LIST.replace("eol=", "x=")), [])
+
+    def test_rebase_hint_not_part_of_reason(self):
+        self.assertEqual(core._eol_reason("runtime,eol=old,eol-rebase=org.kde.Platform/x86_64/5.15-24.08"), "old")
+        self.assertEqual(core._eol_reason("partial (/fr),eol=a, b"), "a, b")
+
+    def test_labels(self):
+        self.assertEqual(core.runtime_label("org.gnome.Platform/x86_64/49"), "GNOME 49")
+        self.assertEqual(core.runtime_label("org.kde.Platform/x86_64/6.10"), "KDE 6.10")
+        self.assertEqual(core.runtime_label("org.freedesktop.Platform/x86_64/25.08"), "Freedesktop 25.08")

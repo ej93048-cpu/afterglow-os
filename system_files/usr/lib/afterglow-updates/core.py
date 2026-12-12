@@ -290,6 +290,60 @@ def check_apps():
     return apps
 
 
+RUNTIME_NAMES = {"org.gnome.Platform": "GNOME", "org.kde.Platform": "KDE",
+                 "org.freedesktop.Platform": "Freedesktop"}
+
+
+def runtime_label(ref):
+    """'org.gnome.Platform/x86_64/49' -> 'GNOME 49'."""
+    parts = ref.split("/")
+    name = RUNTIME_NAMES.get(parts[0], parts[0].rsplit(".", 1)[-1])
+    return f"{name} {parts[2]}" if len(parts) > 2 else name
+
+
+def _eol_reason(options):
+    """The end-of-life reason from `flatpak list`'s Options column ('' if none). The
+    options are comma-joined and the reason itself can hold commas, so take everything
+    after 'eol=' up to an 'eol-rebase=' that may follow."""
+    i = options.find("eol=")
+    if i < 0 or (i > 0 and options[i - 1] != ","):
+        return ""
+    return options[i + 4:].split(",eol-rebase=")[0].strip()
+
+
+def check_end_of_life():
+    """Installed apps that are, or run on, something that no longer gets fixes, grouped
+    by what's out of support: [{name, ref, reason, apps: [app names]}]. Updating can't fix
+    these (the app's developer has to move it to a supported runtime), so the window
+    explains them instead of leaving flatpak's notice in the log. Unused end-of-life
+    runtimes aren't listed: `flatpak update` removes those itself."""
+    groups = {}
+    for scope in ("--system", "--user"):
+        code, out, _ = run(["flatpak", "list", scope, "--columns=ref,name,runtime,options"], timeout=60)
+        if code != 0:
+            continue
+        rows, eol = [], {}
+        for line in out.splitlines():
+            parts = (line.split("\t") + ["", "", "", ""])[:4]
+            if not parts[0] or parts[0] == "Ref":
+                continue
+            rows.append(parts)
+            reason = _eol_reason(parts[3])
+            if reason:
+                eol[parts[0]] = reason
+        for ref, name, runtime, _opts in rows:
+            if not runtime:               # a runtime, not an app
+                continue
+            for key in (ref, runtime):    # the app itself, then what it runs on
+                if key in eol:
+                    g = groups.setdefault(key, {"name": name if key == ref else runtime_label(key),
+                                                "ref": key, "reason": eol[key], "apps": []})
+                    if name not in g["apps"]:
+                        g["apps"].append(name or ref.split("/")[0])
+                    break
+    return list(groups.values())
+
+
 STATE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "afterglow" / "updates-state.json"
 
 
@@ -321,6 +375,7 @@ def check_all(seen="", packages=False):
         "rollback": rollback_target(deps),
         "whats_new": whats_new(deps, seen, packages),
         "apps": check_apps(),
+        "end_of_life": check_end_of_life(),
         "error": os_err,
         "time": time.time(),
     }

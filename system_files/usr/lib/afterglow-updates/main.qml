@@ -61,11 +61,11 @@ Kirigami.ApplicationWindow {
                         Kirigami.Icon {
                             anchors.fill: parent
                             visible: !backend.busy
-                            source: backend.error ? "dialog-warning"
+                            source: backend.failed || backend.error ? "dialog-warning"
                                   : backend.needsRestart ? "system-reboot"
                                   : win.pending ? "update-high" : "checkmark"
                             color: win.pending || backend.needsRestart ? win.accent : Kirigami.Theme.positiveTextColor
-                            isMask: !backend.error
+                            isMask: !backend.failed && !backend.error
                         }
                     }
                     ColumnLayout {
@@ -78,6 +78,7 @@ Kirigami.ApplicationWindow {
                             text: backend.phase === "checking" ? "Checking for updates…"
                                 : backend.phase === "updating" ? "Updating…"
                                 : backend.phase === "rollback" ? "Getting the other version ready…"
+                                : backend.failed ? backend.failed
                                 : backend.error ? "Couldn't check for updates"
                                 : backend.summary ? backend.summary
                                 : backend.checked ? "You're up to date" : "Checking for updates…"
@@ -86,7 +87,8 @@ Kirigami.ApplicationWindow {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
                             opacity: 0.7
-                            text: backend.error ? backend.error
+                            text: backend.failed ? "Try again in a moment. If it keeps happening, restart your PC and try again."
+                                : backend.error ? backend.error
                                 : backend.phase === "updating" ? "You can keep using your PC. System updates finish on the next restart."
                                 : backend.goingBack ? "Your files, apps and games stay as they are."
                                 : "Last checked " + backend.lastChecked
@@ -236,6 +238,39 @@ Kirigami.ApplicationWindow {
                 }
             }
 
+            // ---- apps that updating can't fix: they run on something out of support
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: backend.endOfLife.length > 0
+                spacing: 0
+                Kirigami.Heading { text: "Waiting on their developers"; level: 4; Layout.bottomMargin: Kirigami.Units.smallSpacing }
+                Repeater {
+                    model: backend.endOfLife
+                    delegate: ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        readonly property var names: modelData.apps
+                        readonly property string list: names.length > 1
+                            ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1]
+                            : names[0]
+                        readonly property bool appItself: names.length === 1 && names[0] === modelData.name
+                        Kirigami.Separator { Layout.fillWidth: true }
+                        UpdateRow {
+                            icon: "dialog-information"
+                            title: appItself
+                                ? modelData.name + " is no longer supported"
+                                : list + (names.length > 1 ? " use " : " uses ") + modelData.name + ", which no longer gets fixes"
+                            subtitle: appItself
+                                ? "Still works, but it won't get fixes anymore."
+                                : "Up to date and still working. Updates arrive once the developer moves to a newer version."
+                            QQC2.ToolTip.text: modelData.reason
+                            QQC2.ToolTip.visible: eolHover.hovered
+                            HoverHandler { id: eolHover }
+                        }
+                    }
+                }
+            }
+
             RowLayout {
                 Layout.fillWidth: true
                 QQC2.Button {
@@ -252,21 +287,6 @@ Kirigami.ApplicationWindow {
                     text: win.pending === 1 ? "Update" : "Update all"
                     icon.name: "update-none"
                     onClicked: backend.updateAll()
-                }
-            }
-
-            // ---- progress output
-            QQC2.ScrollView {
-                Layout.fillWidth: true
-                Layout.preferredHeight: Kirigami.Units.gridUnit * 7
-                visible: backend.log.length > 0
-                QQC2.TextArea {
-                    readOnly: true
-                    wrapMode: Text.WrapAnywhere
-                    font.family: "monospace"
-                    font.pointSize: Kirigami.Theme.smallFont.pointSize
-                    text: backend.log
-                    onTextChanged: cursorPosition = length
                 }
             }
 
