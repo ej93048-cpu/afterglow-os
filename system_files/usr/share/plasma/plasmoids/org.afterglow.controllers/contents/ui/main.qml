@@ -31,23 +31,47 @@ PlasmoidItem {
     readonly property int glow: 14
     readonly property int pillW: Kirigami.Units.gridUnit * 15
     readonly property int pillH: Kirigami.Units.gridUnit * 2.4
+    readonly property int barPillW: Kirigami.Units.gridUnit * 12   // in the Ember Line's welcome corner
 
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     // "Hidden" so the taskbar gives this widget no room at all (not even the spacing
     // between widgets); its pill is a window of its own and still shows.
-    Plasmoid.status: editing ? PlasmaCore.Types.ActiveStatus : PlasmaCore.Types.HiddenStatus
+    // On the Ember Line (a bottom bar) the pill sits in the bar itself, in the welcome corner,
+    // and takes room there only while it shows; anywhere else it's a small window of its own.
+    readonly property bool docked: Plasmoid.location === PlasmaCore.Types.BottomEdge
+                                   && Plasmoid.formFactor === PlasmaCore.Types.Horizontal
+    readonly property bool inBar: docked && wanted
+    property bool pillHovered: false
+    Plasmoid.status: editing || inBar ? PlasmaCore.Types.ActiveStatus : PlasmaCore.Types.HiddenStatus
     preferredRepresentation: compactRepresentation
 
     readonly property bool editing: Plasmoid.containment && Plasmoid.containment.corona
                                     && Plasmoid.containment.corona.editMode
     compactRepresentation: Item {
         readonly property int size: root.editing ? Kirigami.Units.iconSizes.small : 0
-        implicitWidth: size
+        readonly property int barWidth: root.inBar ? root.barPillW : size
+        implicitWidth: barWidth
         implicitHeight: size
-        Layout.minimumWidth: size
-        Layout.preferredWidth: size
-        Layout.maximumWidth: size
-        Kirigami.Icon { anchors.fill: parent; visible: root.editing; source: "input-gaming" }
+        Layout.minimumWidth: barWidth
+        Layout.preferredWidth: barWidth
+        Layout.maximumWidth: barWidth
+        Kirigami.Icon {
+            anchors.fill: parent
+            visible: root.editing && !root.inBar
+            source: "input-gaming"
+        }
+        Loader {
+            active: root.docked
+            anchors.fill: parent
+            anchors.topMargin: Kirigami.Units.smallSpacing
+            anchors.bottomMargin: Kirigami.Units.smallSpacing
+            sourceComponent: Component {
+                PillBody {
+                    opacity: root.inBar ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
+                }
+            }
+        }
     }
 
     // ------------------------------------------------------------------ controllers
@@ -108,7 +132,7 @@ PlasmoidItem {
     Timer {
         id: hideTimer
         onTriggered: {
-            if (pillHover.hovered) restart();
+            if (root.pillHovered) restart();
             else root.active = false;
         }
     }
@@ -133,15 +157,11 @@ PlasmoidItem {
             width: root.pillW + 2 * root.glow
             height: root.pillH + 2 * root.glow
 
-            readonly property var pad: root.shown ? root.shown.pad : ({})
-            readonly property bool low: !!root.shown && root.shown.low
-            readonly property color tone: low ? root.amber : root.violet
-            readonly property bool hasBattery: pad.battery !== null && pad.battery !== undefined
 
             opacity: 0
             property real lift: 10
             states: State {
-                name: "shown"; when: root.wanted
+                name: "shown"; when: root.wanted && !root.docked
                 PropertyChanges { frame.opacity: 1; frame.lift: 0 }
             }
             transitions: [
@@ -164,7 +184,7 @@ PlasmoidItem {
                 x: body.x; y: body.y
                 width: body.width; height: body.height
                 radius: height / 2
-                color: frame.tone
+                color: root.frame_tone
                 visible: false
             }
             MultiEffect {
@@ -173,105 +193,115 @@ PlasmoidItem {
                 blurEnabled: true
                 blur: 1.0
                 blurMax: 24
-                opacity: pillHover.hovered ? 0.55 : 0.38
+                opacity: root.pillHovered ? 0.55 : 0.38
             }
 
-            Rectangle {
+            PillBody {
                 id: body
                 x: root.glow
                 y: root.glow + frame.lift
-                width: root.pillW
-                height: root.pillH
-                radius: height / 2
-                color: root.bg
-                border.width: 1
-                border.color: Qt.rgba(frame.tone.r, frame.tone.g, frame.tone.b, 0.9)
-                clip: true
+            }
+        }
+    }
 
-                HoverHandler { id: pillHover; cursorShape: Qt.PointingHandCursor }
-                TapHandler {
-                    onTapped: {
-                        opener.connectSource("afterglow-controllers");
-                        root.active = false;
-                    }
+    // What the pill shows (used both in the bar and in the pill window)
+    readonly property var frame_pad: root.shown ? root.shown.pad : ({})
+    readonly property bool frame_low: !!root.shown && root.shown.low
+    readonly property color frame_tone: root.frame_low ? root.amber : root.violet
+    readonly property bool frame_hasBattery: root.frame_pad.battery !== null && root.frame_pad.battery !== undefined
+
+    component PillBody: Rectangle {
+        id: body
+        width: root.pillW
+        height: root.pillH
+        radius: height / 2
+        color: root.bg
+        border.width: 1
+        border.color: Qt.rgba(root.frame_tone.r, root.frame_tone.g, root.frame_tone.b, 0.9)
+        clip: true
+
+        HoverHandler { id: pillHover; onHoveredChanged: root.pillHovered = hovered; cursorShape: Qt.PointingHandCursor }
+        TapHandler {
+            onTapped: {
+                opener.connectSource("afterglow-controllers");
+                root.active = false;
+            }
+        }
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: Kirigami.Units.smallSpacing + 1
+            anchors.rightMargin: Kirigami.Units.largeSpacing * 1.5
+            spacing: Kirigami.Units.largeSpacing
+
+            Rectangle {
+                Layout.preferredWidth: body.height - 2 * (Kirigami.Units.smallSpacing + 1)
+                Layout.preferredHeight: Layout.preferredWidth
+                radius: width / 2
+                color: Qt.rgba(root.frame_tone.r, root.frame_tone.g, root.frame_tone.b, 0.25)
+                Kirigami.Icon {
+                    anchors.centerIn: parent
+                    width: parent.width * 0.6; height: width
+                    source: "input-gaming"
+                    color: root.frame_low ? root.amber : root.textMain
+                    isMask: true
                 }
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: Kirigami.Units.smallSpacing + 1
-                    anchors.rightMargin: Kirigami.Units.largeSpacing * 1.5
-                    spacing: Kirigami.Units.largeSpacing
-
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+                Text {
+                    Layout.fillWidth: true
+                    text: root.frame_pad.name || ""
+                    color: root.textMain
+                    font.pixelSize: Kirigami.Units.gridUnit * 0.75
+                    font.weight: Font.Medium
+                    elide: Text.ElideRight
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: root.shown ? root.shown.text : ""
+                    color: root.frame_low ? root.amber : root.textDim
+                    font.pixelSize: Kirigami.Units.gridUnit * 0.64
+                    elide: Text.ElideRight
+                }
+            }
+            // battery: a small bar with the number beside it
+            ColumnLayout {
+                visible: root.frame_hasBattery || !!root.frame_pad.level
+                spacing: 2
+                Text {
+                    Layout.alignment: Qt.AlignRight
+                    text: root.frame_hasBattery ? root.frame_pad.battery + "%" : (root.frame_pad.level || "")
+                    color: root.frame_low ? root.amber : root.textMain
+                    font.pixelSize: Kirigami.Units.gridUnit * 0.7
+                    font.weight: Font.Medium
+                }
+                Rectangle {
+                    visible: root.frame_hasBattery
+                    Layout.preferredWidth: Kirigami.Units.gridUnit * 2.2
+                    Layout.preferredHeight: 4
+                    radius: 2
+                    color: Qt.rgba(1, 1, 1, 0.12)
                     Rectangle {
-                        Layout.preferredWidth: body.height - 2 * (Kirigami.Units.smallSpacing + 1)
-                        Layout.preferredHeight: Layout.preferredWidth
-                        radius: width / 2
-                        color: Qt.rgba(frame.tone.r, frame.tone.g, frame.tone.b, 0.25)
-                        Kirigami.Icon {
-                            anchors.centerIn: parent
-                            width: parent.width * 0.6; height: width
-                            source: "input-gaming"
-                            color: frame.low ? root.amber : root.textMain
-                            isMask: true
+                        height: parent.height
+                        radius: 2
+                        width: root.frame_hasBattery ? parent.width * Math.max(0.05, root.frame_pad.battery / 100) : 0
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0; color: root.frame_low ? root.amber : root.violet }
+                            GradientStop { position: 1; color: root.frame_low ? root.amber : root.magenta }
                         }
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 0
-                        Text {
-                            Layout.fillWidth: true
-                            text: frame.pad.name || ""
-                            color: root.textMain
-                            font.pixelSize: Kirigami.Units.gridUnit * 0.75
-                            font.weight: Font.Medium
-                            elide: Text.ElideRight
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            text: root.shown ? root.shown.text : ""
-                            color: frame.low ? root.amber : root.textDim
-                            font.pixelSize: Kirigami.Units.gridUnit * 0.64
-                            elide: Text.ElideRight
-                        }
-                    }
-                    // battery: a small bar with the number beside it
-                    ColumnLayout {
-                        visible: frame.hasBattery || !!frame.pad.level
-                        spacing: 2
-                        Text {
-                            Layout.alignment: Qt.AlignRight
-                            text: frame.hasBattery ? frame.pad.battery + "%" : (frame.pad.level || "")
-                            color: frame.low ? root.amber : root.textMain
-                            font.pixelSize: Kirigami.Units.gridUnit * 0.7
-                            font.weight: Font.Medium
-                        }
-                        Rectangle {
-                            visible: frame.hasBattery
-                            Layout.preferredWidth: Kirigami.Units.gridUnit * 2.2
-                            Layout.preferredHeight: 4
-                            radius: 2
-                            color: Qt.rgba(1, 1, 1, 0.12)
-                            Rectangle {
-                                height: parent.height
-                                radius: 2
-                                width: frame.hasBattery ? parent.width * Math.max(0.05, frame.pad.battery / 100) : 0
-                                gradient: Gradient {
-                                    orientation: Gradient.Horizontal
-                                    GradientStop { position: 0; color: frame.low ? root.amber : root.violet }
-                                    GradientStop { position: 1; color: frame.low ? root.amber : root.magenta }
-                                }
-                            }
-                        }
-                    }
-                    Kirigami.Icon {
-                        visible: !!frame.pad.charging
-                        Layout.preferredWidth: Kirigami.Units.iconSizes.small
-                        Layout.preferredHeight: Layout.preferredWidth
-                        source: "battery-charging-symbolic"
-                        color: root.magenta
-                        isMask: true
                     }
                 }
+            }
+            Kirigami.Icon {
+                visible: !!root.frame_pad.charging
+                Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                Layout.preferredHeight: Layout.preferredWidth
+                source: "battery-charging-symbolic"
+                color: root.magenta
+                isMask: true
             }
         }
     }

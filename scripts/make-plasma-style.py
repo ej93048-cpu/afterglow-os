@@ -13,6 +13,12 @@ A taskbar along the top of the screen (the Horizon bar) gets its own "north-" fr
 the same glass, with its bottom edge drawn as the horizon, a sunset line that runs
 violet to magenta to an ember glow in the middle and back, with light rising off it.
 Plasma picks "north-" pieces for top-edge panels and falls back to the plain ones.
+
+The Ember Line (the default taskbar since 27.03.5, along the bottom) gets a "south-" frame:
+the same horizon, flipped to the bar's top edge with its light falling into the bar, on
+lighter frosted glass (more see-through where KWin can blur behind it). The taskbar's
+apps ("widgets/tasks") light that line above them: ember over the app you're in, a soft
+lilac over other open apps, amber when one wants attention.
 """
 import base64
 import gzip
@@ -32,6 +38,17 @@ VIOLET = (139, 92, 246)       # accent
 HORIZON = [(0.00, (139, 92, 246), 0.85), (0.30, (192, 38, 211), 0.95),
            (0.50, (249, 115, 22), 1.00), (0.70, (192, 38, 211), 0.95), (1.00, (139, 92, 246), 0.85)]
 HORIZON_GLOW = [0.32, 0.20, 0.12, 0.07, 0.04, 0.02]   # light rising off the line, row by row
+
+# How see-through the Ember Line's glass is, per variant (see VARIANTS): it's lighter than
+# other surfaces so the wallpaper shows through, frosted by KWin's blur.
+SOUTH_ALPHA = {"translucent": 0.58, "": 0.90, "opaque": 1.0}
+
+# The taskbar apps' marks on the line: (colour, opacity) for each state, and the
+# faint fill behind an app you point at or are in.
+TASK_LINE = {"normal": ((196, 181, 253), 0.55), "focus": None, "hover": ((196, 181, 253), 0.55),
+             "attention": ((251, 191, 36), 0.95), "minimized": ((196, 181, 253), 0.30)}
+TASK_FILL = {"normal": 0.0, "focus": 0.08, "hover": 0.06, "attention": 0.05, "minimized": 0.0}
+EMBER = [(0.0, (192, 38, 211), 1.0), (1.0, (249, 115, 22), 1.0)]
 
 # per surface: corner radius, content margin, rim opacity, shadow size/offset/strength
 STYLE = {
@@ -103,7 +120,7 @@ def horizon_gradient(gid):
     return f'<defs><linearGradient id="{gid}" x1="0" y1="0" x2="1" y2="0">{stops}</linearGradient></defs>'
 
 
-def frame(sheet, prefix, R, fill, alpha, rim, highlight=True, horizon=False):
+def frame(sheet, prefix, R, fill, alpha, rim, highlight=True, horizon=False, horizon_top=False):
     # Everything here is filled, never stroked: Plasma sizes each piece from its bounding
     # box, and a stroke pokes half a pixel outside it. That made the pieces 1 px too big,
     # which shows up as seams along the edges and gaps next to the corners.
@@ -127,6 +144,14 @@ def frame(sheet, prefix, R, fill, alpha, rim, highlight=True, horizon=False):
     def edge(name, w, h, line):
         def body(ox, oy):
             out = f'<rect {fa} x="{ox}" y="{oy}" width="{w}" height="{h}"/>'
+            if horizon_top and name == "top":
+                # The Ember Line: the horizon along the top edge, light falling into the bar.
+                gid = prefix.replace("-", "") + "horizon"
+                out += horizon_gradient(gid)
+                out += f'<rect fill="url(#{gid})" x="{ox}" y="{oy}" width="{w}" height="2"/>'
+                for i, a in enumerate(HORIZON_GLOW):
+                    out += f'<rect fill="url(#{gid})" fill-opacity="{a}" x="{ox}" y="{oy + 2 + i}" width="{w}" height="1"/>'
+                return out
             if horizon and name == "bottom":
                 # Plasma stretches this piece along the whole bar (hint-stretch-borders),
                 # so the gradient runs from one end of the bar to the other.
@@ -202,11 +227,13 @@ def build(element, variant, alpha):
     st = STYLE[element]
     R, S = st["radius"], st["shadow"]
     sheet = Sheet()
-    # The taskbar also gets the Horizon bar's "north-" frame (for top-edge panels).
-    prefixes = ["", "north-"] if element == "widgets/panel-background" else [""]
+    # The taskbar also gets the Horizon bar's "north-" frame (for top-edge panels) and the
+    # Ember Line's "south-" frame (for bottom-edge panels).
+    prefixes = ["", "north-", "south-"] if element == "widgets/panel-background" else [""]
     for pre in prefixes:
-        frame(sheet, pre, R, GLASS, alpha, st["rim"], horizon=pre == "north-")
-        if alpha < 1:
+        a = SOUTH_ALPHA[variant] if pre == "south-" else alpha
+        frame(sheet, pre, R, GLASS, a, st["rim"], horizon=pre == "north-", horizon_top=pre == "south-")
+        if a < 1:
             # blur region: same shape, fully opaque
             frame(sheet, "mask-" + pre, R, (0, 0, 0), 1.0, 0, highlight=False)
         for side in ("top", "bottom", "left", "right"):
@@ -235,10 +262,59 @@ def build(element, variant, alpha):
     return path
 
 
+def build_tasks():
+    """The taskbar apps' backgrounds: a mark on the bar's line above each open app.
+
+    On the Ember Line ("south-") the mark sits along the top edge, right on the horizon
+    line; elsewhere along the bottom. Each state is a 9-piece frame whose top (or bottom)
+    edge carries the mark, so it stretches with the app's width, short of the corners."""
+    R, line = 6, 2
+    sheet = Sheet()
+    for pre, at_top in (("", False), ("south-", True)):
+        for state, mark in TASK_LINE.items():
+            p = pre + state
+            fill = f'fill="#ffffff" fill-opacity="{TASK_FILL[state]}"'
+            gid = (pre + state + "ember").replace("-", "")
+
+            def paint(ox, oy, w, h, edge, gid=gid, mark=mark, fill=fill, state=state):
+                out = f'<rect {fill} x="{ox}" y="{oy}" width="{w}" height="{h}"/>' if TASK_FILL[state] else ""
+                if edge:
+                    y = oy if at_top else oy + h - line
+                    if mark is None:
+                        stops = "".join(f'<stop offset="{o}" stop-color="{rgb(c)}" stop-opacity="{a}"/>' for o, c, a in EMBER)
+                        out += f'<defs><linearGradient id="{gid}" x1="0" y1="0" x2="1" y2="0">{stops}</linearGradient></defs>'
+                        out += f'<rect fill="url(#{gid})" x="{ox}" y="{y}" width="{w}" height="{line}"/>'
+                    else:
+                        out += f'<rect fill="{rgb(mark[0])}" fill-opacity="{mark[1]}" x="{ox}" y="{y}" width="{w}" height="{line}"/>'
+                return out
+
+            for corner, (dx, dy) in {"topleft": (-1, -1), "topright": (1, -1),
+                                     "bottomleft": (-1, 1), "bottomright": (1, 1)}.items():
+                def rounded(ox, oy, dx=dx, dy=dy, fill=fill, state=state):
+                    if not TASK_FILL[state]:
+                        return ""
+                    cx, cy = ox + (R if dx < 0 else 0), oy + (R if dy < 0 else 0)
+                    return f'<path {fill} d="M{cx},{cy} {arc(cx, cy, dx, dy, R, False)} Z"/>'
+                sheet.group(p + "-" + corner, R, R, rounded)
+            sheet.group(p + "-top", E, R, lambda ox, oy: paint(ox, oy, E, R, at_top))
+            sheet.group(p + "-bottom", E, R, lambda ox, oy: paint(ox, oy, E, R, not at_top))
+            sheet.group(p + "-left", R, E, lambda ox, oy: paint(ox, oy, R, E, False))
+            sheet.group(p + "-right", R, E, lambda ox, oy: paint(ox, oy, R, E, False))
+            sheet.group(p + "-center", E, E, lambda ox, oy: paint(ox, oy, E, E, False))
+            for side in ("top", "bottom", "left", "right"):
+                sheet.rect(f"{p}-hint-{side}-margin", 4, 4)
+    sheet.rect("hint-stretch-borders", 1, 1)
+    path = OUT / "widgets/tasks.svgz"
+    with open(path, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as f:
+        f.write(sheet.svg().encode())
+    return path
+
+
 def main():
     for variant, alpha in VARIANTS.items():
         for element in STYLE:
             print(build(element, variant, alpha).relative_to(ROOT))
+    print(build_tasks().relative_to(ROOT))
 
     (OUT / "metadata.json").write_text(json.dumps({
         "KPlugin": {

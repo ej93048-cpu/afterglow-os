@@ -83,6 +83,9 @@ systemctl enable sddm.service
 ### 5. Desktop theme #########################################################
 # Colours, wallpaper, logo and the "Afterglow Neon" global theme come from system_files/.
 dnf5 install -y papirus-icon-theme rsms-inter-fonts jetbrains-mono-fonts-all
+# Geist, the interface font, ships in system_files/usr/share/fonts/geist (OFL, from Vercel's
+# geist 1.10.0 package); Inter stays for the sign-in screen.
+fc-cache -f /usr/share/fonts/geist
 
 # Violet folders: point Papirus's folder icons at its violet set (what papirus-folders does).
 for theme in /usr/share/icons/Papirus /usr/share/icons/Papirus-Dark /usr/share/icons/Papirus-Light; do

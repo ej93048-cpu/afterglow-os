@@ -27,8 +27,9 @@ PlasmoidItem {
     hideOnWindowDeactivate: true
 
     // The menu uses Plasma's normal applet popup, but anchored to a marker at the middle
-    // of the bar the Start button is on: on the Horizon bar it drops from the bright middle
-    // of the horizon, and on the islands taskbar it sits just above the left island. The compact button publishes the marker here;
+    // of the bar the Start button is on: on the Ember Line it rises from the glowing middle
+    // of the bottom bar, on the Horizon bar it drops from the bright middle of the horizon,
+    // and on the islands taskbar it sits just above the left island. The compact button publishes the marker here;
     // FullView hands it to the popup window.
     property Item centreAnchor: null
 
@@ -114,7 +115,8 @@ PlasmoidItem {
         // rounded pill holding the Afterglow "A", underlined with a short copy of the
         // horizon's sunset line. Pointed at, the underline glows; while Start is open the
         // pill fills with ember and the underline spreads across it.
-        readonly property bool pillStyle: !withSearch && Plasmoid.location === PlasmaCore.Types.TopEdge
+        readonly property bool pillStyle: !withSearch && (Plasmoid.location === PlasmaCore.Types.TopEdge
+                                                            || Plasmoid.location === PlasmaCore.Types.BottomEdge)
         readonly property real pillHeight: Math.round(height * 0.84)
         readonly property real pillWidth: Math.round(pillHeight * 2.1)
 

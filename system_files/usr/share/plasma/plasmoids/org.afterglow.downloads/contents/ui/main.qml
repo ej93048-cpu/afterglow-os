@@ -34,23 +34,47 @@ PlasmoidItem {
     readonly property int glow: 14
     readonly property int pillW: Kirigami.Units.gridUnit * 22      // same as Now Playing
     readonly property int pillH: Kirigami.Units.gridUnit * 3
+    readonly property int barPillW: Kirigami.Units.gridUnit * 17   // in the Ember Line's welcome corner
 
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
     // "Hidden" so the taskbar gives this widget no room at all (not even the spacing
     // between widgets); its pill is a window of its own and still shows.
-    Plasmoid.status: editing ? PlasmaCore.Types.ActiveStatus : PlasmaCore.Types.HiddenStatus
+    // On the Ember Line (a bottom bar) the pill sits in the bar itself, in the welcome corner,
+    // and takes room there only while it shows; anywhere else it's a small window of its own.
+    readonly property bool docked: Plasmoid.location === PlasmaCore.Types.BottomEdge
+                                   && Plasmoid.formFactor === PlasmaCore.Types.Horizontal
+    readonly property bool inBar: docked && wanted
+    property bool pillHovered: false
+    Plasmoid.status: editing || inBar ? PlasmaCore.Types.ActiveStatus : PlasmaCore.Types.HiddenStatus
     preferredRepresentation: compactRepresentation
 
     readonly property bool editing: Plasmoid.containment && Plasmoid.containment.corona
                                     && Plasmoid.containment.corona.editMode
     compactRepresentation: Item {
         readonly property int size: root.editing ? Kirigami.Units.iconSizes.small : 0
-        implicitWidth: size
+        readonly property int barWidth: root.inBar ? root.barPillW : size
+        implicitWidth: barWidth
         implicitHeight: size
-        Layout.minimumWidth: size
-        Layout.preferredWidth: size
-        Layout.maximumWidth: size
-        Kirigami.Icon { anchors.fill: parent; visible: root.editing; source: "download" }
+        Layout.minimumWidth: barWidth
+        Layout.preferredWidth: barWidth
+        Layout.maximumWidth: barWidth
+        Kirigami.Icon {
+            anchors.fill: parent
+            visible: root.editing && !root.inBar
+            source: "download"
+        }
+        Loader {
+            active: root.docked
+            anchors.fill: parent
+            anchors.topMargin: Kirigami.Units.smallSpacing
+            anchors.bottomMargin: Kirigami.Units.smallSpacing
+            sourceComponent: Component {
+                PillBody {
+                    opacity: root.inBar ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
+                }
+            }
+        }
     }
 
     // ------------------------------------------------------------------ readings
@@ -169,14 +193,11 @@ PlasmoidItem {
             width: root.pillW + 2 * root.glow
             height: root.pillH + 2 * root.glow
 
-            readonly property var d: root.shown || ({})
-            readonly property color tone: root.done ? root.green : root.violet
-            readonly property real progress: d.total ? Math.min(1, d.done / d.total) : 0
 
             opacity: 0
             property real lift: 10
             states: State {
-                name: "shown"; when: root.wanted
+                name: "shown"; when: root.wanted && !root.docked
                 PropertyChanges { frame.opacity: 1; frame.lift: 0 }
             }
             transitions: [
@@ -199,7 +220,7 @@ PlasmoidItem {
                 x: body.x; y: body.y
                 width: body.width; height: body.height
                 radius: height / 2
-                color: frame.tone
+                color: root.frame_tone
                 visible: false
             }
             MultiEffect {
@@ -208,161 +229,170 @@ PlasmoidItem {
                 blurEnabled: true
                 blur: 1.0
                 blurMax: 24
-                opacity: pillHover.hovered ? 0.55 : 0.38
+                opacity: root.pillHovered ? 0.55 : 0.38
             }
 
-            Rectangle {
+            PillBody {
                 id: body
                 x: root.glow
                 y: root.glow + frame.lift
-                width: root.pillW
-                height: root.pillH
-                radius: height / 2
-                color: root.bg
-                border.width: 1
-                border.color: Qt.rgba(frame.tone.r, frame.tone.g, frame.tone.b, 0.9)
-                clip: true
+            }
+        }
+    }
 
-                HoverHandler { id: pillHover; cursorShape: Qt.PointingHandCursor }
-                TapHandler {
-                    onTapped: {
-                        if (closeHover.hovered) return;          // the × handles its own click
-                        opener.connectSource(frame.d.source === "os" ? "afterglow-updates"
-                                                                     : "steam steam://open/downloads");
+    // What the pill shows (used both in the bar and in the pill window)
+    readonly property var frame_d: root.shown || ({})
+    readonly property color frame_tone: root.done ? root.green : root.violet
+    readonly property real frame_progress: root.frame_d.total ? Math.min(1, root.frame_d.done / root.frame_d.total) : 0
+
+    component PillBody: Rectangle {
+        id: body
+        width: root.pillW
+        height: root.pillH
+        radius: height / 2
+        color: root.bg
+        border.width: 1
+        border.color: Qt.rgba(root.frame_tone.r, root.frame_tone.g, root.frame_tone.b, 0.9)
+        clip: true
+
+        HoverHandler { id: pillHover; onHoveredChanged: root.pillHovered = hovered; cursorShape: Qt.PointingHandCursor }
+        TapHandler {
+            onTapped: {
+                if (closeHover.hovered) return;          // the × handles its own click
+                opener.connectSource(root.frame_d.source === "os" ? "afterglow-updates"
+                                                             : "steam steam://open/downloads");
+            }
+        }
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: Kirigami.Units.smallSpacing + 2
+            anchors.rightMargin: Kirigami.Units.largeSpacing
+            spacing: Kirigami.Units.largeSpacing
+
+            // cover art (round, like Now Playing), or an icon
+            Item {
+                Layout.preferredWidth: body.height - 2 * (Kirigami.Units.smallSpacing + 2)
+                Layout.preferredHeight: Layout.preferredWidth
+                Image {
+                    id: art
+                    anchors.fill: parent
+                    source: root.frame_d.art ? "file://" + root.frame_d.art : ""
+                    fillMode: Image.PreserveAspectCrop
+                    visible: false
+                    asynchronous: true
+                }
+                Rectangle { id: artMask; anchors.fill: parent; radius: width / 2; visible: false; layer.enabled: true }
+                MultiEffect {
+                    anchors.fill: parent
+                    source: art
+                    maskEnabled: true
+                    maskSource: artMask
+                    visible: art.status === Image.Ready
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    radius: width / 2
+                    visible: art.status !== Image.Ready
+                    color: Qt.rgba(root.frame_tone.r, root.frame_tone.g, root.frame_tone.b, 0.25)
+                    Kirigami.Icon {
+                        anchors.centerIn: parent
+                        width: parent.width * 0.55; height: width
+                        source: root.done ? "checkmark" : (root.frame_d.source === "os" ? "system-software-update" : "download")
+                        color: root.textMain
+                        isMask: true
                     }
                 }
+            }
 
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 3
                 RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: Kirigami.Units.smallSpacing + 2
-                    anchors.rightMargin: Kirigami.Units.largeSpacing
-                    spacing: Kirigami.Units.largeSpacing
-
-                    // cover art (round, like Now Playing), or an icon
-                    Item {
-                        Layout.preferredWidth: body.height - 2 * (Kirigami.Units.smallSpacing + 2)
-                        Layout.preferredHeight: Layout.preferredWidth
-                        Image {
-                            id: art
-                            anchors.fill: parent
-                            source: frame.d.art ? "file://" + frame.d.art : ""
-                            fillMode: Image.PreserveAspectCrop
-                            visible: false
-                            asynchronous: true
-                        }
-                        Rectangle { id: artMask; anchors.fill: parent; radius: width / 2; visible: false; layer.enabled: true }
-                        MultiEffect {
-                            anchors.fill: parent
-                            source: art
-                            maskEnabled: true
-                            maskSource: artMask
-                            visible: art.status === Image.Ready
-                        }
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: width / 2
-                            visible: art.status !== Image.Ready
-                            color: Qt.rgba(frame.tone.r, frame.tone.g, frame.tone.b, 0.25)
-                            Kirigami.Icon {
-                                anchors.centerIn: parent
-                                width: parent.width * 0.55; height: width
-                                source: root.done ? "checkmark" : (frame.d.source === "os" ? "system-software-update" : "download")
-                                color: root.textMain
-                                isMask: true
-                            }
-                        }
-                    }
-
-                    ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
+                    Text {
                         Layout.fillWidth: true
-                        spacing: 3
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Kirigami.Units.smallSpacing
-                            Text {
-                                Layout.fillWidth: true
-                                text: frame.d.name || ""
-                                color: root.textMain
-                                font.pixelSize: Kirigami.Units.gridUnit * 0.75
-                                font.weight: Font.Medium
-                                elide: Text.ElideRight
-                            }
-                            Text {
-                                visible: root.others > 0 && !root.done
-                                text: i18n("+%1 more", root.others)
-                                color: root.textDim
-                                font.pixelSize: Kirigami.Units.gridUnit * 0.6
-                            }
+                        text: root.frame_d.name || ""
+                        color: root.textMain
+                        font.pixelSize: Kirigami.Units.gridUnit * 0.75
+                        font.weight: Font.Medium
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        visible: root.others > 0 && !root.done
+                        text: i18n("+%1 more", root.others)
+                        color: root.textDim
+                        font.pixelSize: Kirigami.Units.gridUnit * 0.6
+                    }
+                }
+                // progress bar: a moving shimmer when the size isn't known
+                Rectangle {
+                    id: track
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 4
+                    radius: 2
+                    color: Qt.rgba(1, 1, 1, 0.12)
+                    clip: true
+                    readonly property bool unknown: !root.done && !root.frame_d.total
+                    onUnknownChanged: if (!unknown) bar.x = 0
+                    Rectangle {
+                        id: bar
+                        height: parent.height
+                        radius: 2
+                        width: root.done ? parent.width : track.unknown ? parent.width * 0.3 : parent.width * Math.max(0.02, root.frame_progress)
+                        Behavior on width { enabled: !track.unknown; NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
+                        opacity: root.frame_d.paused ? 0.45 : 1
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0; color: root.done ? root.green : root.violet }
+                            GradientStop { position: 1; color: root.done ? root.green : root.magenta }
                         }
-                        // progress bar: a moving shimmer when the size isn't known
-                        Rectangle {
-                            id: track
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 4
-                            radius: 2
-                            color: Qt.rgba(1, 1, 1, 0.12)
-                            clip: true
-                            readonly property bool unknown: !root.done && !frame.d.total
-                            onUnknownChanged: if (!unknown) bar.x = 0
-                            Rectangle {
-                                id: bar
-                                height: parent.height
-                                radius: 2
-                                width: root.done ? parent.width : track.unknown ? parent.width * 0.3 : parent.width * Math.max(0.02, frame.progress)
-                                Behavior on width { enabled: !track.unknown; NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
-                                opacity: frame.d.paused ? 0.45 : 1
-                                gradient: Gradient {
-                                    orientation: Gradient.Horizontal
-                                    GradientStop { position: 0; color: root.done ? root.green : root.violet }
-                                    GradientStop { position: 1; color: root.done ? root.green : root.magenta }
-                                }
-                                SequentialAnimation on x {
-                                    running: track.unknown && pill.visible
-                                    loops: Animation.Infinite
-                                    NumberAnimation { from: -track.width * 0.3; to: track.width; duration: 1400; easing.type: Easing.InOutSine }
-                                }
-                            }
-                        }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Text {
-                                Layout.fillWidth: true
-                                text: root.shown ? root.detail(frame.d) : ""
-                                color: root.done ? root.green : root.textDim
-                                font.pixelSize: Kirigami.Units.gridUnit * 0.62
-                                elide: Text.ElideRight
-                            }
-                            Text {
-                                visible: !root.done && text.length > 0
-                                text: root.shown && !frame.d.paused ? root.timeLeft(frame.d) : ""
-                                color: root.textDim
-                                font.pixelSize: Kirigami.Units.gridUnit * 0.62
-                            }
+                        SequentialAnimation on x {
+                            running: track.unknown && pill.visible
+                            loops: Animation.Infinite
+                            NumberAnimation { from: -track.width * 0.3; to: track.width; duration: 1400; easing.type: Easing.InOutSine }
                         }
                     }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text {
+                        Layout.fillWidth: true
+                        text: root.shown ? root.detail(root.frame_d) : ""
+                        color: root.done ? root.green : root.textDim
+                        font.pixelSize: Kirigami.Units.gridUnit * 0.62
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        visible: !root.done && text.length > 0
+                        text: root.shown && !root.frame_d.paused ? root.timeLeft(root.frame_d) : ""
+                        color: root.textDim
+                        font.pixelSize: Kirigami.Units.gridUnit * 0.62
+                    }
+                }
+            }
 
-                    // × : hide until the next download
-                    Rectangle {
-                        Layout.preferredWidth: Kirigami.Units.gridUnit * 1.2
-                        Layout.preferredHeight: Layout.preferredWidth
-                        radius: width / 2
-                        color: closeHover.hovered ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
-                        opacity: pillHover.hovered ? 1 : 0.5
-                        Kirigami.Icon {
-                            anchors.centerIn: parent
-                            width: parent.width * 0.6; height: width
-                            source: "window-close-symbolic"
-                            color: root.textMain
-                            isMask: true
-                        }
-                        HoverHandler { id: closeHover }
-                        TapHandler {
-                            onTapped: {
-                                if (root.done) { root.finished = null; return; }
-                                if (root.current) root.dismissed[root.current.id] = true;
-                                root.current = null;
-                            }
-                        }
+            // × : hide until the next download
+            Rectangle {
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 1.2
+                Layout.preferredHeight: Layout.preferredWidth
+                radius: width / 2
+                color: closeHover.hovered ? Qt.rgba(1, 1, 1, 0.12) : "transparent"
+                opacity: pillHover.hovered ? 1 : 0.5
+                Kirigami.Icon {
+                    anchors.centerIn: parent
+                    width: parent.width * 0.6; height: width
+                    source: "window-close-symbolic"
+                    color: root.textMain
+                    isMask: true
+                }
+                HoverHandler { id: closeHover }
+                TapHandler {
+                    onTapped: {
+                        if (root.done) { root.finished = null; return; }
+                        if (root.current) root.dismissed[root.current.id] = true;
+                        root.current = null;
                     }
                 }
             }
