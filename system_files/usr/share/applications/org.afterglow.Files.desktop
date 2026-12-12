@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Afterglow Files
+GenericName=File Manager
+Comment=Browse your files, games and drives
+Exec=afterglow-files %U
+Icon=afterglow-files
+Categories=System;FileTools;FileManager;Utility;
+MimeType=inode/directory;
+Keywords=files;folders;file manager;explorer;browse;trash;drives;games;
+StartupNotify=true
