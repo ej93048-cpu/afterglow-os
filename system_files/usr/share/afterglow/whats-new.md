@@ -5,6 +5,9 @@
 # short, plain-language highlights; releases in between the old and the new version
 # are all shown. A rebuild that keeps the version number needs no new section.
 
+## 27.03.6
+- A new Start button: the Afterglow logo next to the words AFTERGLOW MENU, with nothing around them. Point at it and the logo glows violet; open Start and it glows ember.
+
 ## 27.03.5
 - A new taskbar, the Ember Line: one bar along the bottom on frosted glass, its top edge the Afterglow sunset line. Start and your apps sit together in the middle, and the line glows above each open app.
 - The Start menu now rises from the middle of the bar, a little taller, with bigger Jump back in cards. Everything in it stays the same.
