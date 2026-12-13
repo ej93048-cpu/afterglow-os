@@ -7,7 +7,8 @@
 #    Accounts that picked something else are left alone.
 # 2. Afterglow accounts made with an older taskbar layout get the current one once
 #    (bump LAYOUT_VERSION when the default layout gains something people should see).
-# 3. The Welcome tour opens at the first login.
+# 3. Old copies of Afterglow's own widgets in the home folder are moved aside.
+# 4. The Welcome tour opens at the first login.
 set -u
 
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}"
@@ -39,5 +40,20 @@ TRAY_FILE="$CONF/afterglow/tray-tidied"
 if [ "$(cat "$TRAY_FILE" 2>/dev/null)" != "$LAYOUT_VERSION" ]; then
     ( /usr/libexec/afterglow-tray-tidy >/dev/null 2>&1 && echo "$LAYOUT_VERSION" > "$TRAY_FILE" ) &
 fi
+
+# Afterglow's own widgets ship with the OS. A copy of one under ~/.local/share/plasma/plasmoids
+# (left by a test install with kpackagetool6) wins over the OS's copy, so that account keeps an
+# old Start button or taskbar widget after every update. Move such copies aside; Plasma picks
+# up the OS's version at the next login. Widgets that aren't Afterglow's are left alone.
+LOCAL_WIDGETS="${XDG_DATA_HOME:-$HOME/.local/share}/plasma/plasmoids"
+STALE_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/afterglow/old-widgets"
+SYSTEM_WIDGETS="${AFTERGLOW_SYSTEM_PLASMOIDS:-/usr/share/plasma/plasmoids}"
+for local in "$LOCAL_WIDGETS"/org.afterglow.*; do
+    [ -d "$local" ] || continue
+    id=$(basename "$local")
+    [ -d "$SYSTEM_WIDGETS/$id" ] || continue
+    mkdir -p "$STALE_DIR"
+    mv "$local" "$STALE_DIR/$id.$(date +%Y%m%d%H%M%S)"
+done
 
 /usr/bin/afterglow-welcome --first-login &
