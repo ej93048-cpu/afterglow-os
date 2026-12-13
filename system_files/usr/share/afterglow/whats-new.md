@@ -5,6 +5,12 @@
 # short, plain-language highlights; releases in between the old and the new version
 # are all shown. A rebuild that keeps the version number needs no new section.
 
+## 27.04 "Damson"
+- Welcome to Afterglow OS Damson. It brings Afterglow's own apps for the everyday things, with a matching look: a sidebar on the left, the sunset line on top.
+- Afterglow Settings takes over from KDE's System Settings. It has new pages for Sound, Network, Bluetooth, Appearance, Notifications, Power and About this PC. Everything else, like the mouse, keyboard and printers, is under More settings, and every Configure button on the desktop opens here.
+- Afterglow Files is a new file manager with big thumbnails, search as you type, copy and move with progress, Trash with Put back, and a Games view that shows how much space each game and its shader cache take. Glow still opens your folders for now; find Afterglow Files in Start.
+- Afterglow Updates now tells you which apps are waiting on their developers because they still use an old runtime, and it explains in plain words when an update can't finish instead of showing raw console output.
+
 ## 27.03.6
 - A new Start button: the Afterglow logo next to the words AFTERGLOW MENU, with nothing around them. Point at it and the logo glows violet; open Start and it glows ember.
 
