@@ -5,6 +5,9 @@
 # short, plain-language highlights; releases in between the old and the new version
 # are all shown. A rebuild that keeps the version number needs no new section.
 
+## 27.04.2
+- The Now Playing, download and controller pills show up in the taskbar's Welcome corner again. In 27.04 they never appeared, and Welcome disappeared while one should have been showing.
+
 ## 27.04.1
 - If an old copy of an Afterglow widget was left in your home folder by a test install, it no longer replaces the one Afterglow OS ships, so you always get the current Start button and taskbar widgets. The old copy is kept in ~/.local/share/afterglow/old-widgets.
 
