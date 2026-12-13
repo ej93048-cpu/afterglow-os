@@ -47,17 +47,20 @@ PlasmoidItem {
     property bool pillHovered: false
     Plasmoid.status: editing || inBar ? PlasmaCore.Types.ActiveStatus : PlasmaCore.Types.HiddenStatus
     preferredRepresentation: compactRepresentation
+    // The widget's room on the taskbar: the pill's width while it's in the bar, a small marker
+    // while editing the panel, otherwise none.
+    readonly property int taskbarWidth: inBar ? barPillW : (editing ? Kirigami.Units.iconSizes.small : 0)
+    Layout.minimumWidth: taskbarWidth
+    Layout.preferredWidth: taskbarWidth
+    Layout.maximumWidth: taskbarWidth
 
     readonly property bool editing: Plasmoid.containment && Plasmoid.containment.corona
                                     && Plasmoid.containment.corona.editMode
-    compactRepresentation: Item {
-        readonly property int size: root.editing ? Kirigami.Units.iconSizes.small : 0
-        readonly property int barWidth: root.inBar ? root.barPillW : size
-        implicitWidth: barWidth
-        implicitHeight: size
-        Layout.minimumWidth: barWidth
-        Layout.preferredWidth: barWidth
-        Layout.maximumWidth: barWidth
+    // Plasma doesn't build a separate taskbar part for a widget that starts hidden and with
+    // no size, as these do, so there's none: the widget draws its taskbar part itself, below.
+    compactRepresentation: Item {}
+    Item {
+        anchors.fill: parent
         Kirigami.Icon {
             anchors.fill: parent
             visible: root.editing && !root.inBar
@@ -70,6 +73,7 @@ PlasmoidItem {
             anchors.bottomMargin: Kirigami.Units.smallSpacing
             sourceComponent: Component {
                 PillBody {
+                    inBarStyle: true
                     opacity: root.inBar ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
                 }
@@ -247,6 +251,9 @@ PlasmoidItem {
 
     component PillBody: Rectangle {
         id: body
+        // In the taskbar the pill is shorter than the bar (about 44 px), so it shows the name
+        // over the progress line, without the line of details under it.
+        property bool inBarStyle: false
         width: root.pillW
         height: root.pillH
         radius: height / 2
@@ -349,7 +356,7 @@ PlasmoidItem {
                             GradientStop { position: 1; color: root.done ? root.green : root.magenta }
                         }
                         SequentialAnimation on x {
-                            running: track.unknown && pill.visible
+                            running: track.unknown && (pill.visible || root.inBar)
                             loops: Animation.Infinite
                             NumberAnimation { from: -track.width * 0.3; to: track.width; duration: 1400; easing.type: Easing.InOutSine }
                         }
@@ -357,6 +364,7 @@ PlasmoidItem {
                 }
                 RowLayout {
                     Layout.fillWidth: true
+                    visible: !body.inBarStyle
                     Text {
                         Layout.fillWidth: true
                         text: root.shown ? root.detail(root.frame_d) : ""
