@@ -73,6 +73,7 @@ PlasmoidItem {
             anchors.bottomMargin: Kirigami.Units.smallSpacing
             sourceComponent: Component {
                 PillBody {
+                    inBarStyle: true
                     opacity: root.inBar ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
                 }
@@ -250,6 +251,9 @@ PlasmoidItem {
 
     component PillBody: Rectangle {
         id: body
+        // In the taskbar the pill is shorter than the bar (about 44 px), so it shows the name
+        // over the progress line, without the line of details under it.
+        property bool inBarStyle: false
         width: root.pillW
         height: root.pillH
         radius: height / 2
@@ -352,7 +356,7 @@ PlasmoidItem {
                             GradientStop { position: 1; color: root.done ? root.green : root.magenta }
                         }
                         SequentialAnimation on x {
-                            running: track.unknown && pill.visible
+                            running: track.unknown && (pill.visible || root.inBar)
                             loops: Animation.Infinite
                             NumberAnimation { from: -track.width * 0.3; to: track.width; duration: 1400; easing.type: Easing.InOutSine }
                         }
@@ -360,6 +364,7 @@ PlasmoidItem {
                 }
                 RowLayout {
                     Layout.fillWidth: true
+                    visible: !body.inBarStyle
                     Text {
                         Layout.fillWidth: true
                         text: root.shown ? root.detail(root.frame_d) : ""

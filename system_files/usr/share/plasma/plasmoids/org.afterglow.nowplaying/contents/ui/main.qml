@@ -78,6 +78,7 @@ PlasmoidItem {
             anchors.bottomMargin: Kirigami.Units.smallSpacing
             sourceComponent: Component {
                 PillBody {
+                    inBarStyle: true
                     opacity: root.inBar ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic } }
                 }
@@ -272,6 +273,9 @@ PlasmoidItem {
 
     component PillBody: Rectangle {
         id: body
+        // In the taskbar the pill is shorter than the bar (about 44 px), so it shows one line
+        // ("song · artist") over the progress line, and no previous button.
+        property bool inBarStyle: false
         width: root.pillW
         height: root.pillH
         radius: height / 2
@@ -342,7 +346,7 @@ PlasmoidItem {
                     spacing: Kirigami.Units.smallSpacing
                     Text {
                         Layout.fillWidth: true
-                        text: root.title
+                        text: body.inBarStyle && root.artist ? root.title + " · " + root.artist : root.title
                         color: root.textMain
                         font.pixelSize: Kirigami.Units.gridUnit * 0.75
                         font.weight: Font.Medium
@@ -376,6 +380,7 @@ PlasmoidItem {
                 }
                 RowLayout {
                     Layout.fillWidth: true
+                    visible: !body.inBarStyle
                     Text {
                         Layout.fillWidth: true
                         text: root.artist || (root.playing ? "" : i18n("Paused"))
@@ -397,6 +402,7 @@ PlasmoidItem {
 
             PillButton {
                 icon: "media-skip-backward"
+                visible: !body.inBarStyle
                 enabled: !!root.player && root.player.canGoPrevious
                 onClicked: root.player.Previous()
             }
