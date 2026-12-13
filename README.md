@@ -86,7 +86,7 @@ A gaming-focused Fedora Atomic distro with KDE Plasma, built as a bootc containe
   way: cover art, progress, speed and time left, then "Ready to play"
 - **Afterglow Updates:** OS and app updates in one place, with a taskbar icon that appears when
   something is waiting; installed PCs follow the images published by GitHub Actions
-- **Branding:** shows as "Afterglow OS 27.03 (Horizon)", imagined by Jones Tech (`ID` and `VERSION_ID` stay Fedora's for compatibility)
+- **Branding:** shows as "Afterglow OS 27.04 (Damson)", imagined by Jones Tech (`ID` and `VERSION_ID` stay Fedora's for compatibility)
 - **NVIDIA edition:** open kernel driver (RTX 20-series and newer, incl. RTX 50) built in
 
 ## Build
@@ -107,7 +107,7 @@ make iso NVIDIA=1     # make output/nvidia/bootiso/install.iso
 Releases are `YY.MM` plus a codename, e.g. **26.12 "Amethyst"**. Every published change gets a new
 version: `make release` makes the next point release with the same codename (26.12.1, 26.12.2, ...),
 or `YY.MM` in a new month. Only major releases get a new codename: `make release MAJOR=1`
-(latest: 27.03 "Horizon"). Images are tagged `latest` and the version.
+(latest: 27.04 "Damson"). Images are tagged `latest` and the version.
 Add a few plain-language highlights for each release to
 `system_files/usr/share/afterglow/whats-new.md`: Afterglow Updates shows them after the update.
 
@@ -132,15 +132,19 @@ Add a few plain-language highlights for each release to
    caches, lighter file indexing, low-memory handling); one-key game clips; a living wallpaper that
    animates; Night Light and Mute mic in Quick Settings with a taskbar mic indicator; Shut down and
    Restart that force-close stuck apps; and notification pop-ups that stay on screen
-10. After 27.02: automatic VM test of every build in CI, ~~a one-click rollback in Afterglow Updates~~
+10. ~~**27.04 "Damson"**~~: Afterglow's own everyday apps. Afterglow Settings replaces KDE's System
+   Settings (Sound, Network, Bluetooth, Appearance and more; other KDE modules in their own window),
+   Afterglow Files (file manager with a Games view), the Ember Line taskbar and the Afterglow menu
+   Start button (27.03.5 and 27.03.6), and end-of-life app notices in Afterglow Updates
+11. After 27.02: automatic VM test of every build in CI, ~~a one-click rollback in Afterglow Updates~~
    (27.02.2), ~~a desktop Game Mode toggle in Quick Settings~~ (27.01.3), and ~~the Horizon
    taskbar~~ (27.02.9)
-11. ~~A built-in fix for crackling game audio~~ (26.12.5). ~~Smaller updates~~ (26.12.6: the image is
+12. ~~A built-in fix for crackling game audio~~ (26.12.5). ~~Smaller updates~~ (26.12.6: the image is
    split into ~96 layers grouped by package, so an update only downloads the packages that changed;
    the first update after 26.12.6 is still a full download). Also planned:
    ~~**Afterglow Backup**~~ (27.02.3: scheduled backups of your files, game saves and app settings to a drive or
    server, with one-click restore from Afterglow Welcome on a fresh install)
-12. Next ideas:
+13. Next ideas:
     - ~~**Controller hub**~~ (26.12.7: Afterglow Controllers)
     - ~~**What's new card:** after an update, a small card with what changed and a link to roll back~~
       (27.02.2: highlights come from `system_files/usr/share/afterglow/whats-new.md`)

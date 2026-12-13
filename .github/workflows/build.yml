@@ -6,6 +6,11 @@ on:
   push:
     branches: [main]
     paths-ignore: ["**.md"]
+  # Pull requests are built (both editions) but never published, so a broken build shows
+  # up on the PR instead of after the merge, when installed PCs would be waiting for it.
+  pull_request:
+    branches: [main]
+    paths-ignore: ["**.md"]
   schedule:
     - cron: "0 4 * * 0"        # every Sunday 04:00 UTC: pick up Fedora/KDE/driver updates
   workflow_dispatch:
@@ -47,6 +52,7 @@ jobs:
       # last published image, so installed PCs only download the packages that changed
       # instead of the whole image. Written to /mnt, the runner's big scratch disk.
       - name: Split into small layers
+        if: github.event_name != 'pull_request'
         run: |
           owner="${GITHUB_REPOSITORY_OWNER,,}"
           . build_files/os.conf
@@ -58,7 +64,10 @@ jobs:
           sudo podman rmi -af >/dev/null 2>&1 || true    # free the root disk before uploading
           df -h / /mnt
 
+      # Only main is published: a pull request, or a manual run on another branch, stops
+      # after the build.
       - name: Publish
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
           owner="${GITHUB_REPOSITORY_OWNER,,}"
           . build_files/os.conf; . build_files/release.conf

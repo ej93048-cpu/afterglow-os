@@ -7,6 +7,14 @@ source /ctx/release.conf          # RELEASE (e.g. 26.12) and CODENAME (e.g. Amet
 FEDORA="$(rpm -E %fedora)"
 BUILD_ID="$(date -u +%Y%m%d.%H%M)"
 
+### 0. KDE Frameworks in step #################################################
+# The base image can lag a KDE Frameworks update that Fedora has already shipped. A later
+# install (Steam did this in December 2026) then pulls in some of the new frameworks
+# (kf6-kio 6.33) but not the rest (kf6-kcoreaddons stays 6.32): their library names
+# match, so dnf sees nothing missing, and Dolphin and every other KIO app fails to start
+# with "undefined symbol". Bring all of them up to the same version first.
+dnf5 upgrade -y 'kf6-*'
+
 ### 1. Gaming stack from Fedora ##############################################
 dnf5 install -y \
     gamescope \
