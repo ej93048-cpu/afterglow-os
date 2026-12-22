@@ -70,6 +70,7 @@ def pages():
     if len(chooser["items"]) != 1:
         sys.exit("halflight-installer: Limine isn't offered any more")
     chooser["items"][0]["description"] = "Starts Halflight, Windows if you have it, and any restore point."
+    chooser["items"][0]["screenshot"] = str(Path("/") / ART.relative_to(ROOT) / "welcome.png")
     path.write_text(yaml.safe_dump(chooser, allow_unicode=True, sort_keys=False))
     replace(MODULES / "users.conf", '"cachyos-${cpu}"', '"halflight-pc"')
     # Heroic, the browser and Discord come from Flathub. Adding them now means they are there

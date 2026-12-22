@@ -16,7 +16,7 @@ until curl -fsS --max-time 10 -o /dev/null https://github.com; do
     kdialog --title "Halflight OS" --icon "$art/logo.png" --yes-label "Try again" --no-label "Not now" --yesno \
         "Halflight needs the internet to install.\n\nPlug in a network cable, or pick your Wi-Fi with the network icon on the taskbar." || exit 0
 done
-notify-send --icon "$art/logo.png" --app-name "Halflight OS" --expire-time 60000 "Getting the installer ready" "It opens in a minute or two."
+notify-send --icon "$art/logo.png" --app-name "Halflight OS" --expire-time 25000 "Getting the installer ready" "It opens in a minute or two."
 echo "halflight-live: preparing the installer"
 # The screen stays on while it is open.
 awake=(); command -v kde-inhibit >/dev/null && awake=(kde-inhibit --power --screenSaver)

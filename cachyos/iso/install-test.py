@@ -90,14 +90,14 @@ class Machine:
         size = subprocess.run(["identify", "-format", "%w", "/tmp/screen.ppm"], capture_output=True, text=True).stdout
         self.width = int(size)
         # Light text on dark reads best turned around and enlarged.
-        subprocess.run(["convert", "/tmp/screen.ppm", "-colorspace", "Gray", "-negate", "-resize", "250%", "/tmp/ocr.png"], check=True)
+        subprocess.run(["convert", "/tmp/screen.ppm", "-colorspace", "Gray", "-negate", "-resize", "300%", "/tmp/ocr.png"], check=True)
         table = subprocess.run(["tesseract", "/tmp/ocr.png", "-", "--psm", "11", "tsv"], capture_output=True, text=True).stdout
         found = []
         for row in table.splitlines()[1:]:
             c = row.split("\t")
             if len(c) == 12 and c[11].strip():
                 left, top, width, height = map(int, c[6:10])
-                found.append((tuple(c[1:5]), c[11].strip().lower(), (left + width / 2) / 2.5, (top + height / 2) / 2.5))
+                found.append((tuple(c[1:5]), c[11].strip().lower(), (left + width / 2) / 3, (top + height / 2) / 3))
         return found
 
     def find(self, text):
@@ -155,14 +155,14 @@ def install(pc):
     pc.wait("Install Halflight", seconds=60, every=1)
     pc.shot("01-boot-menu", last=True)
     pc.keys("ret")
-    time.sleep(45)
+    pc.wait("Getting the installer", "Welcome to", seconds=240)
     pc.shot("02-live-desktop")
     pc.wait("Welcome to", seconds=420, every=5)
     time.sleep(3)
     pc.shot("03-welcome"); pc.next()
     pc.wait("Region"); pc.shot("04-location"); pc.next()
     pc.wait("Keyboard model"); pc.shot("05-keyboard"); pc.next()
-    pc.wait("Limine"); pc.shot("06-boot-loader"); pc.next()
+    pc.wait("Starts Halflight"); pc.shot("06-boot-loader"); pc.next()
     _, x, y = pc.wait("Erase disk", seconds=60)
     pc.shot("07-disk"); pc.click(x, y); time.sleep(2)
     pc.shot("08-disk-chosen"); pc.next()
