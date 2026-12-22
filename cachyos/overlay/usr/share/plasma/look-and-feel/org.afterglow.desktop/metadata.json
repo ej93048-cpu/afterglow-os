@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Halflight OS"
+            }
+        ],
+        "Category": "",
+        "Description": "Halflight OS: dark and quiet, with a still sunset",
+        "Id": "org.afterglow.desktop",
+        "License": "GPLv2+",
+        "Name": "Halflight Dusk"
+    }
+}

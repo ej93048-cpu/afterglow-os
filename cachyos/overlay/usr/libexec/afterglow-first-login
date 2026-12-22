@@ -1,0 +1,13 @@
+#!/usr/bin/bash
+# Runs at every Plasma login. Once per account: switch the desktop to Halflight if it still
+# has a stock theme (accounts that picked something else keep it), then open the tour.
+set -u
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}"
+MARKER="$CONF/afterglow/dusk-applied"
+if [ ! -e "$MARKER" ]; then
+    case "$(kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage 2>/dev/null)" in
+        ""|org.cachyos.*|org.kde.breeze*) plasma-apply-lookandfeel --apply org.afterglow.desktop --resetLayout ;;
+    esac
+    mkdir -p "${MARKER%/*}"; touch "$MARKER"
+fi
+/usr/bin/afterglow-welcome --first-login &

@@ -102,6 +102,9 @@ def steam():
 
 def os_update():
     """An Afterglow OS update in progress (rpm-ostree working), if any."""
+    if os.path.exists("/run/afterglow/updating"):          # the CachyOS edition's updater
+        return [{"id": "os", "source": "os", "name": "Afterglow OS update", "done": 0, "total": 0,
+                 "paused": False, "art": ""}]
     try:
         r = subprocess.run(["busctl", "--system", "get-property", "org.projectatomic.rpmostree1",
                             "/org/projectatomic/rpmostree1/Sysroot", "org.projectatomic.rpmostree1.Sysroot",

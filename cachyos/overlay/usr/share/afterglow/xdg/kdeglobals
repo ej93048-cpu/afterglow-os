@@ -1,0 +1,29 @@
+# Halflight OS defaults for KDE. Whatever a user changes is saved in ~/.config and wins.
+[General]
+ColorScheme=HalflightDusk
+BrowserApplication=com.brave.Browser.desktop
+# Geist for the interface, JetBrains Mono for terminals and code
+font=Geist,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+menuFont=Geist,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+toolBarFont=Geist,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+smallestReadableFont=Geist,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+fixed=JetBrains Mono,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+
+[Icons]
+Theme=Papirus-Dark
+
+[KDE]
+LookAndFeelPackage=org.afterglow.desktop
+DefaultLightLookAndFeel=org.afterglow.desktop
+DefaultDarkLookAndFeel=org.afterglow.desktop
+ColorScheme=HalflightDusk
+widgetStyle=Breeze
+# Animations a little quicker than stock (1.0) for a snappier feel
+AnimationDurationFactor=0.75
+
+[WM]
+activeFont=Geist,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1
+
+[Sounds]
+Theme=afterglow
+Enable=true

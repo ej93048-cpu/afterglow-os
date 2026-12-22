@@ -1,0 +1,46 @@
+#!/usr/bin/bash
+# Root half of Halflight Updates (run through pkexec). Only does these fixed things:
+#   system-update           save a restore point, then install every package update
+#   auto-download on|off    download updates in the background; apps also install
+set -euo pipefail
+export LC_ALL=C PATH=/usr/bin
+timers=(afterglow-updates-download.timer afterglow-flatpak-update.timer)
+run=/run/afterglow
+
+system_update() {
+    # Don't let the PC sleep or shut down half way through.
+    if [ -z "${AFTERGLOW_INHIBITED:-}" ] && systemd-inhibit --list >/dev/null 2>&1; then
+        AFTERGLOW_INHIBITED=1 exec systemd-inhibit --what=shutdown:sleep:idle --who="Halflight Updates" \
+            --why="Installing system updates" "$0" system-update
+    fi
+    install -d -m 0755 "$run"
+    exec 9>"$run/lock"
+    flock -n 9 || { echo "An update is already running."; exit 1; }
+    touch "$run/updating"
+    trap 'rm -f "$run/updating"' EXIT
+
+    # Snapshots are optional, but where they're set up no update goes ahead without one.
+    if command -v snapper >/dev/null && snapper -c root get-config >/dev/null 2>&1; then
+        snapper -c root create --type single --cleanup-algorithm number --userdata important=yes \
+            --description "Before system update" || { echo "Couldn't save a restore point; nothing was updated."; exit 3; }
+        # Its boot menu entry needs the kernel that is about to be replaced: add it now.
+        if command -v limine-snapper-sync >/dev/null; then
+            limine-snapper-sync || echo "The restore point has no boot menu entry."
+        fi
+        export SNAP_PAC_SKIP=y          # one restore point per update is enough
+    fi
+
+    before="$(pacman -Q | sha256sum)"
+    # Newer packages can be signed with keys this PC doesn't have yet.
+    mapfile -t keyrings < <(pacman -Qq archlinux-keyring cachyos-keyring 2>/dev/null || true)
+    pacman -Sy --needed --noconfirm "${keyrings[@]}"
+    pacman -Su --noconfirm
+    if [ "$before" != "$(pacman -Q | sha256sum)" ]; then touch "$run/restart-needed"; fi
+}
+
+case "${1:-} ${2:-}" in
+    "system-update ")    system_update ;;
+    "auto-download on")  systemctl enable --now "${timers[@]}" ;;
+    "auto-download off") systemctl disable --now "${timers[@]}" ;;
+    *) echo "usage: $0 system-update | auto-download on|off" >&2; exit 2 ;;
+esac

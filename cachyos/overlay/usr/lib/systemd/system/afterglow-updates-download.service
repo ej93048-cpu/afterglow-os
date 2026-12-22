@@ -1,0 +1,11 @@
+[Unit]
+Description=Halflight Updates: download system updates without installing them
+ConditionACPower=true
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/checkupdates --download --nocolor
+# 2: nothing to update
+SuccessExitStatus=2
+Nice=19
+IOSchedulingClass=idle

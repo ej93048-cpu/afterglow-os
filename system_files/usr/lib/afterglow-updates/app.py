@@ -98,6 +98,8 @@ def window():
             self._done.connect(self._finish)
 
         # --- properties for QML
+        @pyqtProperty(bool, constant=True)
+        def packaged(self): return core.packaged is not None
         @pyqtProperty(bool, notify=changed)
         def busy(self): return self._busy
         @pyqtProperty(str, notify=changed)
@@ -187,7 +189,8 @@ def window():
         def updateAll(self):
             def work():
                 failed = []
-                if self._result["os"] and not self._stream(["rpm-ostree", "upgrade"]):
+                upgrade = core.packaged.UPDATE if core.packaged else ["rpm-ostree", "upgrade"]
+                if self._result["os"] and not self._stream(upgrade):
                     failed.append("the system update")
                 ok = True
                 if any(a["scope"] == "system" for a in self._result["apps"]):
@@ -205,6 +208,9 @@ def window():
         def rollback(self):
             """Boot the version kept from before the last update (or, after a rollback,
             the newer one again) on the next restart. rpm-ostree asks for the password."""
+            if core.packaged:
+                core.packaged.open_restore()
+                return
             def work():
                 if not self._stream(["rpm-ostree", "rollback"]):
                     self._failed = "Couldn't get the other version ready"

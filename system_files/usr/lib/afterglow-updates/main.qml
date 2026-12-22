@@ -87,9 +87,13 @@ Kirigami.ApplicationWindow {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap
                             opacity: 0.7
-                            text: backend.failed ? "Try again in a moment. If it keeps happening, restart your PC and try again."
+                            text: backend.failed ? (backend.packaged
+                                    ? "Nothing may have changed. To see why, run sudo pacman -Syu in Konsole."
+                                    : "Try again in a moment. If it keeps happening, restart your PC and try again.")
                                 : backend.error ? backend.error
-                                : backend.phase === "updating" ? "You can keep using your PC. System updates finish on the next restart."
+                                : backend.phase === "updating" ? (backend.packaged
+                                    ? "You can keep using your PC, but don't turn it off until this is done."
+                                    : "You can keep using your PC. System updates finish on the next restart.")
                                 : backend.goingBack ? "Your files, apps and games stay as they are."
                                 : "Last checked " + backend.lastChecked
                         }
@@ -185,7 +189,8 @@ Kirigami.ApplicationWindow {
                         Layout.topMargin: Kirigami.Units.smallSpacing
                         visible: !whatsNew.card.rolled_back && !(whatsNew.card.notes || []).length
                         wrapMode: Text.Wrap
-                        text: "No new Afterglow features in this one: it brings the latest fixes from Fedora, KDE and the graphics drivers."
+                        text: "No new Afterglow features in this one: it brings the latest fixes from "
+                              + (backend.packaged ? "CachyOS" : "Fedora") + ", KDE and the graphics drivers."
                     }
 
                     RowLayout {
@@ -193,7 +198,7 @@ Kirigami.ApplicationWindow {
                         Layout.topMargin: Kirigami.Units.smallSpacing
                         QQC2.Button {
                             // The link to roll back (or to return to the newer version).
-                            visible: !!backend.rollbackTarget
+                            visible: !!backend.rollbackTarget && !backend.packaged
                             flat: true
                             enabled: !backend.busy
                             icon.name: "edit-undo"
@@ -221,7 +226,7 @@ Kirigami.ApplicationWindow {
                     visible: !!backend.osUpdate
                     icon: "afterglow-logo"
                     title: "Afterglow OS " + backend.osUpdate
-                    subtitle: "System update · finishes when you restart"
+                    subtitle: backend.packaged ? "System update" : "System update · finishes when you restart"
                 }
                 Repeater {
                     model: backend.apps
@@ -327,12 +332,12 @@ Kirigami.ApplicationWindow {
                 }
                 // One-click rollback: bootc keeps the version from before the last update.
                 QQC2.Button {
-                    Kirigami.FormData.label: "Previous version:"
+                    Kirigami.FormData.label: backend.packaged ? "Restore point:" : "Previous version:"
                     visible: !!backend.rollbackTarget
-                    text: "Go back to " + backend.rollbackTarget
+                    text: backend.packaged ? "Choose a restore point…" : "Go back to " + backend.rollbackTarget
                     icon.name: "edit-undo"
                     enabled: !backend.busy
-                    onClicked: rollbackDialog.open()
+                    onClicked: backend.packaged ? backend.rollback() : rollbackDialog.open()
                 }
                 QQC2.Label {
                     visible: !!backend.rollbackTarget
@@ -340,7 +345,9 @@ Kirigami.ApplicationWindow {
                     wrapMode: Text.Wrap
                     opacity: 0.6
                     font: Kirigami.Theme.smallFont
-                    text: "If something broke after an update, start the version you had before. Your files, apps and games aren't touched."
+                    text: backend.packaged
+                        ? "Newest: " + backend.rollbackTarget + ". Going back changes the system, not the files in your home folder. If the PC won't start, pick a snapshot in the boot menu."
+                        : "If something broke after an update, start the version you had before. Your files, apps and games aren't touched."
                 }
                 QQC2.Label {
                     Layout.maximumWidth: Kirigami.Units.gridUnit * 20
@@ -348,11 +355,14 @@ Kirigami.ApplicationWindow {
                     opacity: 0.6
                     font: Kirigami.Theme.smallFont
                     text: backend.autoDownload
-                        ? "Updates download in the background and install the next time you restart. You'll still be told when one is ready."
+                        ? (backend.packaged
+                           ? "System updates download in the background, ready to install. App updates install by themselves."
+                           : "Updates download in the background and install the next time you restart. You'll still be told when one is ready.")
                         : "Nothing downloads until you press Update."
                 }
                 // Afterglow Update Server (server/README.md): approved updates from your own network.
                 RowLayout {
+                    visible: !backend.packaged
                     Kirigami.FormData.label: "Update server:"
                     QQC2.TextField {
                         id: serverField
@@ -374,6 +384,7 @@ Kirigami.ApplicationWindow {
                     }
                 }
                 QQC2.Label {
+                    visible: !backend.packaged
                     Layout.maximumWidth: Kirigami.Units.gridUnit * 20
                     wrapMode: Text.Wrap
                     opacity: 0.6

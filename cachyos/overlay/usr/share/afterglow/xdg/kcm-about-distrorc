@@ -1,0 +1,6 @@
+[General]
+Name=Halflight OS
+LogoPath=/usr/share/icons/hicolor/scalable/apps/afterglow-logo.svg
+Website=https://github.com/ej93048-cpu/afterglow-os
+UseOSReleaseVersion=false
+Variant=Based on CachyOS · Imagined by Jones Tech

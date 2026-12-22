@@ -1,0 +1,18 @@
+#!/usr/bin/bash
+# Root half of Halflight Storage (run through pkexec). Only does these fixed things,
+# in the order given:
+#   flatpak-unused   remove system Flatpak runtimes no app uses
+#   os-leftovers     remove old package downloads (keeps the newest of each installed one)
+#   os-rollback      remove older automatic restore points (keeps the newest two)
+set -euo pipefail
+[ $# -gt 0 ] || { echo "usage: $0 flatpak-unused|os-leftovers|os-rollback ..." >&2; exit 2; }
+for action in "$@"; do
+    case "$action" in
+        flatpak-unused) flatpak uninstall --system --unused -y --noninteractive ;;
+        os-leftovers)   paccache -rk1; paccache -ruk0 ;;
+        os-rollback)
+            mapfile -t old < <(/usr/bin/python3 -I /usr/lib/afterglow-storage/pacman_storage.py | grep -xE '[0-9]+')
+            if (( ${#old[@]} )); then snapper -c root delete --sync "${old[@]}"; fi ;;
+        *) echo "unknown action: $action" >&2; exit 2 ;;
+    esac
+done

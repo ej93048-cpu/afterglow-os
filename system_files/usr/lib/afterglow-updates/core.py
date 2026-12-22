@@ -11,6 +11,13 @@ from pathlib import Path
 
 import updateserver
 
+try:
+    # Only in the CachyOS edition (cachyos/overlay), where updates come from pacman and
+    # going back uses restore points. None on the image-based OS.
+    import pacman_updates as packaged
+except ImportError:
+    packaged = None
+
 CONF = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "afterglow" / "updates.json"
 FREQUENCIES = {          # key -> seconds between checks
     "6h": 6 * 3600,
@@ -32,6 +39,8 @@ def load():
     out.update({k: v for k, v in data.items() if k in DEFAULTS})
     if out["frequency"] not in FREQUENCIES:
         out["frequency"] = DEFAULTS["frequency"]
+    if packaged and not out["seen_deployment"]:
+        out["seen_deployment"] = packaged.release()     # nothing is "new" on a fresh install
     return out
 
 
@@ -63,6 +72,8 @@ def os_release():
 
 
 def current_version():
+    if packaged:
+        return packaged.current_version()
     r = os_release()
     return f'{r.get("NAME", "Afterglow OS")} {r.get("VERSION", "")}'.strip()
 
@@ -364,6 +375,11 @@ def save_state(result):
 def check_all(seen="", packages=False):
     """Everything Afterglow Updates shows. `seen`/`packages` are for the What's new card
     (the package count runs `rpm-ostree db diff`, so only the window asks for it)."""
+    if packaged:
+        result = packaged.check(seen, WHATS_NEW, release_notes)
+        result.update(apps=check_apps(), end_of_life=check_end_of_life(), time=time.time())
+        save_state(result)
+        return result
     updateserver.refresh_source()    # update server or GitHub (no-op without a server)
     os_ver, os_err = check_os()
     deps = _deployments()
@@ -385,7 +401,8 @@ def check_all(seen="", packages=False):
 
 
 def auto_download_enabled():
-    code, out, _ = run(["systemctl", "is-enabled", AUTO_TIMERS[0]], timeout=20)
+    timer = packaged.DOWNLOAD_TIMER if packaged else AUTO_TIMERS[0]
+    code, out, _ = run(["systemctl", "is-enabled", timer], timeout=20)
     return out.strip() == "enabled"
 
 

@@ -1,0 +1,8 @@
+[org.kde.kdecoration2]
+library=org.kde.breeze
+theme=Breeze
+ButtonsOnLeft=
+ButtonsOnRight=IAX
+# A thin border lets Breeze round all four window corners
+BorderSize=Tiny
+BorderSizeAuto=false

@@ -1,0 +1,11 @@
+_user_units="afterglow-updates-check.timer afterglow-backup.timer afterglow-clips.service afterglow-notify-sound.service"
+
+post_install() {
+    systemctl enable afterglow-flatpak-setup.timer
+    systemctl --global enable $_user_units
+}
+
+pre_remove() {
+    systemctl disable afterglow-flatpak-setup.timer afterglow-updates-download.timer afterglow-flatpak-update.timer
+    systemctl --global disable $_user_units
+}

@@ -1,0 +1,87 @@
+# Builds Halflight OS (cachyos/) on CachyOS, tests it there, and publishes the packages as
+# a pacman repository in the "halflight" release. Installed PCs get their updates from it.
+name: Build Halflight OS
+
+on:
+  push:
+    branches: [main, cachyos-edition]
+    paths: ["cachyos/**", "system_files/**", "build_files/release.conf", "build_files/claude-desktop-fetch.py",
+            "tests/**", ".github/workflows/halflight.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["cachyos/**", "system_files/**", ".github/workflows/halflight.yml"]
+  schedule:
+    - cron: "0 5 * * 0"        # every Sunday: pick up new Claude Desktop versions
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: halflight-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    container:
+      image: cachyos/cachyos:latest
+      options: --privileged        # the snapshot test mounts a Btrfs image
+    steps:
+      - name: Get the build tools
+        run: |
+          pacman -Syu --noconfirm --needed base-devel git python pacman-contrib
+          useradd -m builder
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests
+      - name: Build the packages
+        run: |
+          chown -R builder .
+          runuser -u builder -- cachyos/build-repo.sh repo
+      - name: Install them on CachyOS
+        run: |
+          printf '\n[halflight]\nSigLevel = Optional TrustAll\nServer = file://%s/repo\n' "$PWD" >> /etc/pacman.conf
+          pacman -Syu --noconfirm --needed plasma-meta cachyos-kde-settings
+          pacman -Syu --noconfirm --needed halflight-desktop claude-desktop
+          pacman -Qkk halflight-desktop | tail -1
+      - name: Test updates and restore points
+        run: cachyos/tests/system.sh
+      - name: Take pictures of the desktop
+        continue-on-error: true
+        run: cachyos/tests/desktop.sh pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: pictures
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: repo
+          path: repo
+
+  # Only main is published, like the image-based OS.
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: repo, path: repo }
+      - name: Publish
+        run: |
+          gh release view halflight >/dev/null 2>&1 || gh release create halflight --latest=false \
+              --title "Halflight OS packages" --notes "The pacman repository installed PCs update from. Replaced by every build."
+          # Packages first, then the list that names them, so the list never points at a
+          # package that isn't there yet. Then older packages go.
+          gh release upload halflight --clobber repo/*.pkg.tar.*
+          gh release upload halflight --clobber repo/halflight.db repo/halflight.files
+          gh release view halflight --json assets --jq '.assets[].name' | while read -r name; do
+              [ -e "repo/$name" ] || gh release delete-asset halflight "$name" --yes
+          done

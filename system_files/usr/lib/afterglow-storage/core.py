@@ -23,6 +23,11 @@ import shutil
 import subprocess
 from pathlib import Path
 
+try:
+    import pacman_storage as packaged     # only in the CachyOS edition (cachyos/overlay)
+except ImportError:
+    packaged = None
+
 ADMIN = "/usr/libexec/afterglow-storage-admin"
 # Tests point these at a made-up home and /proc.
 HOME = Path(os.environ.get("AFTERGLOW_STORAGE_HOME", str(Path.home())))
@@ -302,9 +307,10 @@ def scan(home=None, with_system=True):
         if fp:
             cats.append({"key": "flatpak", "title": "Unused app runtimes", "description":
                          "Flatpak runtimes no installed app uses any more.", "items": fp})
-        os_items = [{"id": "os:leftovers", "name": "Update leftovers", "size": 0, "selected": True,
+        os_items = packaged.items() if packaged else [
+                    {"id": "os:leftovers", "name": "Update leftovers", "size": 0, "selected": True,
                      "detail": "Downloaded update data that isn't needed any more."}]
-        for d in old_deployments(deployments()):
+        for d in ([] if packaged else old_deployments(deployments())):
             if d.get("pinned"):
                 continue
             os_items.append({"id": "os:rollback", "name": f"Previous version {d.get('version') or ''}".strip(),

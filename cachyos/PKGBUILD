@@ -1,0 +1,32 @@
+# The desktop as one pacman package: `makepkg -s` in this folder builds it from the
+# checkout. stage.py decides what goes in.
+pkgname=halflight-desktop
+_repo="$(cd "$startdir/.." && pwd)"
+pkgver="$(. "$_repo/build_files/release.conf" && echo "$RELEASE")"
+# A newer build of the same release still counts as an update.
+pkgrel="${AFTERGLOW_BUILD:-$(date -u +%Y%m%d%H%M)}"
+pkgdesc="Halflight desktop for CachyOS: Dusk theme, Start menu, updates, storage, backup and game tools"
+arch=(any)
+url="https://github.com/ej93048-cpu/afterglow-os"
+license=(custom)
+depends=(
+    # desktop
+    plasma-desktop plasma-workspace kwin breeze breeze-icons kcmutils kdialog konsole dolphin
+    plasma-nm plasma-pa bluedevil powerdevil power-profiles-daemon kde-cli-tools qt6-svg qt6-tools
+    python python-pyqt6 python-dbus libnotify xdg-utils papirus-icon-theme ttf-jetbrains-mono
+    # updates, storage and backup
+    pacman-contrib flatpak rsync openssh
+    # games
+    steam lutris gamescope gamemode lib32-gamemode mangohud lib32-mangohud gpu-screen-recorder
+)
+optdepends=(
+    'snapper: restore points before each update (needs Btrfs)'
+    'limine-snapper-sync: go back to a restore point, also from the boot menu'
+    'claude-desktop: Claude for Linux'
+)
+install=halflight-desktop.install
+options=(!strip !debug)
+
+package() {
+    python3 -I "$startdir/stage.py" "$_repo" "$pkgdir"
+}

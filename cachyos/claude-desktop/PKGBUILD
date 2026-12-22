@@ -1,0 +1,29 @@
+# Claude for Linux, repackaged from Anthropic's official .deb (checked against their
+# repository's SHA-256 by claude-desktop-fetch.py, the script the Fedora image uses).
+pkgname=claude-desktop
+_repo="$(cd "$startdir/../.." && pwd)"
+pkgver="${CLAUDE_VERSION:?run cachyos/build-repo.sh, which fetches the app first}"
+pkgrel=1
+pkgdesc="Claude for Linux: Chat, Cowork and Claude Code"
+arch=(x86_64)
+url="https://claude.ai/download"
+license=(custom)
+depends=(gtk3 nss alsa-lib libxss libxtst libsecret libnotify mesa at-spi2-core xdg-utils)
+optdepends=('qemu-system-x86: Cowork' 'qemu-img: Cowork' 'edk2-ovmf: Cowork' 'virtiofsd: Cowork')
+options=(!strip !debug)
+
+package() {
+    cp -a "${CLAUDE_FILES:?}/usr" "$pkgdir/"
+    rm -rf "$pkgdir/usr/share/keyrings"
+    chown -R root:root "$pkgdir/usr"
+    chmod 4755 "$pkgdir/usr/lib/claude-desktop/chrome-sandbox"
+    [ -e "$pkgdir/usr/bin/claude-desktop" ] || { mkdir -p "$pkgdir/usr/bin"
+        ln -s ../lib/claude-desktop/claude-desktop "$pkgdir/usr/bin/claude-desktop"; }
+    # Cowork looks for the firmware and virtiofsd where Debian and Fedora keep them.
+    install -d "$pkgdir/usr/share/OVMF" "$pkgdir/usr/libexec" "$pkgdir/usr/lib/udev/rules.d" "$pkgdir/usr/lib/modules-load.d"
+    ln -s ../edk2/x64/OVMF_CODE.4m.fd "$pkgdir/usr/share/OVMF/OVMF_CODE_4M.fd"
+    ln -s ../edk2/x64/OVMF_VARS.4m.fd "$pkgdir/usr/share/OVMF/OVMF_VARS_4M.fd"
+    ln -s ../lib/virtiofsd "$pkgdir/usr/libexec/virtiofsd"
+    printf 'KERNEL=="kvm", TAG+="uaccess"\nKERNEL=="vhost-vsock", TAG+="uaccess"\n' > "$pkgdir/usr/lib/udev/rules.d/70-afterglow-cowork.rules"
+    echo vhost_vsock > "$pkgdir/usr/lib/modules-load.d/afterglow-cowork.conf"
+}

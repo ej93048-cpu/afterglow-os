@@ -1,0 +1,8 @@
+[Unit]
+Description=Halflight Updates: update apps from Flathub
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/flatpak update --system -y --noninteractive
+Nice=19
+IOSchedulingClass=idle
