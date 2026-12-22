@@ -5,13 +5,13 @@ name: Build Halflight OS
 on:
   push:
     branches: [main, cachyos-edition]
-    paths: ["cachyos/**", "system_files/**", "build_files/release.conf", "build_files/claude-desktop-fetch.py",
+    paths: ["cachyos/**", "system_files/**", "build_files/release.conf",
             "tests/**", ".github/workflows/halflight.yml"]
   pull_request:
     branches: [main]
     paths: ["cachyos/**", "system_files/**", ".github/workflows/halflight.yml"]
   schedule:
-    - cron: "0 5 * * 0"        # every Sunday: pick up new Claude Desktop versions
+    - cron: "0 5 * * 0"        # every Sunday: against the newest CachyOS
   workflow_dispatch:
 
 permissions:

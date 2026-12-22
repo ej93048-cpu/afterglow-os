@@ -24,7 +24,8 @@ KEEP = {"CachyOS required (hidden)", "CachyOS kernels (hidden)", "CachyOS Packag
         "Printing-Support", "Support for HP Printer/Scanner", "Accessibility Tools", "Plymouth"}
 # Halflight Updates and Halflight Welcome do these jobs, and it has its own theme.
 DROP = {"cachy-update", "cachyos-hello", "cachyos-emerald-kde-theme-git", "cachyos-nord-kde-theme-git"}
-ADD = ["halflight-desktop", "claude-desktop"]
+# Claude comes from CachyOS's own packages; the four after it are for Cowork.
+ADD = ["halflight-desktop", "claude-desktop", "qemu-system-x86", "qemu-img", "edk2-ovmf", "virtiofsd"]
 
 
 def replace(path, old, new):

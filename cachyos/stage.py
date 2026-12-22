@@ -118,6 +118,10 @@ EDITS = [
      '{ icon: "edit-undo", title: "Restore points", text: "Your PC saves one before every system update, if it was set up with snapshots. Pick one in Afterglow Updates or in the boot menu to go back." }'),
     (WELCOME, '"Afterglow violet", colour: "#8b5cf6"', '"Dusk blue", colour: "#7fb2d9"'),
     (WELCOME, '"Neon magenta", colour: "#d946ef"', '"Horizon amber", colour: "#e6a95c"'),
+    # Pinned in Start. Claude is listed under both names it has had.
+    ("usr/share/plasma/plasmoids/org.afterglow.launcher/contents/config/main.xml",
+     "steam.desktop,net.lutris.Lutris.desktop,preferred://browser,org.kde.dolphin.desktop,org.kde.konsole.desktop,org.kde.discover.desktop,org.afterglow.Settings.desktop",
+     "steam.desktop,com.heroicgameslauncher.hgl.desktop,net.lutris.Lutris.desktop,preferred://browser,com.discordapp.Discord.desktop,claude-desktop.desktop,com.anthropic.Claude.desktop,com.protonvpn.www.desktop,org.kde.dolphin.desktop,org.kde.konsole.desktop,org.kde.discover.desktop,org.afterglow.Settings.desktop"),
     # Still wallpapers only.
     ("usr/lib/lumen/qml/AppearancePage.qml", '''        SettingRow {
             title: "Living wallpaper"

@@ -38,5 +38,9 @@ else
     (cd "$here" && PKGDEST="$build" BUILDDIR="$build" makepkg -sf --noconfirm)
     sudo pacman -U "$build"/halflight-desktop-*.pkg.tar.*
 fi
+# Claude, and what its Cowork needs.
+sudo pacman -S --needed claude-desktop qemu-system-x86 qemu-img edk2-ovmf virtiofsd
+# Heroic, Brave, Discord and Proton VPN download in the background.
+sudo systemctl start --no-block afterglow-flatpak-setup.service
 echo
 echo "Done. Restart your PC; the new desktop appears when you sign in."

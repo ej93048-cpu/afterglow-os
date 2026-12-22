@@ -51,5 +51,7 @@ for d in plasmalogin sddm; do
 done
 printf '[Desktop Entry]\nType=Application\nName=Test\nExec=/usr/local/bin/vm-session\n' > /etc/xdg/autostart/vm-session.desktop
 S
+# The same step the installer ends with.
+arch-chroot /mnt /usr/libexec/afterglow-flatpak-setup
 cp /mnt/boot/vmlinuz-linux-cachyos "$out/kernel"; cp /mnt/boot/initramfs-linux-cachyos.img "$out/initrd"
 umount /mnt; chmod a+rw "$out"/*

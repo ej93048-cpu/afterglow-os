@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Build the packages and their pacman repository into OUT (used by GitHub Actions).
+# Build the package and its pacman repository into OUT (used by GitHub Actions).
 #   build-repo.sh OUT        run as a normal user on Arch or CachyOS
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -10,12 +10,6 @@ trap 'rm -rf "$work"' EXIT
 export PKGDEST="$out" BUILDDIR="$work/build"
 
 (cd "$here" && makepkg -df --noconfirm)
-
-# Fetched first, because the version becomes the package's version.
-mkdir "$work/claude"
-version="$(python3 -I "$here/../build_files/claude-desktop-fetch.py" amd64 "$work/claude")"
-test -x "$work/claude/usr/lib/claude-desktop/claude-desktop"
-(cd "$here/claude-desktop" && CLAUDE_VERSION="${version//-/.}" CLAUDE_FILES="$work/claude" makepkg -df --noconfirm)
 
 cd "$out"
 repo-add "$REPO_NAME.db.tar.gz" ./*.pkg.tar.*

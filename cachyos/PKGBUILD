@@ -23,6 +23,10 @@ optdepends=(
     'snapper: restore points before each update (needs Btrfs)'
     'limine-snapper-sync: go back to a restore point, also from the boot menu'
     'claude-desktop: Claude for Linux'
+    'qemu-system-x86: Claude Cowork'
+    'qemu-img: Claude Cowork'
+    'edk2-ovmf: Claude Cowork'
+    'virtiofsd: Claude Cowork'
 )
 # Halflight has its own Welcome, so KDE's Welcome Center goes. "provides" keeps packages
 # that list it, such as plasma-meta, installed.

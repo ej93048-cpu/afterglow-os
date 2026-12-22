@@ -31,8 +31,12 @@ check "no failed services" bash -c '! systemctl --failed --plain --no-legend | g
 check "no failed user services" bash -c '! systemctl --user --failed --plain --no-legend | grep -v afterglow-clips | grep .'
 check "no crashes" bash -c '! coredumpctl --no-legend list 2>/dev/null | grep .'
 check "the browser and other apps arrive" timeout 240 sudo /usr/libexec/afterglow-flatpak-setup
+check "Claude and Proton VPN are installed" bash -c 'command -v claude-desktop && flatpak info com.protonvpn.www'
+ls /usr/share/applications /var/lib/flatpak/exports/share/applications | grep -i "claude\|proton\|heroic\|discord" | sed 's/^/app: /' > /dev/ttyS0
 check "game apps are installed" bash -c 'for c in steam lutris umu-run wine gamescope mangohud goverlay; do command -v $c || exit 1; done; flatpak info com.heroicgameslauncher.hgl'
 sleep 8; shot 10-apps-added
 app 11-app-store plasma-discover
+app 12-claude claude-desktop
+start; sleep 6; shot 13-start-later; start
 journalctl --user -b -u plasma-plasmashell --no-pager -o cat | grep -i "afterglow\|halflight\|error" | sort | uniq -c | tail -25 > /dev/ttyS0
 [ $failed = 0 ] && say "TEST passed" || say "TEST failed"

@@ -1,0 +1,3 @@
+# Let the signed-in user run Claude Cowork's virtual machine.
+KERNEL=="kvm", TAG+="uaccess"
+KERNEL=="vhost-vsock", TAG+="uaccess"
