@@ -123,7 +123,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: repo, path: repo }
-      - name: Publish
+      - uses: actions/download-artifact@v4
+        with: { name: iso, path: iso }
+      - name: Publish the packages
         run: |
           gh release view halflight >/dev/null 2>&1 || gh release create halflight --latest=false \
               --title "Halflight OS packages" --notes "The pacman repository installed PCs update from. Replaced by every build."
@@ -138,3 +140,9 @@ jobs:
           gh release view halflight --json assets --jq '.assets[].name' | while read -r name; do
               [ -e "repo/$name" ] || gh release delete-asset halflight "$name" --yes
           done
+      - name: Publish the USB image
+        run: |
+          mv iso/*.iso iso/halflight-os.iso; (cd iso && sha256sum halflight-os.iso > halflight-os.iso.sha256)
+          gh release view halflight-usb >/dev/null 2>&1 || gh release create halflight-usb --latest=false \
+              --title "Halflight OS USB installer" --notes "Write halflight-os.iso to a USB stick and start the PC from it. Replaced by every build."
+          gh release upload halflight-usb --clobber iso/halflight-os.iso iso/halflight-os.iso.sha256

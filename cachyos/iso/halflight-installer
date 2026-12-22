@@ -107,6 +107,21 @@ def wording():
         path.write_text(icon)
 
 
+def boot_menu():
+    """The installed PC's boot menu: our name, wallpaper and colours. Later tools find the entry
+    by the PC's machine id, so its name is free."""
+    replace(MODULES / "bootloader.conf", "/usr/share/wallpapers/cachyos-wallpapers/limine-splash.png",
+            "/usr/share/wallpapers/HalflightDusk/contents/images/3840x2160.jpg")
+    script = ROOT / "usr/lib/calamares/modules/bootloader/main.py"
+    replace(script, "/+CachyOS", "/+Halflight OS")
+    replace(script, "term_palette: 1e1e2e;f38ba8;a6e3a1;f9e2af;89b4fa;f5c2e7;94e2d5;cdd6f4",
+            "term_palette: 1c2229;e08080;7fb2d9;f3c078;7fb2d9;e6a95c;98c3e4;e6eaee")
+    replace(script, "term_palette_bright: 585b70;f38ba8;a6e3a1;f9e2af;89b4fa;f5c2e7;94e2d5;cdd6f4",
+            "term_palette_bright: 4b5663;e08080;98c3e4;f3c078;98c3e4;f3c078;98c3e4;ffffff")
+    replace(script, "term_foreground: cdd6f4", "term_foreground: e6eaee")
+    replace(script, "term_foreground_bright: cdd6f4", "term_foreground_bright: ffffff")
+
+
 def branding():
     """The Halflight look lives in /usr/local/share/halflight/branding on the USB stick."""
     parent = next((p.parent for p in (ROOT / "usr/share/calamares/branding/cachyos", CONF / "branding/cachyos")
@@ -123,5 +138,6 @@ def branding():
 packages()
 pages()
 wording()
+boot_menu()
 branding()
 print("halflight-installer: ready")
