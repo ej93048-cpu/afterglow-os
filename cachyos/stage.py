@@ -118,10 +118,21 @@ EDITS = [
      '{ icon: "edit-undo", title: "Restore points", text: "Your PC saves one before every system update, if it was set up with snapshots. Pick one in Afterglow Updates or in the boot menu to go back." }'),
     (WELCOME, '"Afterglow violet", colour: "#8b5cf6"', '"Dusk blue", colour: "#7fb2d9"'),
     (WELCOME, '"Neon magenta", colour: "#d946ef"', '"Horizon amber", colour: "#e6a95c"'),
-    # Pinned in Start. Claude is listed under both names it has had.
+    # Pinned in Start: KDE fills a new menu from the first list, and the second is ours.
+    ("usr/share/afterglow/xdg/kicker-extra-favoritesrc",
+     "steam.desktop;net.lutris.Lutris.desktop;preferred://browser;org.kde.dolphin.desktop;org.kde.konsole.desktop;org.kde.discover.desktop;org.afterglow.Settings.desktop",
+     "steam.desktop;com.heroicgameslauncher.hgl.desktop;net.lutris.Lutris.desktop;preferred://browser;com.discordapp.Discord.desktop;com.anthropic.Claude.desktop;com.protonvpn.www.desktop;org.kde.dolphin.desktop;org.kde.konsole.desktop;org.kde.discover.desktop;org.afterglow.Settings.desktop"),
     ("usr/share/plasma/plasmoids/org.afterglow.launcher/contents/config/main.xml",
      "steam.desktop,net.lutris.Lutris.desktop,preferred://browser,org.kde.dolphin.desktop,org.kde.konsole.desktop,org.kde.discover.desktop,org.afterglow.Settings.desktop",
-     "steam.desktop,com.heroicgameslauncher.hgl.desktop,net.lutris.Lutris.desktop,preferred://browser,com.discordapp.Discord.desktop,claude-desktop.desktop,com.anthropic.Claude.desktop,com.protonvpn.www.desktop,org.kde.dolphin.desktop,org.kde.konsole.desktop,org.kde.discover.desktop,org.afterglow.Settings.desktop"),
+     "steam.desktop,com.heroicgameslauncher.hgl.desktop,net.lutris.Lutris.desktop,preferred://browser,com.discordapp.Discord.desktop,com.anthropic.Claude.desktop,com.protonvpn.www.desktop,org.kde.dolphin.desktop,org.kde.konsole.desktop,org.kde.discover.desktop,org.afterglow.Settings.desktop"),
+    # The first page sits in the middle of the window.
+    (WELCOME, '''// 0 — Hello
+                ColumnLayout {
+                    spacing: Kirigami.Units.largeSpacing * 2
+                    Item { Layout.fillHeight: true }''', '''// 0 — Hello
+                ColumnLayout {
+                    spacing: Kirigami.Units.largeSpacing * 2
+                    Item { Layout.fillWidth: true; Layout.fillHeight: true }'''),
     # Still wallpapers only.
     ("usr/lib/lumen/qml/AppearancePage.qml", '''        SettingRow {
             title: "Living wallpaper"

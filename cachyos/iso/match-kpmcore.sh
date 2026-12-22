@@ -8,9 +8,11 @@ mkdir -p "$1"; cd "$1"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 pacman -Swdd --noconfirm --cachedir "$tmp" cachyos-calamares kpmcore >/dev/null
 mkdir "$tmp/calamares"; bsdtar -xf "$tmp"/cachyos-calamares-*.pkg.tar.zst -C "$tmp/calamares" usr
-need="$(find "$tmp/calamares/usr" -type f \( -name '*.so*' -o -name calamares \) -exec readelf -d {} + 2>/dev/null \
-    | grep -om1 'libkpmcore\.so\.[0-9]*')"
-has() { bsdtar -tf "$1" | grep -q "usr/lib/$need\$"; }
+command -v readelf >/dev/null || { echo "match-kpmcore: binutils is missing"; exit 1; }
+need="$({ find "$tmp/calamares/usr" -type f \( -name '*.so*' -o -name calamares \) -exec readelf -d {} + 2>/dev/null || true; } \
+    | { grep -o 'libkpmcore\.so\.[0-9]*' || true; } | sort -Vu | tail -1)"
+[ -n "$need" ] || { echo "match-kpmcore: can't tell which kpmcore the installer uses"; exit 1; }
+has() { [ "$(bsdtar -tf "$1" | grep -c "usr/lib/$need\$")" -gt 0 ]; }
 if has "$tmp"/kpmcore-*.pkg.tar.zst; then echo "kpmcore fits the installer ($need)"; exit 0; fi
 
 archive=https://archive.archlinux.org/packages/k/kpmcore

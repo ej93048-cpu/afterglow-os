@@ -86,7 +86,7 @@ jobs:
       - name: Build the image
         run: |
           docker run --rm --privileged -v "$PWD:/src" -w /src cachyos/cachyos:latest bash -euxc '
-            pacman -Syu --noconfirm --needed archiso mkinitcpio-archiso git squashfs-tools grub sudo python-yaml librsvg python-pillow
+            pacman -Syu --noconfirm --needed archiso binutils mkinitcpio-archiso git squashfs-tools grub sudo python-yaml librsvg python-pillow
             cachyos/iso/build-iso.sh iso'
           sudo chown -R "$(id -u)" iso; ls -la iso
       - uses: actions/upload-artifact@v4
