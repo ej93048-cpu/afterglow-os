@@ -28,7 +28,9 @@ swap "$root/usr/local/bin/calamares-online.sh" '    exec pkexec-wrapper calamare
     $'    sudo /usr/local/bin/halflight-installer || exit 1\n    exec pkexec-wrapper calamares'
 # The installed system updates from Halflight's repository on GitHub too.
 printf '\n[%s]\nSigLevel = Optional TrustAll\nServer = %s\n' "$REPO_NAME" "$REPO_URL" >> "$root/etc/pacman-more.conf"
-grep -qx python-yaml archiso/packages_desktop.x86_64 || echo python-yaml >> archiso/packages_desktop.x86_64
+for p in python-yaml kdialog libnotify qt6-tools; do
+    grep -qx "$p" archiso/packages_desktop.x86_64 || echo "$p" >> archiso/packages_desktop.x86_64
+done
 # GitHub takes files up to 2 GiB. The packages of the installed system are downloaded while
 # installing, so the image can do without: rescue tools, the second kernel, a compiler,
 # and NVIDIA's driver (the open one shows the installer; the installed PC gets NVIDIA's).
@@ -69,6 +71,11 @@ cp "$overlay/color-schemes/HalflightDusk.colors" "$root/usr/share/color-schemes/
 install -Dm755 "$here/live/halflight-live" "$root/usr/local/bin/halflight-live"
 install -Dm644 "$here/live/halflight-live.desktop" "$root/etc/xdg/autostart/halflight-live.desktop"
 install -Dm644 "$here/live/halflight-install.desktop" "$root/usr/share/applications/halflight-install.desktop"
+# The screen stays on while it installs.
+mkdir -p "$root/etc/skel/.config" "$root/etc/skel/Desktop"
+printf '[AC][Display]\nDimDisplayWhenIdle=false\nTurnOffDisplayWhenIdle=false\n\n[AC][SuspendAndShutdown]\nAutoSuspendAction=0\n' > "$root/etc/skel/.config/powerdevilrc"
+printf '[Daemon]\nAutolock=false\nLockOnResume=false\n' > "$root/etc/skel/.config/kscreenlockerrc"
+install -Dm755 "$here/live/halflight-install.desktop" "$root/etc/skel/Desktop/halflight-install.desktop"
 swap archiso/profiledef.sh '["/usr/local/bin/halflight-installer"]="0:0:755"' \
     $'["/usr/local/bin/halflight-installer"]="0:0:755"\n  ["/usr/local/bin/halflight-live"]="0:0:755"'
 
