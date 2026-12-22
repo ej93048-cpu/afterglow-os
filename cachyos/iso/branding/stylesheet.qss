@@ -1,6 +1,8 @@
 /* Dusk for the installer's own widgets. */
 QWidget { background-color: #1c2229; color: #e6eaee; font: 14px "Geist"; }
 QLabel, QCheckBox, QRadioButton { background: transparent; }
+/* The installer always writes these names in black and the sizes in grey. */
+PartitionLabelsView { background-color: #505c69; border-radius: 7px; }
 QToolTip { background-color: #2b333d; color: #e6eaee; border: 1px solid #38424e; }
 QPushButton, QToolButton {
     background-color: #2b333d; border: 1px solid #38424e; border-radius: 7px;

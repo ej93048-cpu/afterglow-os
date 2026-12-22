@@ -16,8 +16,7 @@ strings:
     shortVersion:        "@RELEASE@"
     versionedName:       "Halflight OS @RELEASE@"
     shortVersionedName:  "Halflight @RELEASE@"
-    # The boot menu tools CachyOS installs look for this name.
-    bootloaderEntryName: "CachyOS"
+    bootloaderEntryName: "Halflight OS"
     productUrl:          "https://github.com/ej93048-cpu/afterglow-os"
     supportUrl:          "https://github.com/ej93048-cpu/afterglow-os/issues"
 

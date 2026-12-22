@@ -173,7 +173,7 @@ def install(pc):
     pc.shot("10-account"); pc.next()
     pc.wait("overview"); pc.shot("11-summary")
     pc.keys("alt", "i"); time.sleep(2); pc.shot("12-confirm")
-    _, x, y = pc.wait("Install Now", "Install now"); pc.click(x, y)
+    pc.wait("not be able to undo"); pc.keys("ret")
     time.sleep(20); pc.shot("13-installing")
     text, *_ = pc.wait("All done", "Installation Failed", "Setup Failed", "restart now", seconds=1800, every=10)
     pc.shot("14-finished")

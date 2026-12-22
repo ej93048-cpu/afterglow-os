@@ -95,6 +95,18 @@ sequence:
     replace(MODULES / "partition.conf", '["btrfs","xfs","ext4","f2fs","zfs"]', '["btrfs","xfs","ext4"]')
 
 
+def wording():
+    """The step names shown while it installs, and the icon on its questions."""
+    for path in MODULES.glob("shellprocess*.conf"):
+        text = path.read_text()
+        path.write_text(re.sub(r"(?m)^( *name(?:\[\w+\])?: .*)$", lambda m: m[1].replace("CachyOS", "Halflight OS"), text))
+    icon = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#3a6d94"/>
+<path d="M23.5 25a8.5 8.5 0 1 1 12.7 7.4c-2.9 1.700-4.200 3-4.200 6.100" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+<circle cx="32" cy="47" r="3.200" fill="#f3c078"/></svg>'''
+    for path in ROOT.glob("usr/share/icons/breeze*/status/*/dialog-question.svg"):
+        path.write_text(icon)
+
+
 def branding():
     """The Halflight look lives in /usr/local/share/halflight/branding on the USB stick."""
     parent = next((p.parent for p in (ROOT / "usr/share/calamares/branding/cachyos", CONF / "branding/cachyos")
@@ -110,5 +122,6 @@ def branding():
 
 packages()
 pages()
+wording()
 branding()
 print("halflight-installer: ready")
