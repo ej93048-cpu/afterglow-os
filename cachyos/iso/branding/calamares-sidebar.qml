@@ -6,7 +6,7 @@ import QtQuick 2.15
 Rectangle {
     id: bar
     width: 230
-    height: parent.height
+    height: parent ? parent.height : 700
     color: Branding.styleString(Branding.SidebarBackground)
 
     Image {

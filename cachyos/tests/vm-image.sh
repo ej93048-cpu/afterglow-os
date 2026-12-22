@@ -1,0 +1,36 @@
+#!/usr/bin/bash
+# Installs Halflight onto a disk image for desktop-test.sh: vm-image.sh REPO OUT
+# Runs in a privileged CachyOS container (GitHub Actions).
+set -euxo pipefail
+[ -e /.dockerenv ] || { echo "only for a container"; exit 1; }
+here="$(cd "$(dirname "$0")" && pwd)"; repo="$(realpath "$1")"; out="$(mkdir -p "$2" && realpath "$2")"
+pacman -Syu --noconfirm --needed arch-install-scripts btrfs-progs
+printf '\n[halflight]\nSigLevel = Optional TrustAll\nServer = file:///srv/repo\n' >> /etc/pacman.conf
+mkdir -p /srv; cp -r "$repo" /srv/repo
+
+truncate -s 24G "$out/disk.img"; mkfs.btrfs -q "$out/disk.img"
+mount -o loop "$out/disk.img" /mnt; btrfs subvolume create /mnt/@; umount /mnt
+mount -o loop,subvol=@,compress=zstd:1 "$out/disk.img" /mnt
+mkdir -p /mnt/etc /mnt/srv; cp -r "$repo" /mnt/srv/repo
+printf 'MODULES=(virtio_pci virtio_blk virtio_gpu btrfs)\nHOOKS=(base udev modconf block filesystems)\n' > /tmp/vm.conf
+install -Dm644 /tmp/vm.conf /mnt/etc/mkinitcpio.conf.d/vm.conf
+pacstrap -c /mnt base linux-cachyos sudo networkmanager snapper mesa vulkan-swrast noto-fonts \
+    plasma-meta cachyos-kde-settings halflight-desktop claude-desktop
+cp /etc/pacman.conf /mnt/etc/pacman.conf
+echo 'UUID='"$(blkid -s UUID -o value "$out/disk.img")"' / btrfs subvol=@,compress=zstd:1 0 0' > /mnt/etc/fstab
+echo halflight > /mnt/etc/hostname; echo LANG=C.UTF-8 > /mnt/etc/locale.conf
+install -Dm755 "$here/vm-session.sh" /mnt/usr/local/bin/vm-session
+arch-chroot /mnt bash -eux <<'S'
+useradd -m -G wheel,uucp player; passwd -d player
+echo '%wheel ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/vm
+snapper --no-dbus -c root create-config /
+systemctl enable NetworkManager
+systemctl enable plasmalogin.service || systemctl enable sddm.service
+for d in plasmalogin sddm; do
+    mkdir -p /etc/$d.conf.d
+    printf '[Autologin]\nUser=player\nSession=plasma.desktop\n' > /etc/$d.conf.d/vm.conf
+done
+printf '[Desktop Entry]\nType=Application\nName=Test\nExec=/usr/local/bin/vm-session\n' > /etc/xdg/autostart/vm-session.desktop
+S
+cp /mnt/boot/vmlinuz-linux-cachyos "$out/kernel"; cp /mnt/boot/initramfs-linux-cachyos.img "$out/initrd"
+umount /mnt; chmod a+rw "$out"/*

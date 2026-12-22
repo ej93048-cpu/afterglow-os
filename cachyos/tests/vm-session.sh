@@ -1,0 +1,29 @@
+#!/usr/bin/bash
+# Runs inside desktop-test.sh's virtual machine after signing in. A line "SHOT name" on the
+# serial port asks for a picture; the last line is "TEST passed" or "TEST failed".
+say() { echo "$*" > /dev/ttyS0; }
+shot() { say "SHOT $1"; sleep 6; }
+failed=0
+check() { local what="$1"; shift; if "$@" > /tmp/check 2>&1; then say "ok: $what"; else failed=1; say "NOT OK: $what"; sed 's/^/    /' /tmp/check | tail -20 > /dev/ttyS0; fi; }
+app() { "$2" >"/tmp/$2.log" 2>&1 & sleep 14; shot "$1"; kill $!; pkill -f "/usr/lib/$2"; sleep 2; tail -5 "/tmp/$2.log" | sed "s/^/$2: /" > /dev/ttyS0; }
+start() { qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.activateLauncherMenu; }
+
+sleep 40; shot 1-first-sign-in
+pkill -f afterglow-welcome; sleep 2; shot 2-desktop
+start; sleep 6; shot 3-start; start; sleep 2
+app 4-updates afterglow-updates
+app 5-storage afterglow-storage
+app 6-settings afterglow-settings
+app 7-files afterglow-files
+app 8-backup afterglow-backup
+app 9-system-settings systemsettings
+
+check "restore points can be read without being root" snapper --jsonout -c root list
+check "the updater runs" sudo /usr/libexec/afterglow-updates-admin system-update
+check "it saved a restore point" bash -c 'snapper --jsonout -c root list | grep -q "\"number\": *1\b"'
+check "colour scheme" bash -c '[ "$(kreadconfig6 --group General --key ColorScheme)" = HalflightDusk ]'
+check "no failed services" bash -c '! systemctl --failed --plain --no-legend | grep .'
+check "no failed user services" bash -c '! systemctl --user --failed --plain --no-legend | grep .'
+check "no crashes" bash -c '! coredumpctl --no-legend list 2>/dev/null | grep .'
+journalctl --user -b -u plasma-plasmashell --no-pager -o cat | grep -i "afterglow\|halflight\|error" | sort | uniq -c | tail -25 > /dev/ttyS0
+[ $failed = 0 ] && say "TEST passed" || say "TEST failed"
