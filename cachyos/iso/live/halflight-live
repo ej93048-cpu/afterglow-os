@@ -1,0 +1,17 @@
+#!/usr/bin/bash
+# The live USB desktop: put on the Dusk look, get online, open the installer.
+art=/usr/local/share/halflight
+if [ "${1:-}" != install ]; then
+    plasma-apply-colorscheme HalflightDusk
+    plasma-apply-wallpaperimage "$art/wallpaper.jpg"
+fi
+# Everything is downloaded while installing, so there is no point starting offline.
+until curl -fsS --max-time 10 -o /dev/null https://github.com; do
+    kdialog --title "Halflight OS" --icon "$art/logo.png" --yes-label "Try again" --no-label "Not now" --yesno \
+        "Halflight needs the internet to install.\n\nPlug in a network cable, or pick your Wi-Fi with the network icon on the taskbar." || exit 0
+done
+notify-send --icon "$art/logo.png" --app-name "Halflight OS" "Getting the installer ready" "It opens in a minute or two."
+if ! /usr/local/bin/calamares-online.sh; then
+    kdialog --title "Halflight OS" --icon "$art/logo.png" --error \
+        "The installer couldn't start. Restart from the USB stick to try again.\n\nDetails are in /home/liveuser/cachy-install.log."
+fi

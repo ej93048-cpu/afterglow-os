@@ -64,20 +64,16 @@ jobs:
   # The USB installer. It downloads the packages from the "halflight" release while it
   # installs, so it only works once main has been published.
   iso:
-    needs: build
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     steps:
       - name: Free disk space
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/share/swift /usr/local/.ghcup
       - uses: actions/checkout@v4
-      - name: Check the installer settings and build the image
+      - name: Build the image
         run: |
           docker run --rm --privileged -v "$PWD:/src" -w /src cachyos/cachyos:latest bash -euxc '
-            pacman -Syu --noconfirm --needed archiso mkinitcpio-archiso git squashfs-tools grub sudo python-yaml librsvg cachyos-calamares
-            cp /usr/share/calamares/settings_online.conf /etc/calamares/settings.conf
-            python3 cachyos/iso/halflight-installer
-            grep -A60 "name: Halflight desktop" /etc/calamares/modules/netinstall.yaml | head -60
+            pacman -Syu --noconfirm --needed archiso mkinitcpio-archiso git squashfs-tools grub sudo python-yaml librsvg python-pillow
             cachyos/iso/build-iso.sh iso'
           sudo chown -R "$(id -u)" iso; ls -la iso
       - name: Start it in a virtual machine

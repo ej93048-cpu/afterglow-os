@@ -32,14 +32,26 @@ grep -qx python-yaml archiso/packages_desktop.x86_64 || echo python-yaml >> arch
 # Smaller image: none of the rescue extras an installer doesn't need.
 sed -i -E '/^(cachyos-hello|clonezilla|cloud-init|firefox|hyperv|kate|occt|open-vm-tools|spectacle|virtualbox-guest-utils)$/d' archiso/packages_desktop.x86_64
 
-# Pictures
-art="$root/usr/local/share/halflight"; mkdir -p "$art"
-logo="$here/../overlay/usr/share/icons/hicolor/scalable/apps/afterglow-logo.svg"
-rsvg-convert -w 256 "$logo" -o "$art/logo.png"; cp "$art/logo.png" "$art/icon.png"; cp "$art/logo.png" "$art/welcome.png"
-install -Dm644 "$here/../overlay/usr/share/wallpapers/HalflightDusk/contents/images/3840x2160.jpg" "$art/wallpaper.jpg"
+# The look: installer, live desktop and boot menu
+overlay="$here/../overlay/usr/share"; art="$root/usr/local/share/halflight"
+mkdir -p "$art"; cp -r "$here/branding" "$art/branding"
+sed -i "s/@RELEASE@/$RELEASE/g" "$art/branding/branding.desc"
+rsvg-convert -w 256 "$overlay/icons/hicolor/scalable/apps/afterglow-logo.svg" -o "$art/logo.png"
+cp "$overlay/wallpapers/HalflightDusk/contents/images/3840x2160.jpg" "$art/wallpaper.jpg"
+fonts="$here/../../system_files/usr/share/fonts/geist"
+python3 -I "$here/make-art.py" "$art/wallpaper.jpg" "$art/logo.png" "$fonts/Geist-SemiBold.ttf" "$art"
+mkdir -p "$root/usr/share/fonts" "$root/usr/share/color-schemes"
+cp -r "$fonts" "$root/usr/share/fonts/geist"
+cp "$overlay/color-schemes/HalflightDusk.colors" "$root/usr/share/color-schemes/"
+install -Dm755 "$here/live/halflight-live" "$root/usr/local/bin/halflight-live"
+install -Dm644 "$here/live/halflight-live.desktop" "$root/etc/xdg/autostart/halflight-live.desktop"
+install -Dm644 "$here/live/halflight-install.desktop" "$root/usr/share/applications/halflight-install.desktop"
+swap archiso/profiledef.sh '["/usr/local/bin/halflight-installer"]="0:0:755"' \
+    $'["/usr/local/bin/halflight-installer"]="0:0:755"\n  ["/usr/local/bin/halflight-live"]="0:0:755"'
 
-# Boot menu names
-sed -i 's/CachyOS/Halflight OS/g' archiso/grub/*.cfg archiso/syslinux/*.cfg
+title="Halflight OS $RELEASE ($CODENAME)"
+sed -i -E "s/^menuentry \"CachyOS/menuentry \"Install $title/" archiso/grub/*.cfg
+sed -i "s/CachyOS/Halflight OS/g" archiso/grub/*.cfg archiso/syslinux/*.cfg
 sed -i 's/^iso_application=.*/iso_application="Halflight OS installer"/' archiso/profiledef.sh
 
 ./buildiso.sh -p desktop -w

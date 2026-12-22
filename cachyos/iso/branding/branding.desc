@@ -1,0 +1,36 @@
+# Halflight's look for the installer. halflight-installer fills in the release.
+---
+componentName:  halflight
+welcomeStyleCalamares:   false
+welcomeExpandingLogo:    true
+windowExpanding:    normal
+windowSize: 1120px,700px
+windowPlacement: center
+sidebar: qml,left
+navigation: widget
+
+strings:
+    productName:         "Halflight OS"
+    shortProductName:    "Halflight"
+    version:             "@RELEASE@"
+    shortVersion:        "@RELEASE@"
+    versionedName:       "Halflight OS @RELEASE@"
+    shortVersionedName:  "Halflight @RELEASE@"
+    # The boot menu tools CachyOS installs look for this name.
+    bootloaderEntryName: "CachyOS"
+    productUrl:          "https://github.com/ej93048-cpu/afterglow-os"
+    supportUrl:          "https://github.com/ej93048-cpu/afterglow-os/issues"
+
+images:
+    productLogo:         "logo.png"
+    productIcon:         "logo.png"
+    productWelcome:      "welcome.png"
+
+style:
+    SidebarBackground:        "#191b21"
+    SidebarText:              "#a6a8b3"
+    SidebarTextCurrent:       "#e8e8ec"
+    SidebarBackgroundCurrent: "#2b2e38"
+
+slideshow:     "show.qml"
+slideshowAPI:  2

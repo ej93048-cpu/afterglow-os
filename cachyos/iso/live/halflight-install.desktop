@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install Halflight OS
+Comment=Install Halflight OS on this PC
+Exec=/usr/local/bin/halflight-live install
+Icon=/usr/local/share/halflight/logo.png
+Terminal=false
+Categories=System;
