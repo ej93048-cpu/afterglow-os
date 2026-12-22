@@ -36,12 +36,28 @@ done
 # and NVIDIA's driver (the open one shows the installer; the installed PC gets NVIDIA's).
 for p in cachyos-hello clonezilla cloud-init darkhttpd fakeroot firefox gcc hyperv irssi kate kcalc \
          linux-cachyos-lts linux-cachyos-lts-nvidia-open linux-cachyos-lts-zfs linux-cachyos-nvidia-open \
-         lynx mc nmap nvidia-utils occt open-vm-tools opendesktop-fonts partimage paru refind spectacle \
+         lynx mc nmap nvidia-utils occt open-vm-tools opendesktop-fonts partimage partitionmanager paru refind spectacle \
          tcpdump vim virtualbox-guest-utils wvdial; do
     sed -i "/^$p\$/d" archiso/packages_desktop.x86_64
 done
 swap archiso/pacman.conf 'HoldPkg     = pacman glibc' \
     $'HoldPkg     = pacman glibc\nNoExtract   = usr/share/wallpapers/* !usr/share/wallpapers/Next/*'
+# The installer and the partition library it was built for.
+"$here/match-kpmcore.sh" "$work/matched"
+if [ -e "$work/matched/matched.db" ]; then
+    # Ahead of the other repositories, so this version is the one that gets installed.
+    python3 -I - archiso/pacman.conf "$work/matched" <<'P'
+import re, sys
+text = open(sys.argv[1]).read()
+new, n = re.subn(r"(?m)^\[(?!options\])", f"[matched]\nSigLevel = Optional TrustAll\nServer = file://{sys.argv[2]}\n\n[", text, count=1)
+if n != 1:
+    sys.exit("build-iso: no repositories in pacman.conf")
+open(sys.argv[1], "w").write(new)
+P
+fi
+# Keep that tested pair: CachyOS's script would fetch a newer installer each time.
+swap "$root/usr/local/bin/calamares-online.sh" '    sudo pacman -Sy --noconfirm cachyos-calamares cachyos-installer-libs' \
+    '    # Halflight keeps the installer this image was tested with.'
 # One kernel: its own preset makes the start-up image, and every boot entry uses it.
 rm archiso/airootfs/etc/mkinitcpio.d/linux.preset
 python3 -I - archiso/grub/grub.cfg <<'P'
@@ -71,13 +87,26 @@ cp "$overlay/color-schemes/HalflightDusk.colors" "$root/usr/share/color-schemes/
 install -Dm755 "$here/live/halflight-live" "$root/usr/local/bin/halflight-live"
 install -Dm644 "$here/live/halflight-live.desktop" "$root/etc/xdg/autostart/halflight-live.desktop"
 install -Dm644 "$here/live/halflight-install.desktop" "$root/usr/share/applications/halflight-install.desktop"
+# The live desktop starts with our picture instead of switching to it.
+cat > "$root/etc/pacman.d/hooks/91-halflight-wallpaper.hook" <<'H'
+# remove from airootfs!
+[Trigger]
+Operation = Install
+Type = Path
+Target = usr/share/wallpapers/Next/*
+
+[Action]
+Description = Using the Halflight wallpaper...
+When = PostTransaction
+Exec = /usr/bin/find /usr/share/wallpapers/Next/contents -type f -path "*images*" -exec cp -f /usr/local/share/halflight/wallpaper.jpg {} ;
+H
 # The screen stays on while it installs.
 mkdir -p "$root/etc/skel/.config" "$root/etc/skel/Desktop"
-printf '[AC][Display]\nDimDisplayWhenIdle=false\nTurnOffDisplayWhenIdle=false\n\n[AC][SuspendAndShutdown]\nAutoSuspendAction=0\n' > "$root/etc/skel/.config/powerdevilrc"
+printf '[AC][Display]\nDimDisplayWhenIdle=false\nDimDisplayIdleTimeoutSec=-1\nTurnOffDisplayWhenIdle=false\nTurnOffDisplayIdleTimeoutSec=-1\n\n[AC][SuspendAndShutdown]\nAutoSuspendAction=0\n' > "$root/etc/skel/.config/powerdevilrc"
 printf '[Daemon]\nAutolock=false\nLockOnResume=false\n' > "$root/etc/skel/.config/kscreenlockerrc"
 install -Dm755 "$here/live/halflight-install.desktop" "$root/etc/skel/Desktop/halflight-install.desktop"
 swap archiso/profiledef.sh '["/usr/local/bin/halflight-installer"]="0:0:755"' \
-    $'["/usr/local/bin/halflight-installer"]="0:0:755"\n  ["/usr/local/bin/halflight-live"]="0:0:755"'
+    $'["/usr/local/bin/halflight-installer"]="0:0:755"\n  ["/usr/local/bin/halflight-live"]="0:0:755"\n  ["/etc/skel/Desktop/halflight-install.desktop"]="0:0:755"'
 
 title="Halflight OS $RELEASE ($CODENAME)"
 sed -i -E "s/^menuentry \"CachyOS/menuentry \"Install $title/" archiso/grub/*.cfg

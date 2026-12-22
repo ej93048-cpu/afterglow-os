@@ -79,8 +79,9 @@ class Machine:
         self.qmp("screendump", filename="/tmp/screen.ppm")
         return "/tmp/screen.ppm"
 
-    def shot(self, name):
-        subprocess.run(["convert", self.screen(), OUT / f"{name}.png"], check=True)
+    def shot(self, name, last=False):
+        """Save the screen, or with last the one that was just read."""
+        subprocess.run(["convert", "/tmp/screen.ppm" if last else self.screen(), OUT / f"{name}.png"], check=True)
         print("picture:", name, flush=True)
 
     def words(self):
@@ -152,7 +153,7 @@ def serve():
 
 def install(pc):
     pc.wait("Install Halflight", seconds=60, every=1)
-    pc.shot("01-boot-menu")
+    pc.shot("01-boot-menu", last=True)
     pc.keys("ret")
     time.sleep(45)
     pc.shot("02-live-desktop")
