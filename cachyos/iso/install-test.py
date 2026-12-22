@@ -35,7 +35,7 @@ Description=Use the packages under test and send the logs to the serial port
 Before=display-manager.service
 [Service]
 ExecStartPre=/usr/bin/sed -i "s|^Server = https://github.com/.*/halflight$|Server = http://10.0.2.2:8000|" /etc/pacman-more.conf
-ExecStart=/usr/bin/bash -c "tail -n +1 -F /home/liveuser/halflight-live.log /home/liveuser/cachy-install.log /root/.cache/calamares/session.log > /dev/ttyS0 2>/dev/null"
+ExecStart=/usr/bin/bash -c "journalctl -f -n 0 -o cat SYSLOG_IDENTIFIER=systemd-coredump > /dev/ttyS0 & tail -n +1 -F /home/liveuser/halflight-live.log /home/liveuser/cachy-install.log /root/.cache/calamares/session.log > /dev/ttyS0 2>/dev/null"
 """
 
 
