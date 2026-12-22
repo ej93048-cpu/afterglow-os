@@ -15,7 +15,7 @@ depends=(
     plasma-nm plasma-pa bluedevil powerdevil power-profiles-daemon kde-cli-tools qt6-svg qt6-tools
     python python-pyqt6 python-dbus libnotify xdg-utils papirus-icon-theme ttf-jetbrains-mono
     # updates, storage and backup
-    pacman-contrib flatpak rsync openssh
+    pacman-contrib fakeroot flatpak flatpak-kcm discover xdg-desktop-portal-kde rsync openssh
     # games
     steam lutris gamescope gamemode lib32-gamemode mangohud lib32-mangohud gpu-screen-recorder
 )

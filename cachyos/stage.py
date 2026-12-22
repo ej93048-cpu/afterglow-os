@@ -62,7 +62,17 @@ usr/share/sddm
 COLOURS = {"#8b5cf6": "#8776c6", "#7c3aed": "#6f60ad", "#6d28d9": "#4d4870", "#2e1065": "#2b2e38",
            "#d946ef": "#8776c6", "#c026d3": "#8776c6", "#a78bfa": "#b9abe6", "#c4b5fd": "#c9bfee",
            "#f0abfc": "#c9bfee", "#f97316": "#8776c6", "#fb923c": "#a898dc", "#fdba74": "#d8d0f0",
-           "#7c2d12": "#2b2e38", "#161822": "#1e2027"}
+           "#7c2d12": "#2b2e38", "#161822": "#1e2027", "#7c4ff0": "#8776c6", "#c23fd9": "#8776c6",
+           "#ea580c": "#8776c6", "#e879f9": "#b9abe6", "#b9a6ff": "#b9abe6", "#f5d0fe": "#e4dff5",
+           "#fed7aa": "#d8d0f0", "#1a0b02": "#1a1626",
+           # the violet-black windows and lilac text of Files and Settings
+           "#100b1c": "#1e2027", "#130d22": "#191b21", "#0d0a16": "#191b21", "#120f1c": "#191b21",
+           "#1b1230": "#23262e", "#2a2340": "#2b2e38", "#4a3d5c": "#353944", "#3b3550": "#353944",
+           "#ece9f5": "#e8e8ec", "#ece9f7": "#e8e8ec", "#a8a2bd": "#a6a8b3", "#9a96b3": "#a6a8b3",
+           "#8d87a3": "#8a8d99", "#5d5775": "#5c5f6b", "#d8d4e8": "#d4d5db", "#d9d6ea": "#d4d5db",
+           # the same neon colours written as Qt.rgba(...)
+           "0.545, 0.361, 0.965": "0.659, 0.596, 0.863", "0.851, 0.275, 0.937": "0.659, 0.596, 0.863",
+           "0.976, 0.451, 0.086": "0.659, 0.596, 0.863", "0.769, 0.710, 0.992": "1, 1, 1"}
 LAUNCHER = "usr/share/plasma/plasmoids/org.afterglow.launcher/contents/ui/"
 WELCOME = "usr/lib/afterglow-welcome/main.qml"
 
@@ -104,6 +114,13 @@ EDITS = [
      '{ icon: "edit-undo", title: "Restore points", text: "Your PC saves one before every system update, if it was set up with snapshots. Pick one in Afterglow Updates or in the boot menu to go back." }'),
     (WELCOME, '"Afterglow violet", colour: "#8b5cf6"', '"Dusk violet", colour: "#a898dc"'),
     (WELCOME, '"Neon magenta", colour: "#d946ef"', '"Heather", colour: "#c58fb8"'),
+    # Headings in normal letters.
+    ("usr/lib/afterglow-files/qml/FileView.qml", "Font.AllUppercase", "Font.MixedCase"),
+    ("usr/lib/afterglow-files/qml/SectionLabel.qml", "Font.AllUppercase", "Font.MixedCase"),
+    ("usr/lib/afterglow-updates/main.qml", "codename.toUpperCase()", "codename"),
+    (WELCOME, '"AFTERGLOW OS · " + codename.toUpperCase()', '"Afterglow OS · " + codename'),
+    ("usr/lib/lumen/qml/Main.qml", '"MORE SETTINGS"', '"More settings"'),
+    ("usr/lib/lumen/qml/Main.qml", "section.modelData.more ? section.modelData.title : section.modelData.title.toUpperCase()", "section.modelData.title"),
     ("usr/lib/afterglow-files/main.qml", 'text: "Open this folder in Glow"; iconName: "org.afterglow.glow"',
      'text: "Open this folder in Dolphin"; iconName: "org.kde.dolphin"'),
     ("usr/lib/lumen/settings_sys.py", 'name = rel.get("PRETTY_NAME") or rel.get("NAME") or "Afterglow OS"',
@@ -148,7 +165,7 @@ def edit(dest):
 
 
 def recolour(dest):
-    pattern = re.compile("|".join(COLOURS), re.I)
+    pattern = re.compile("|".join(map(re.escape, COLOURS)), re.I)
     for path in list(dest.rglob("*.qml")) + list(dest.rglob("*.svg")):
         text = path.read_text()
         new = pattern.sub(lambda m: COLOURS[m.group().lower()], text)

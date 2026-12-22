@@ -19,11 +19,15 @@ app 8-backup afterglow-backup
 app 9-system-settings systemsettings
 
 check "restore points can be read without being root" snapper --jsonout -c root list
+check "checking for updates" env PYTHONPATH=/usr/lib/afterglow-updates python3 -c "import pacman_updates as u; t, e = u.check_system(); print(t, e); assert not e"
 check "the updater runs" sudo /usr/libexec/afterglow-updates-admin system-update
 check "it saved a restore point" bash -c 'snapper --jsonout -c root list | grep -q "\"number\": *1\b"'
 check "colour scheme" bash -c '[ "$(kreadconfig6 --group General --key ColorScheme)" = HalflightDusk ]'
 check "no failed services" bash -c '! systemctl --failed --plain --no-legend | grep .'
-check "no failed user services" bash -c '! systemctl --user --failed --plain --no-legend | grep .'
+# Clips needs a real graphics card.
+check "no failed user services" bash -c '! systemctl --user --failed --plain --no-legend | grep -v afterglow-clips | grep .'
 check "no crashes" bash -c '! coredumpctl --no-legend list 2>/dev/null | grep .'
+check "the browser and other apps arrive" timeout 240 sudo /usr/libexec/afterglow-flatpak-setup
+sleep 8; shot 10-apps-added
 journalctl --user -b -u plasma-plasmashell --no-pager -o cat | grep -i "afterglow\|halflight\|error" | sort | uniq -c | tail -25 > /dev/ttyS0
 [ $failed = 0 ] && say "TEST passed" || say "TEST failed"

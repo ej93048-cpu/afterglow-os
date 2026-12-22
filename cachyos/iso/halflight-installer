@@ -22,8 +22,8 @@ ART = ROOT / "usr/local/share/halflight"
 KEEP = {"CachyOS required (hidden)", "CachyOS kernels (hidden)", "CachyOS Packages",
         "CachyOS shell configuration", "Base-devel + Common packages", "KDE-Desktop",
         "Printing-Support", "Support for HP Printer/Scanner", "Accessibility Tools", "Plymouth"}
-# Halflight Updates and Halflight Welcome do these jobs.
-DROP = {"cachy-update", "cachyos-hello"}
+# Halflight Updates and Halflight Welcome do these jobs, and it has its own theme.
+DROP = {"cachy-update", "cachyos-hello", "cachyos-emerald-kde-theme-git", "cachyos-nord-kde-theme-git"}
 ADD = ["halflight-desktop", "claude-desktop"]
 
 
