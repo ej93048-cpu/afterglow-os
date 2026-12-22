@@ -141,6 +141,8 @@ EDITS = [
     ("usr/lib/afterglow-files/qml/SectionLabel.qml", "Font.AllUppercase", "Font.MixedCase"),
     ("usr/lib/afterglow-updates/main.qml", "codename.toUpperCase()", "codename"),
     (WELCOME, '"AFTERGLOW OS · " + codename.toUpperCase()', '"Afterglow OS · " + codename'),
+    ("usr/lib/afterglow-updates/main.qml", "font.letterSpacing: 3\n", "\n"),
+    (WELCOME, "font.letterSpacing: 3\n", "\n"),
     ("usr/lib/lumen/qml/Main.qml", '"MORE SETTINGS"', '"More settings"'),
     ("usr/lib/lumen/qml/Main.qml", "section.modelData.more ? section.modelData.title : section.modelData.title.toUpperCase()", "section.modelData.title"),
     ("usr/lib/afterglow-files/main.qml", 'text: "Open this folder in Glow"; iconName: "org.afterglow.glow"',
