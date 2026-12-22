@@ -1,0 +1,16 @@
+# KDE's Discover under a name people look for. It comes before the original because
+# env/20-afterglow.sh puts this folder first.
+[Desktop Entry]
+Type=Application
+Name=App Store
+GenericName=Find and install apps
+Comment=Find, install and remove apps and games
+Keywords=app store;apps;install;uninstall;remove;software;games;flathub;flatpak;discover;
+Exec=plasma-discover %F
+Icon=afterglow-app-store
+Terminal=false
+MimeType=application/x-flatpak;application/vnd.flatpak;application/vnd.flatpak.ref;application/vnd.flatpak.repo;
+Categories=Qt;KDE;System;
+X-DocPath=plasma-discover/index.html
+StartupWMClass=org.kde.discover
+SingleMainWindow=true

@@ -16,8 +16,8 @@ depends=(
     python python-pyqt6 python-dbus libnotify xdg-utils papirus-icon-theme ttf-jetbrains-mono
     # updates, storage and backup
     pacman-contrib fakeroot flatpak flatpak-kcm discover xdg-desktop-portal-kde rsync openssh
-    # games
-    steam lutris gamescope gamemode lib32-gamemode mangohud lib32-mangohud gpu-screen-recorder
+    # games: launchers, Proton and Wine, and the tools around them
+    cachyos-gaming-meta goverlay steam lutris gamescope gamemode lib32-gamemode mangohud lib32-mangohud gpu-screen-recorder
 )
 optdepends=(
     'snapper: restore points before each update (needs Btrfs)'

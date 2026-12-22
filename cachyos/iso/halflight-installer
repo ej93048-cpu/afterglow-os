@@ -71,6 +71,24 @@ def pages():
     chooser["items"][0]["description"] = "Starts Halflight, Windows if you have it, and any restore point."
     path.write_text(yaml.safe_dump(chooser, allow_unicode=True, sort_keys=False))
     replace(MODULES / "users.conf", '"cachyos-${cpu}"', '"halflight-pc"')
+    # Heroic, the browser and Discord come from Flathub. Adding them now means they are there
+    # at the first sign-in. If that fails, the installed PC tries again by itself.
+    (MODULES / "shellprocess_halflight_apps.conf").write_text("""---
+dontChroot: true
+timeout: 2400
+script:
+    - "-arch-chroot ${ROOT} /usr/libexec/afterglow-flatpak-setup"
+i18n:
+    name: "Adding Heroic, the web browser and Discord"
+""")
+    replace(settings, "\nsequence:\n", """
+- id:       halflight_apps
+  module:   shellprocess
+  config:   shellprocess_halflight_apps.conf
+
+sequence:
+""")
+    replace(settings, "  - umount\n", "  - shellprocess@halflight_apps\n  - umount\n")
     # Restore points need Btrfs, the default. ZFS isn't on the USB stick.
     replace(MODULES / "partition.conf", '["btrfs","xfs","ext4","f2fs","zfs"]', '["btrfs","xfs","ext4"]')
 

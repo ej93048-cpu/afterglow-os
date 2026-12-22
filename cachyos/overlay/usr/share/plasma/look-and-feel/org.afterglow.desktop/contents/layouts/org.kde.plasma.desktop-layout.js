@@ -27,6 +27,7 @@ tasks.writeConfig("launchers", [
     "applications:steam.desktop",
     "applications:net.lutris.Lutris.desktop",
     "applications:com.brave.Browser.desktop",
+    "applications:org.kde.discover.desktop",
     "applications:org.kde.dolphin.desktop",
     "applications:org.kde.konsole.desktop",
     "applications:org.afterglow.Settings.desktop"
