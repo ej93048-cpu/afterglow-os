@@ -100,6 +100,19 @@ Description = Using the Halflight wallpaper...
 When = PostTransaction
 Exec = /usr/bin/find /usr/share/wallpapers/Next/contents -type f -path "*images*" -exec cp -f /usr/local/share/halflight/wallpaper.jpg {} ;
 H
+cp "$here/live/layout.js" "$overlay/icons/hicolor/scalable/apps/afterglow-mark.svg" "$art/"; mv "$art/afterglow-mark.svg" "$art/mark.svg"
+cat > "$root/etc/pacman.d/hooks/92-halflight-taskbar.hook" <<'H'
+# remove from airootfs!
+[Trigger]
+Operation = Install
+Type = Path
+Target = usr/share/plasma/look-and-feel/org.cachyos.desktop/contents/layouts/org.kde.plasma.desktop-layout.js
+
+[Action]
+Description = Using the Halflight taskbar...
+When = PostTransaction
+Exec = /usr/bin/cp -f /usr/local/share/halflight/layout.js /usr/share/plasma/look-and-feel/org.cachyos.desktop/contents/layouts/org.kde.plasma.desktop-layout.js
+H
 # The screen stays on while it installs.
 mkdir -p "$root/etc/skel/.config" "$root/etc/skel/Desktop"
 printf '[AC][Display]\nDimDisplayWhenIdle=false\nDimDisplayIdleTimeoutSec=-1\nTurnOffDisplayWhenIdle=false\nTurnOffDisplayIdleTimeoutSec=-1\n\n[AC][SuspendAndShutdown]\nAutoSuspendAction=0\n' > "$root/etc/skel/.config/powerdevilrc"
