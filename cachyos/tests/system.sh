@@ -8,7 +8,8 @@ lib=/usr/lib/afterglow-updates
 # Nothing the updater runs may be missing.
 for c in checkupdates paccache pkexec flatpak rsync gpu-screen-recorder kcmshell6 qdbus6; do command -v "$c"; done
 desktop-file-validate /usr/share/applications/org.afterglow.*.desktop || true
-systemd-analyze verify /usr/lib/systemd/system/afterglow-*.timer
+systemd-analyze verify /usr/lib/systemd/system/afterglow-*.timer /usr/lib/systemd/system/afterglow-restore-points.service
+systemctl is-enabled afterglow-restore-points.service
 systemctl --global is-enabled afterglow-updates-check.timer
 
 # Checking works without root, and says "up to date" on an up-to-date system.
@@ -47,6 +48,10 @@ snapper --no-dbus --jsonout -c root list --columns number,cleanup > /tmp/clean.j
 PYTHONPATH=/usr/lib/afterglow-storage python3 -c "
 import pacman_storage as s
 assert s.old_snapshots(s.snapshots(open('/tmp/clean.json').read())) == [1, 2]"
+
+# The first start lets the owner's group see them.
+snapper --no-dbus -c root set-config ALLOW_GROUPS=wheel SYNC_ACL=yes
+grep '^ALLOW_GROUPS="wheel"' /etc/snapper/configs/root
 
 # snapper is set up but its service can't be reached here, so no restore point can be
 # saved: the updater must see no configuration or refuse, and never half update.

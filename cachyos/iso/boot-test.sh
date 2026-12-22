@@ -7,7 +7,7 @@ qemu-system-x86_64 -enable-kvm -cpu host -m 8G -smp 4 -vga virtio -display none 
     -bios /usr/share/ovmf/OVMF.fd -cdrom "$iso" -drive file=/tmp/disk.qcow2,if=virtio \
     -nic user,model=virtio -monitor unix:/tmp/monitor,server,nowait -serial file:"$out/serial.log" &
 vm=$!
-trap 'kill $vm 2>/dev/null || true' EXIT
+trap 'kill $vm 2>/dev/null || true; "$(dirname "$0")/../tests/show-pictures.sh" "$out"' EXIT
 say() { python3 - "$1" <<'P'
 import socket, sys, time
 s = socket.socket(socket.AF_UNIX); s.connect("/tmp/monitor"); time.sleep(.3)

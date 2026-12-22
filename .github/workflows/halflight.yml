@@ -78,7 +78,7 @@ jobs:
           sudo chown -R "$(id -u)" iso; ls -la iso
       - name: Start it in a virtual machine
         run: |
-          sudo apt-get update -q && sudo apt-get install -qy qemu-system-x86 ovmf netpbm >/dev/null
+          sudo apt-get update -q && sudo apt-get install -qy qemu-system-x86 ovmf netpbm imagemagick >/dev/null
           sudo cachyos/iso/boot-test.sh iso/*.iso boot
       - uses: actions/upload-artifact@v4
         if: always()

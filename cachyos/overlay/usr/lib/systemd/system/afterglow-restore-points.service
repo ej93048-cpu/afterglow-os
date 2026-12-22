@@ -1,0 +1,12 @@
+[Unit]
+Description=Let people who may update the PC see its restore points
+ConditionPathExists=/etc/snapper/configs/root
+ConditionPathExists=!/var/lib/afterglow/restore-points-ready
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/snapper -c root set-config ALLOW_GROUPS=wheel SYNC_ACL=yes
+ExecStart=/usr/bin/install -Dm644 /dev/null /var/lib/afterglow/restore-points-ready
+
+[Install]
+WantedBy=multi-user.target
