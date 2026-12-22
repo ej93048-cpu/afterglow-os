@@ -186,6 +186,22 @@ FLATPAK_LIST = "\n".join([
 ]) + "\n"
 
 
+class Offer(unittest.TestCase):
+    GOOD = '{"id": "a", "name": "Halflight OS", "guide": "https://github.com/ej93048-cpu/afterglow-os/blob/main/x.md"}'
+
+    def test_shown_until_dismissed(self):
+        self.assertEqual(core.parse_offer(self.GOOD)["name"], "Halflight OS")
+        self.assertIsNone(core.parse_offer(self.GOOD, dismissed="a"))
+
+    def test_other_links_and_broken_files_are_ignored(self):
+        self.assertIsNone(core.parse_offer(self.GOOD.replace("ej93048-cpu", "someone")))
+        for text in ("Not Found", "[]", "{}"):
+            self.assertIsNone(core.parse_offer(text))
+
+    def test_the_file_we_publish_is_valid(self):
+        self.assertIsNotNone(core.parse_offer((ROOT / "cachyos/offer.json").read_text()))
+
+
 class EndOfLife(unittest.TestCase):
     def check(self, system, user=""):
         def run(cmd, timeout=600):

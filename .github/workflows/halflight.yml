@@ -101,6 +101,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: repo, path: repo }
       - name: Publish
@@ -111,6 +112,10 @@ jobs:
           # package that isn't there yet. Then older packages go.
           gh release upload halflight --clobber repo/*.pkg.tar.*
           gh release upload halflight --clobber repo/halflight.db repo/halflight.files
+          . cachyos/edition.conf
+          if [ "$OFFER" = yes ]; then
+              cp cachyos/offer.json repo/; gh release upload halflight --clobber repo/offer.json
+          fi
           gh release view halflight --json assets --jq '.assets[].name' | while read -r name; do
               [ -e "repo/$name" ] || gh release delete-asset halflight "$name" --yes
           done

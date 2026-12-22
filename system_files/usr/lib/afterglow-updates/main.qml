@@ -214,6 +214,44 @@ Kirigami.ApplicationWindow {
                 }
             }
 
+            // ---- the optional move to Halflight OS, until it's dismissed
+            Rectangle {
+                Layout.fillWidth: true
+                visible: !!backend.offer.id
+                implicitHeight: offer.implicitHeight + Kirigami.Units.largeSpacing * 4
+                radius: 14
+                color: Qt.rgba(1, 1, 1, 0.04)
+                border.color: Qt.rgba(1, 1, 1, 0.12)
+
+                ColumnLayout {
+                    id: offer
+                    anchors.fill: parent
+                    anchors.margins: Kirigami.Units.largeSpacing * 2
+                    spacing: Kirigami.Units.smallSpacing
+                    Kirigami.Heading {
+                        Layout.fillWidth: true
+                        level: 3
+                        wrapMode: Text.Wrap
+                        text: "Try " + (backend.offer.name || "")
+                    }
+                    QQC2.Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        opacity: 0.7
+                        text: "The same apps with a calmer look, built on CachyOS. It's optional, and this PC keeps getting "
+                              + "updates either way. Moving erases this PC and installs from a USB stick, so back up first."
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.topMargin: Kirigami.Units.smallSpacing
+                        QQC2.Button { text: "Not now"; flat: true; onClicked: backend.dismissOffer() }
+                        Item { Layout.fillWidth: true }
+                        QQC2.Button { text: "Open Afterglow Backup"; onClicked: backend.openBackup() }
+                        QQC2.Button { text: "How to move"; onClicked: Qt.openUrlExternally(backend.offer.guide) }
+                    }
+                }
+            }
+
             // ---- what's available
             ColumnLayout {
                 Layout.fillWidth: true

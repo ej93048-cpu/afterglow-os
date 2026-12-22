@@ -95,6 +95,7 @@ def window():
             self._auto = core.auto_download_enabled()
             self._server = core.updateserver.status()
             self._serverMsg = ""
+            self._offer = None
             self._done.connect(self._finish)
 
         # --- properties for QML
@@ -118,6 +119,8 @@ def window():
         def rollbackTarget(self): return self._result["rollback"]
         @pyqtProperty("QVariantMap", notify=changed)
         def whatsNew(self): return self._result["whats_new"] or {}
+        @pyqtProperty("QVariantMap", notify=changed)
+        def offer(self): return self._offer or {}
         @pyqtProperty(bool, notify=changed)
         def needsRestart(self): return core.needs_restart(self._result)
         @pyqtProperty("QVariantList", notify=changed)
@@ -178,6 +181,7 @@ def window():
                 return False
 
         def _check(self):
+            self._offer = core.check_offer(self._conf["offer_dismissed"])
             return core.check_all(self._conf["seen_deployment"], packages=True)
 
         @pyqtSlot()
@@ -226,6 +230,18 @@ def window():
                 core.save(self._conf)
                 self._result["whats_new"] = None
                 self.changed.emit()
+
+        @pyqtSlot()
+        def dismissOffer(self):
+            if self._offer:
+                self._conf["offer_dismissed"] = self._offer["id"]
+                core.save(self._conf)
+                self._offer = None
+                self.changed.emit()
+
+        @pyqtSlot()
+        def openBackup(self):
+            subprocess.Popen(["afterglow-backup"], start_new_session=True)
 
         @pyqtSlot()
         def restart(self):

@@ -7,6 +7,7 @@ import json
 import os
 import subprocess
 import time
+import urllib.request
 from pathlib import Path
 
 import updateserver
@@ -26,7 +27,7 @@ FREQUENCIES = {          # key -> seconds between checks
     "monthly": 30 * 24 * 3600,
 }
 DEFAULTS = {"notify": True, "frequency": "daily", "last_check": 0, "last_notified": "",
-            "seen_deployment": "", "whats_new_notified": ""}
+            "seen_deployment": "", "whats_new_notified": "", "offer_dismissed": ""}
 AUTO_TIMERS = ("rpm-ostreed-automatic.timer", "flatpak-system-update.timer")
 
 
@@ -399,6 +400,36 @@ def check_all(seen="", packages=False):
     save_state(result)
     updateserver.checkin(result)     # tell the update server, if one is set
     return result
+
+
+# ---------------------------------------------------------------- Halflight OS
+# Halflight (cachyos/) is a separate system, so moving to it is optional and means
+# reinstalling. The card about it only shows while this file is published, so the offer can
+# be switched on or off without an OS update (OFFER in cachyos/edition.conf).
+OFFER_HOME = "https://github.com/ej93048-cpu/afterglow-os/"
+OFFER_URL = OFFER_HOME + "releases/download/halflight/offer.json"
+
+
+def parse_offer(text, dismissed=""):
+    """{"id", "name", "guide"} to show, or None. Links outside our own pages are refused."""
+    try:
+        offer = json.loads(text)
+        out = {k: str(offer[k]) for k in ("id", "name", "guide")}
+    except (ValueError, KeyError, TypeError):
+        return None
+    if out["id"] == dismissed or not out["guide"].startswith(OFFER_HOME):
+        return None
+    return out
+
+
+def check_offer(dismissed=""):
+    if packaged:                  # already on Halflight
+        return None
+    try:
+        with urllib.request.urlopen(OFFER_URL, timeout=15) as r:
+            return parse_offer(r.read(10000).decode("utf-8", "replace"), dismissed)
+    except (OSError, ValueError):
+        return None
 
 
 def auto_download_enabled():
