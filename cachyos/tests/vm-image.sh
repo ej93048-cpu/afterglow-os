@@ -11,6 +11,7 @@ mkdir -p /srv; cp -r "$repo" /srv/repo
 # The same packages the installer picks, minus the kernels and boot loader.
 git clone -q --depth 1 https://github.com/CachyOS/cachyos-calamares /tmp/calamares
 root=/tmp/installer; mkdir -p $root/etc/calamares/modules $root/usr/share/calamares/branding/cachyos $root/usr/local/share/halflight
+install -D /tmp/calamares/src/modules/bootloader/main.py $root/usr/lib/calamares/modules/bootloader/main.py
 cp /tmp/calamares/settings_online.conf $root/etc/calamares/settings.conf
 find /tmp/calamares/src/modules \( -name '*.conf' -o -name netinstall.yaml \) -exec cp {} $root/etc/calamares/modules/ \;
 cp -r "$here/../iso/branding" $root/usr/local/share/halflight/; touch $root/usr/local/share/halflight/{logo,welcome}.png
