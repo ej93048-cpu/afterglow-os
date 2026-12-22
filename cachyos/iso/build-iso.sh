@@ -7,7 +7,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 out="$(mkdir -p "$1" && cd "$1" && pwd)"
 . "$here/../edition.conf"
 . "$here/../../build_files/release.conf"
-work="${WORK:-$(mktemp -d)}"
+work="${WORK:-$(mktemp -d)}"; chmod 755 "$work"      # pacman reads our repository there as another user
 git clone --depth 1 https://github.com/CachyOS/CachyOS-Live-ISO "$work/live"
 cd "$work/live"
 root=archiso/airootfs
