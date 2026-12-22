@@ -35,8 +35,8 @@ strip.save(out / "horizon.png")
 
 
 # The arrow and tick for the style sheet, drawn large and scaled down so they are smooth.
-for name, points, colour in (("arrow", [(12, 22), (32, 42), (52, 22)], "#a6a8b3"),
-                             ("tick", [(12, 33), (26, 47), (52, 18)], "#1a1626")):
+for name, points, colour in (("arrow", [(12, 22), (32, 42), (52, 22)], "#a0abb7"),
+                             ("tick", [(12, 33), (26, 47), (52, 18)], "#10202c")):
     big = Image.new("RGBA", (64, 64))
     ImageDraw.Draw(big).line(points, fill=colour, width=8, joint="curve")
     big.resize((16, 16), Image.LANCZOS).save(out / f"{name}.png")

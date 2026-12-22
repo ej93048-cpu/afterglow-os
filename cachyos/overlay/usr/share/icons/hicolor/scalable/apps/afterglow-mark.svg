@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="16 16 96 96" width="96" height="96" fill="none" stroke-linecap="round">
   <!-- The Halflight mark: an H whose crossbar is the last light on the horizon. -->
-  <path d="M40 30 V98 M88 30 V98" stroke="#e8e8ec" stroke-width="13"/>
-  <path d="M57 64 H71" stroke="#a898dc" stroke-width="10"/>
+  <path d="M40 30 V98 M88 30 V98" stroke="#e6eaee" stroke-width="13"/>
+  <path d="M57 64 H71" stroke="#f3c078" stroke-width="10"/>
 </svg>

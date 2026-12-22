@@ -1,36 +1,36 @@
 /* Dusk for the installer's own widgets. */
-QWidget { background-color: #1e2027; color: #e8e8ec; font: 14px "Geist"; }
+QWidget { background-color: #1c2229; color: #e6eaee; font: 14px "Geist"; }
 QLabel, QCheckBox, QRadioButton { background: transparent; }
-QToolTip { background-color: #2b2e38; color: #e8e8ec; border: 1px solid #353944; }
+QToolTip { background-color: #2b333d; color: #e6eaee; border: 1px solid #38424e; }
 QPushButton, QToolButton {
-    background-color: #2b2e38; border: 1px solid #353944; border-radius: 7px;
+    background-color: #2b333d; border: 1px solid #38424e; border-radius: 7px;
     padding: 7px 16px; min-height: 20px;
 }
-QPushButton:hover, QToolButton:hover { background-color: #353944; }
-QPushButton:focus, QToolButton:focus { border-color: #a898dc; }
-QPushButton:disabled, QToolButton:disabled { color: #70737f; background-color: #23262e; }
-#view-button-next:enabled { background-color: #a898dc; border-color: #a898dc; color: #1a1626; }
-#view-button-next:enabled:hover { background-color: #b7aae4; }
+QPushButton:hover, QToolButton:hover { background-color: #38424e; }
+QPushButton:focus, QToolButton:focus { border-color: #7fb2d9; }
+QPushButton:disabled, QToolButton:disabled { color: #6c7783; background-color: #222932; }
+#view-button-next:enabled { background-color: #7fb2d9; border-color: #7fb2d9; color: #10202c; }
+#view-button-next:enabled:hover { background-color: #98c3e4; }
 QLineEdit, QComboBox, QSpinBox, QTextEdit, QPlainTextEdit, QTreeView, QListView, QTableView {
-    background-color: #17191e; border: 1px solid #353944; border-radius: 7px; padding: 6px 8px;
-    selection-background-color: #6b5ea0; selection-color: #ffffff;
+    background-color: #14181d; border: 1px solid #38424e; border-radius: 7px; padding: 6px 8px;
+    selection-background-color: #3a6d94; selection-color: #ffffff;
 }
-QLineEdit:focus, QComboBox:focus { border-color: #a898dc; }
+QLineEdit:focus, QComboBox:focus { border-color: #7fb2d9; }
 QComboBox::drop-down { border: 0; width: 26px; }
 QComboBox::down-arrow { image: url(/usr/local/share/halflight/arrow.png); width: 14px; height: 14px; }
-QCheckBox::indicator, QRadioButton::indicator { width: 16px; height: 16px; border: 1px solid #70737f; background-color: #17191e; }
+QCheckBox::indicator, QRadioButton::indicator { width: 16px; height: 16px; border: 1px solid #6c7783; background-color: #14181d; }
 QCheckBox::indicator { border-radius: 4px; }
 QRadioButton::indicator { border-radius: 9px; }
-QCheckBox::indicator:hover, QRadioButton::indicator:hover, QCheckBox::indicator:focus, QRadioButton::indicator:focus { border-color: #a898dc; }
-QCheckBox::indicator:checked { background-color: #a898dc; border-color: #a898dc; image: url(/usr/local/share/halflight/tick.png); }
-QRadioButton::indicator:checked { border: 5px solid #a898dc; width: 8px; height: 8px; background-color: #1a1626; }
-QComboBox QAbstractItemView { background-color: #1e2027; selection-background-color: #6b5ea0; }
+QCheckBox::indicator:hover, QRadioButton::indicator:hover, QCheckBox::indicator:focus, QRadioButton::indicator:focus { border-color: #7fb2d9; }
+QCheckBox::indicator:checked { background-color: #7fb2d9; border-color: #7fb2d9; image: url(/usr/local/share/halflight/tick.png); }
+QRadioButton::indicator:checked { border: 5px solid #7fb2d9; width: 8px; height: 8px; background-color: #10202c; }
+QComboBox QAbstractItemView { background-color: #1c2229; selection-background-color: #3a6d94; }
 QTreeView::item, QListView::item { padding: 5px; }
-QTreeView::item:selected, QListView::item:selected { background-color: #6b5ea0; color: #ffffff; }
-QHeaderView::section { background-color: #23262e; border: 0; padding: 6px 8px; }
-QProgressBar { background-color: #17191e; border: 0; border-radius: 4px; max-height: 8px; text-align: center; color: transparent; }
-QProgressBar::chunk { background-color: #a898dc; border-radius: 4px; }
+QTreeView::item:selected, QListView::item:selected { background-color: #3a6d94; color: #ffffff; }
+QHeaderView::section { background-color: #222932; border: 0; padding: 6px 8px; }
+QProgressBar { background-color: #14181d; border: 0; border-radius: 4px; max-height: 8px; text-align: center; color: transparent; }
+QProgressBar::chunk { background-color: #7fb2d9; border-radius: 4px; }
 QScrollBar:vertical { background: transparent; width: 10px; }
-QScrollBar::handle:vertical { background-color: #4a4e5c; border-radius: 5px; min-height: 30px; }
+QScrollBar::handle:vertical { background-color: #4b5663; border-radius: 5px; min-height: 30px; }
 QScrollBar::add-line, QScrollBar::sub-line { height: 0; }
 #aboutButton, #donateButton { border: none; background: transparent; }

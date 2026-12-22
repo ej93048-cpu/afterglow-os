@@ -26,8 +26,8 @@ Rectangle {
         }
         Column {
             anchors.verticalCenter: parent.verticalCenter
-            Text { text: "Halflight OS"; color: "#e8e8ec"; font.pixelSize: 17; font.weight: Font.DemiBold }
-            Text { text: Branding.string(Branding.Version); color: "#a6a8b3"; font.pixelSize: 12 }
+            Text { text: "Halflight OS"; color: "#e6eaee"; font.pixelSize: 17; font.weight: Font.DemiBold }
+            Text { text: Branding.string(Branding.Version); color: "#a0abb7"; font.pixelSize: 12 }
         }
     }
 
@@ -42,7 +42,7 @@ Rectangle {
                 color: current ? Branding.styleString(Branding.SidebarBackgroundCurrent) : "transparent"
                 Rectangle {
                     visible: parent.current
-                    x: 0; width: 3; height: 18; radius: 1.5; color: "#a898dc"
+                    x: 0; width: 3; height: 18; radius: 1.5; color: "#7fb2d9"
                     anchors.verticalCenter: parent.verticalCenter
                 }
                 Text {

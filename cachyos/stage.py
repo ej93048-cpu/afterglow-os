@@ -45,6 +45,8 @@ usr/libexec/afterglow-updates-admin
 usr/share/afterglow/ember
 usr/share/applications/afterglow-goodbye.desktop
 usr/share/color-schemes
+usr/share/icons/hicolor/scalable/apps/ember.svg
+usr/share/icons/hicolor/scalable/apps/org.afterglow.glow.svg
 usr/share/kwin
 usr/share/kxmlgui5
 usr/share/plasma/desktoptheme
@@ -52,27 +54,29 @@ usr/share/plasma/look-and-feel
 usr/share/plasma/plasmoids/org.afterglow.nowplaying
 usr/share/plasma/plasmoids/org.afterglow.welcome
 usr/share/plasma/shells
+usr/share/plasma/wallpapers
 usr/share/plymouth
 usr/share/polkit-1/rules.d/51-afterglow-update-source.rules
 usr/share/polkit-1/rules.d/52-afterglow-power.rules
 usr/share/sddm
+usr/share/wallpapers
 """.split()
 
-# Neon violet, magenta and ember become one soft violet (dark enough for white text).
-COLOURS = {"#8b5cf6": "#8776c6", "#7c3aed": "#6f60ad", "#6d28d9": "#4d4870", "#2e1065": "#2b2e38",
-           "#d946ef": "#8776c6", "#c026d3": "#8776c6", "#a78bfa": "#b9abe6", "#c4b5fd": "#c9bfee",
-           "#f0abfc": "#c9bfee", "#f97316": "#8776c6", "#fb923c": "#a898dc", "#fdba74": "#d8d0f0",
-           "#7c2d12": "#2b2e38", "#161822": "#1e2027", "#7c4ff0": "#8776c6", "#c23fd9": "#8776c6",
-           "#ea580c": "#8776c6", "#e879f9": "#b9abe6", "#b9a6ff": "#b9abe6", "#f5d0fe": "#e4dff5",
-           "#fed7aa": "#d8d0f0", "#1a0b02": "#1a1626",
+# Neon violet, magenta and ember become one quiet blue (dark enough for white text).
+COLOURS = {"#8b5cf6": "#4a80ab", "#7c3aed": "#3a6d94", "#6d28d9": "#2f4658", "#2e1065": "#2b333d",
+           "#d946ef": "#4a80ab", "#c026d3": "#4a80ab", "#a78bfa": "#9cc6e6", "#c4b5fd": "#bcd9ed",
+           "#f0abfc": "#bcd9ed", "#f97316": "#4a80ab", "#fb923c": "#7fb2d9", "#fdba74": "#cfe2f0",
+           "#7c2d12": "#2b333d", "#161822": "#1c2229", "#7c4ff0": "#4a80ab", "#c23fd9": "#4a80ab",
+           "#ea580c": "#4a80ab", "#e879f9": "#9cc6e6", "#b9a6ff": "#9cc6e6", "#f5d0fe": "#dcebf5",
+           "#fed7aa": "#cfe2f0", "#1a0b02": "#10202c",
            # the violet-black windows and lilac text of Files and Settings
-           "#100b1c": "#1e2027", "#130d22": "#191b21", "#0d0a16": "#191b21", "#120f1c": "#191b21",
-           "#1b1230": "#23262e", "#2a2340": "#2b2e38", "#4a3d5c": "#353944", "#3b3550": "#353944",
-           "#ece9f5": "#e8e8ec", "#ece9f7": "#e8e8ec", "#a8a2bd": "#a6a8b3", "#9a96b3": "#a6a8b3",
-           "#8d87a3": "#8a8d99", "#5d5775": "#5c5f6b", "#d8d4e8": "#d4d5db", "#d9d6ea": "#d4d5db",
+           "#100b1c": "#1c2229", "#130d22": "#171c22", "#0d0a16": "#171c22", "#120f1c": "#171c22",
+           "#1b1230": "#222932", "#2a2340": "#2b333d", "#4a3d5c": "#38424e", "#3b3550": "#38424e",
+           "#ece9f5": "#e6eaee", "#ece9f7": "#e6eaee", "#a8a2bd": "#a0abb7", "#9a96b3": "#a0abb7",
+           "#8d87a3": "#85909c", "#5d5775": "#596470", "#d8d4e8": "#cfd6dd", "#d9d6ea": "#cfd6dd",
            # the same neon colours written as Qt.rgba(...)
-           "0.545, 0.361, 0.965": "0.659, 0.596, 0.863", "0.851, 0.275, 0.937": "0.659, 0.596, 0.863",
-           "0.976, 0.451, 0.086": "0.659, 0.596, 0.863", "0.769, 0.710, 0.992": "1, 1, 1"}
+           "0.545, 0.361, 0.965": "0.498, 0.698, 0.851", "0.851, 0.275, 0.937": "0.498, 0.698, 0.851",
+           "0.976, 0.451, 0.086": "0.498, 0.698, 0.851", "0.769, 0.710, 0.992": "1, 1, 1"}
 LAUNCHER = "usr/share/plasma/plasmoids/org.afterglow.launcher/contents/ui/"
 WELCOME = "usr/lib/afterglow-welcome/main.qml"
 
@@ -107,13 +111,31 @@ EDITS = [
                                 GradientStop { position: 0; color: shutDown.containsMouse ? "#e160f5" : "#b13fd0" }
                                 GradientStop { position: 1; color: shutDown.containsMouse ? "#ea580c" : "#c2410c" }
                             }''', "                            color: Qt.rgba(1, 1, 1, shutDown.containsMouse ? 0.12 : 0)"),
-    (LAUNCHER + "GameCard.qml", '"#c2410c"', '"#4d4870"'),
+    (LAUNCHER + "GameCard.qml", '"#c2410c"', '"#2f4658"'),
     (WELCOME, "Pick your glow", "Pick a colour"),
     (WELCOME, "The accent colour lights up buttons, highlights and the taskbar.", "The accent colour is used for buttons and whatever is selected."),
     (WELCOME, '{ icon: "preferences-desktop-wallpaper", title: "Living wallpaper", text: "The glow breathes and drifts, sparks rise, and it follows the time of day. Right-click the desktop to pick a scene." }',
      '{ icon: "edit-undo", title: "Restore points", text: "Your PC saves one before every system update, if it was set up with snapshots. Pick one in Afterglow Updates or in the boot menu to go back." }'),
-    (WELCOME, '"Afterglow violet", colour: "#8b5cf6"', '"Dusk violet", colour: "#a898dc"'),
-    (WELCOME, '"Neon magenta", colour: "#d946ef"', '"Heather", colour: "#c58fb8"'),
+    (WELCOME, '"Afterglow violet", colour: "#8b5cf6"', '"Dusk blue", colour: "#7fb2d9"'),
+    (WELCOME, '"Neon magenta", colour: "#d946ef"', '"Horizon amber", colour: "#e6a95c"'),
+    # Still wallpapers only.
+    ("usr/lib/lumen/qml/AppearancePage.qml", '''        SettingRow {
+            title: "Living wallpaper"
+            description: "The Afterglow wallpapers' glow slowly breathes and follows the time of day. Uses next to no power, and pauses under full-screen games."
+            enabled: !!page.wall.scene
+            QQC2.Switch {
+                checked: page.living
+                onToggled: backend.setScene(page.wall.scene || "Afterglow", checked)
+            }
+        }
+
+''', ""),
+    ("usr/lib/lumen/settings_sys.py", '"scene": pkg.name if pkg.name.startswith("Afterglow") else ""', '"scene": ""'),
+    ("usr/lib/lumen/settings_sys.py", 'key=lambda w: (not w["scene"], w["id"] != "Afterglow", w["name"].lower())',
+     'key=lambda w: (not w["id"].startswith("Halflight"), w["id"] != "HalflightDusk", w["name"].lower())'),
+    ("usr/lib/afterglow-files/qml/GamesView.qml", '"#7e22ce"', '"#3a6d94"'),
+    ("usr/lib/afterglow-files/qml/GamesView.qml", '["#4a044e", "#be185d"]', '["#3b2a1c", "#b9604a"]'),
+    ("usr/lib/afterglow-files/qml/GamesView.qml", '"#a21caf"', '"#6c7783"'),
     # Headings in normal letters.
     ("usr/lib/afterglow-files/qml/FileView.qml", "Font.AllUppercase", "Font.MixedCase"),
     ("usr/lib/afterglow-files/qml/SectionLabel.qml", "Font.AllUppercase", "Font.MixedCase"),
@@ -126,7 +148,12 @@ EDITS = [
     ("usr/lib/lumen/settings_sys.py", 'name = rel.get("PRETTY_NAME") or rel.get("NAME") or "Afterglow OS"',
      'info = json.loads(Path("/usr/share/afterglow/image-info.json").read_text())\n'
      '    name = f\'{info["name"]} {info["release"]} ({info["codename"]})\''),
-    ("usr/lib/lumen/settings_sys.py", "ACCENTS = [\n", 'ACCENTS = [\n    {"name": "Dusk violet", "colour": "#a898dc"},\n'),
+    ("usr/lib/lumen/settings_sys.py", '''    {"name": "Afterglow violet", "colour": "#8b5cf6"},
+    {"name": "Neon magenta", "colour": "#d946ef"},
+    {"name": "Ember", "colour": "#f97316"},
+''', '''    {"name": "Dusk blue", "colour": "#7fb2d9"},
+    {"name": "Horizon amber", "colour": "#e6a95c"},
+'''),
 ]
 
 

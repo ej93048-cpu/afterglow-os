@@ -28,7 +28,7 @@ Item {
         }
         Text {
             width: Math.min(parent.width, 560); wrapMode: Text.WordWrap
-            text: show.pages[show.page][1]; color: "#e8e8ec"
+            text: show.pages[show.page][1]; color: "#e6eaee"
             font.pixelSize: 16; lineHeight: 1.35
         }
     }

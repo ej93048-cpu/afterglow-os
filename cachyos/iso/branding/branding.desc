@@ -27,10 +27,10 @@ images:
     productWelcome:      "welcome.png"
 
 style:
-    SidebarBackground:        "#191b21"
-    SidebarText:              "#a6a8b3"
-    SidebarTextCurrent:       "#e8e8ec"
-    SidebarBackgroundCurrent: "#2b2e38"
+    SidebarBackground:        "#171c22"
+    SidebarText:              "#a0abb7"
+    SidebarTextCurrent:       "#e6eaee"
+    SidebarBackgroundCurrent: "#2b333d"
 
 slideshow:     "show.qml"
 slideshowAPI:  2
