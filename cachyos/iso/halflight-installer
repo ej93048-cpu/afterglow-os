@@ -1,0 +1,111 @@
+#!/usr/bin/python3
+"""Turn CachyOS's installer into Halflight's. calamares-online.sh runs this as root, after
+it has fetched the newest cachyos-calamares and before the installer opens.
+
+    halflight-installer [ROOT]        ROOT is only for tests
+
+It stops with an error if CachyOS changed something it relies on; the installer then
+doesn't open, which is better than installing something half set up.
+"""
+import re
+import shutil
+import sys
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(sys.argv[1] if len(sys.argv) > 1 else "/")
+CONF = ROOT / "etc/calamares"
+MODULES = CONF / "modules"
+# What the installer offers besides the desktop; every other desktop is left out.
+KEEP = {"CachyOS required (hidden)", "CachyOS kernels (hidden)", "CachyOS Packages",
+        "CachyOS shell configuration", "Base-devel + Common packages", "KDE-Desktop",
+        "Printing-Support", "Support for HP Printer/Scanner", "Accessibility Tools", "Plymouth"}
+# Halflight Updates and Halflight Welcome do these jobs.
+DROP = {"cachy-update", "cachyos-hello"}
+ADD = ["halflight-desktop", "claude-desktop"]
+
+
+def replace(path, old, new):
+    text = path.read_text()
+    if old not in text:
+        sys.exit(f"halflight-installer: {path} no longer contains {old!r}")
+    path.write_text(text.replace(old, new))
+
+
+def packages():
+    path = MODULES / "netinstall.yaml"
+    groups = yaml.safe_load(path.read_text())
+    missing = KEEP - {g["name"] for g in groups}
+    if missing:
+        sys.exit(f"halflight-installer: package groups not found: {sorted(missing)}")
+    groups = [g for g in groups if g["name"] in KEEP]
+    for g in groups:
+        g["packages"] = [p for p in g.get("packages", []) if p not in DROP]
+        if g["name"] == "KDE-Desktop":
+            g.update(name="Halflight desktop", selected=True, packages=g["packages"] + ADD)
+            for key in [k for k in g if k.startswith("description")]:
+                del g[key]
+            g["description"] = "KDE Plasma with Halflight's look and apps, Steam and Lutris."
+    path.write_text(yaml.safe_dump(groups, allow_unicode=True, sort_keys=False))
+    # Only our list, not the one CachyOS keeps online.
+    conf = MODULES / "netinstall.conf"
+    text, n = re.subn(r"(?m)^ *- *https://\S+netinstall\.yaml\n", "", conf.read_text())
+    if n != 1:
+        sys.exit("halflight-installer: netinstall.conf has changed")
+    conf.write_text(text)
+
+
+def pages():
+    settings = CONF / "settings.conf"
+    replace(settings, "  - packagechooser@desktop\n", "")
+    replace(settings, "branding: cachyos", "branding: halflight")
+    # Restore points in the boot menu need Limine, so it is the only choice. The page stays:
+    # other steps of the installer read what was picked on it.
+    path = MODULES / "packagechooser_bootloader.conf"
+    chooser = yaml.safe_load(path.read_text())
+    chooser["items"] = [i for i in chooser["items"] if i["id"] == "limine"]
+    if len(chooser["items"]) != 1:
+        sys.exit("halflight-installer: Limine isn't offered any more")
+    chooser["items"][0]["description"] = "Starts Halflight, Windows if you have it, and any restore point."
+    path.write_text(yaml.safe_dump(chooser, allow_unicode=True, sort_keys=False))
+
+
+def branding():
+    source = next((p for p in (ROOT / "usr/share/calamares/branding/cachyos", CONF / "branding/cachyos") if p.is_dir()), None)
+    if not source:
+        sys.exit("halflight-installer: the CachyOS branding folder has moved")
+    dest = source.with_name("halflight")
+    shutil.rmtree(dest, ignore_errors=True)
+    shutil.copytree(source, dest)
+    desc = dest / "branding.desc"
+    text = desc.read_text()
+    text = re.sub(r"(?m)^(componentName:\s*).*", r"\1halflight", text)
+    text = re.sub(r"(?m)^(\s+(?:productName|shortProductName|versionedName|shortVersionedName):\s*).*", r"\1Halflight OS", text)
+    text = text.replace('"#00CED1"', '"#a898dc"').replace('"#292F34"', '"#1e2027"')
+    desc.write_text(text)
+    for name in ("logo.png", "icon.png", "welcome.png"):
+        art = ROOT / "usr/local/share/halflight" / name
+        if art.is_file():
+            shutil.copy(art, dest / name)
+    # The slides are about CachyOS; one quiet picture instead.
+    (dest / "show.qml").write_text('''import QtQuick 2.15
+Rectangle {
+    color: "#262b38"
+    function onActivate() {}
+    function onLeave() {}
+    Column {
+        anchors.centerIn: parent
+        spacing: 16
+        Image { source: "logo.png"; width: 96; height: 96; anchors.horizontalCenter: parent.horizontalCenter }
+        Text { text: "Installing Halflight OS"; color: "#e8e8ec"; font.pixelSize: 26; anchors.horizontalCenter: parent.horizontalCenter }
+        Text { text: "Everything is downloaded fresh, so this depends on your internet speed."; color: "#a6a8b3"; font.pixelSize: 15; anchors.horizontalCenter: parent.horizontalCenter }
+    }
+}
+''')
+
+
+packages()
+pages()
+branding()
+print("halflight-installer: ready")

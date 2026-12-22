@@ -1,13 +1,30 @@
 #!/usr/bin/bash
-# Runs at every Plasma login. Once per account: switch the desktop to Halflight if it still
-# has a stock theme (accounts that picked something else keep it), then open the tour.
+# Runs at every Plasma login.
+#
+# 1. Once per account: switch the desktop to Halflight if it still has a stock theme.
+#    Accounts that picked something else keep it.
+# 2. Settings restored from an Afterglow OS backup bring that desktop's colours and
+#    taskbar, which need parts Halflight doesn't have. Those get Halflight's instead; the
+#    rest of what was restored stays.
+# 3. The Welcome tour opens at the first login.
 set -u
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}"
 MARKER="$CONF/afterglow/dusk-applied"
-if [ ! -e "$MARKER" ]; then
-    case "$(kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage 2>/dev/null)" in
-        ""|org.cachyos.*|org.kde.breeze*) plasma-apply-lookandfeel --apply org.afterglow.desktop --resetLayout ;;
+PANELS="$CONF/plasma-org.kde.plasma.desktop-appletsrc"
+setting() { kreadconfig6 --file kdeglobals --group "$1" --key "$2" 2>/dev/null; }
+
+apply=
+if [ "$(setting General ColorScheme)" = Afterglow ] \
+        || grep -qsE '^plugin=org\.afterglow\.(welcome|nowplaying)$' "$PANELS"; then
+    apply=1
+    # The old neon violet, unless another accent was picked.
+    [ "$(setting General AccentColor)" = 139,92,246 ] \
+        && kwriteconfig6 --file kdeglobals --group General --key AccentColor --delete
+elif [ ! -e "$MARKER" ]; then
+    case "$(setting KDE LookAndFeelPackage)" in
+        ""|org.cachyos.*|org.kde.breeze*) apply=1 ;;
     esac
-    mkdir -p "${MARKER%/*}"; touch "$MARKER"
 fi
+[ -n "$apply" ] && plasma-apply-lookandfeel --apply org.afterglow.desktop --resetLayout
+mkdir -p "${MARKER%/*}"; touch "$MARKER"
 /usr/bin/afterglow-welcome --first-login &

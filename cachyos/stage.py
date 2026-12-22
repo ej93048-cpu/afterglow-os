@@ -184,8 +184,9 @@ def main(repo, dest):
     # KDE defaults go in our own folder, put ahead of the others by env/20-afterglow.sh, so
     # they never clash with files CachyOS packages own.
     shutil.move(dest / "etc/xdg", dest / "xdg")
-    (dest / "etc/xdg").mkdir()
-    shutil.move(dest / "xdg/autostart", dest / "etc/xdg/autostart")
+    login = "autostart/afterglow-first-login.desktop"
+    (dest / "etc/xdg/autostart").mkdir(parents=True)
+    shutil.move(dest / "xdg" / login, dest / "etc/xdg" / login)
     shutil.move(dest / "xdg", dest / "usr/share/afterglow/xdg")
     edit(dest)
     recolour(dest)

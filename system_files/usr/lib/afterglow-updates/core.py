@@ -39,8 +39,9 @@ def load():
     out.update({k: v for k, v in data.items() if k in DEFAULTS})
     if out["frequency"] not in FREQUENCIES:
         out["frequency"] = DEFAULTS["frequency"]
-    if packaged and not out["seen_deployment"]:
-        out["seen_deployment"] = packaged.release()     # nothing is "new" on a fresh install
+    if packaged and not _version_key(out["seen_deployment"]):
+        # A fresh install, or settings restored from the image-based OS: nothing is "new".
+        out["seen_deployment"] = packaged.release()
     return out
 
 

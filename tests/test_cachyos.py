@@ -5,7 +5,9 @@ files stage.py puts together.
 """
 import importlib.util
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -115,7 +117,7 @@ class Stage(unittest.TestCase):
             self.assertTrue((self.dest / "usr/share/plasma/plasmoids" / widget).is_dir(), widget)
 
     def test_the_old_name_is_gone_from_what_people_see(self):
-        found = [str(p) for p, t in self.text() if "Afterglow" in t and p.name != "whats-new.md"]
+        found = [str(p) for p, t in self.text() if "Afterglow" in t and p.name not in ("whats-new.md", "afterglow-first-login")]
         found += [str(p.relative_to(self.dest)) for p in self.dest.rglob("*Afterglow*")]
         self.assertEqual(found, [])
 
@@ -123,6 +125,54 @@ class Stage(unittest.TestCase):
         for name in ("afterglow-updates/pacman_updates.py", "afterglow-storage/pacman_storage.py"):
             self.assertTrue((self.dest / "usr/lib" / name).is_file())
         self.assertEqual(json.loads((self.dest / "usr/share/afterglow/image-info.json").read_text())["base"], "cachyos")
+
+    @unittest.skipUnless(shutil.which("rsync"), "needs rsync")
+    def test_a_backup_made_on_afterglow_restores(self):
+        """The image-based OS's backup code makes it, Halflight's puts it back."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            old, new, drive = tmp / "old", tmp / "new", tmp / "drive"
+            for folder in (old / "Documents", old / ".config/afterglow", new, drive):
+                folder.mkdir(parents=True)
+            (old / "Documents/notes.txt").write_text("v1")
+            (old / ".config/afterglow/servers.json").write_text('{"servers": []}')
+            with mock.patch.dict(os.environ, {"XDG_STATE_HOME": str(tmp / "state"), "XDG_CONFIG_HOME": str(tmp / "conf")}):
+                before = load("backup_before", ROOT / "system_files/usr/lib/afterglow-backup/core.py")
+                after = load("backup_after", self.dest / "usr/lib/afterglow-backup/core.py")
+            ok, message = before.backup(dict(before.DEFAULTS, destination=str(drive)), home=old, name="pc-me")
+            self.assertTrue(ok, message)
+            found = after.find_backups(str(drive))[0]
+            self.assertEqual(len(found), 1)
+            result = after.restore(found[0]["path"], ["files", "settings"], home=new)
+            self.assertTrue(result[0], result)
+            self.assertEqual((new / "Documents/notes.txt").read_text(), "v1")
+            self.assertTrue((new / ".config/afterglow/servers.json").exists())
+
+    def first_login(self, scheme, panels="", look="org.afterglow.desktop"):
+        """Commands afterglow-first-login runs, with KDE's tools faked."""
+        with tempfile.TemporaryDirectory() as tmp:
+            home, tools = Path(tmp) / "home", Path(tmp) / "bin"
+            (home / ".config/afterglow").mkdir(parents=True); tools.mkdir()
+            (home / ".config/afterglow/dusk-applied").touch()
+            (home / ".config/plasma-org.kde.plasma.desktop-appletsrc").write_text(panels)
+            log = Path(tmp) / "log"; log.touch()
+            for name, body in (("kreadconfig6", f'case "$*" in *ColorScheme*) echo "{scheme}";; '
+                                f'*AccentColor*) echo 139,92,246;; *) echo "{look}";; esac'),
+                               ("plasma-apply-lookandfeel", f'echo look "$@" >> {log}'),
+                               ("kwriteconfig6", f'echo write "$@" >> {log}')):
+                (tools / name).write_text(f"#!/bin/sh\n{body}\n"); (tools / name).chmod(0o755)
+            subprocess.run(["bash", self.dest / "usr/libexec/afterglow-first-login"], capture_output=True,
+                           env={"HOME": str(home), "PATH": f"{tools}:/usr/bin:/bin"})
+            return log.read_text()
+
+    def test_restored_afterglow_desktop_becomes_halflight(self):
+        self.assertIn("look --apply org.afterglow.desktop", self.first_login("Afterglow"))
+        self.assertIn("AccentColor --delete", self.first_login("Afterglow"))
+        self.assertIn("look", self.first_login("HalflightDusk", "[1]\nplugin=org.afterglow.welcome\n"))
+
+    def test_a_desktop_that_is_set_up_is_left_alone(self):
+        self.assertEqual(self.first_login("HalflightDusk", "[1]\nplugin=org.afterglow.launcher\n"), "")
+        self.assertEqual(self.first_login("BreezeDark", look="org.kde.breezedark.desktop"), "")
 
     def test_admin_helpers_only_take_fixed_actions(self):
         for name in ("afterglow-updates-admin", "afterglow-storage-admin"):
