@@ -5,6 +5,8 @@ set -euxo pipefail
 [ -e /.dockerenv ] || { echo "only for a container"; exit 1; }
 lib=/usr/lib/afterglow-updates
 
+pacman -S --noconfirm --needed btrfs-progs snapper dbus
+
 # Nothing the updater runs may be missing.
 for c in checkupdates paccache pkexec flatpak rsync gpu-screen-recorder kcmshell6 qdbus6; do command -v "$c"; done
 desktop-file-validate /usr/share/applications/org.afterglow.*.desktop || true
@@ -20,7 +22,6 @@ text, error = u.check_system(); print(repr(text), repr(error)); assert not error
 /usr/bin/checkupdates --download --nocolor || [ $? = 2 ]
 
 # A made-up older package makes an update appear.
-pacman -S --noconfirm --needed btrfs-progs snapper dbus
 old=$(mktemp -d); cd "$old"
 cat > PKGBUILD <<'P'
 pkgname=tree

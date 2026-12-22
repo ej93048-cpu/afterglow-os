@@ -29,8 +29,31 @@ swap "$root/usr/local/bin/calamares-online.sh" '    exec pkexec-wrapper calamare
 # The installed system updates from Halflight's repository on GitHub too.
 printf '\n[%s]\nSigLevel = Optional TrustAll\nServer = %s\n' "$REPO_NAME" "$REPO_URL" >> "$root/etc/pacman-more.conf"
 grep -qx python-yaml archiso/packages_desktop.x86_64 || echo python-yaml >> archiso/packages_desktop.x86_64
-# Smaller image: none of the rescue extras an installer doesn't need.
-sed -i -E '/^(cachyos-hello|clonezilla|cloud-init|firefox|hyperv|kate|occt|open-vm-tools|spectacle|virtualbox-guest-utils)$/d' archiso/packages_desktop.x86_64
+# GitHub takes files up to 2 GiB. The packages of the installed system are downloaded while
+# installing, so the image can do without: rescue tools, the second kernel, a compiler,
+# and NVIDIA's driver (the open one shows the installer; the installed PC gets NVIDIA's).
+for p in cachyos-hello clonezilla cloud-init darkhttpd fakeroot firefox gcc hyperv irssi kate kcalc \
+         linux-cachyos-lts linux-cachyos-lts-nvidia-open linux-cachyos-lts-zfs linux-cachyos-nvidia-open \
+         lynx mc nmap nvidia-utils occt open-vm-tools opendesktop-fonts partimage paru refind spectacle \
+         tcpdump vim virtualbox-guest-utils wvdial; do
+    sed -i "/^$p\$/d" archiso/packages_desktop.x86_64
+done
+swap archiso/pacman.conf 'HoldPkg     = pacman glibc' \
+    $'HoldPkg     = pacman glibc\nNoExtract   = usr/share/wallpapers/* !usr/share/wallpapers/Next/*'
+# One kernel: its own preset makes the start-up image, and every boot entry uses it.
+rm archiso/airootfs/etc/mkinitcpio.d/linux.preset
+python3 -I - archiso/grub/grub.cfg <<'P'
+import re, sys
+text = open(sys.argv[1]).read()
+text, n = re.subn(r'(?ms)^menuentry "CachyOS LTS Kernel".*?^}\n\n?', "", text)
+text, m = re.subn(r'(?ms)^menuentry "(Welcome to|-----).*?^}\n', "", text)
+if (n, m) != (1, 2):
+    sys.exit("build-iso: the boot menu has changed")
+text = text.replace('"CachyOS LTS Kernel (CLI)"', '"CachyOS, text only"')
+text = text.replace('"CachyOS Legacy Hardware (GPU nomodeset)"', '"CachyOS, basic graphics (if the screen stays black)"')
+open(sys.argv[1], "w").write(text)
+P
+sed -i 's/linux-cachyos-lts/linux-cachyos/g' archiso/grub/*.cfg archiso/syslinux/*.cfg archiso/efiboot/loader/entries/*.conf
 
 # The look: installer, live desktop and boot menu
 overlay="$here/../overlay/usr/share"; art="$root/usr/local/share/halflight"
@@ -54,7 +77,9 @@ sed -i -E "s/^menuentry \"CachyOS/menuentry \"Install $title/" archiso/grub/*.cf
 sed -i "s/CachyOS/Halflight OS/g" archiso/grub/*.cfg archiso/syslinux/*.cfg
 sed -i 's/^iso_application=.*/iso_application="Halflight OS installer"/' archiso/profiledef.sh
 
-./buildiso.sh -p desktop -w
+USER=root ./buildiso.sh -p desktop -w
 mv out/desktop/*.iso "$out/halflight-$RELEASE.iso"
+size=$(stat -c %s "$out/halflight-$RELEASE.iso")
+[ "$size" -lt $((2 << 30)) ] || echo "::warning::The image is $((size >> 20)) MiB, too big for a GitHub release (2048 MiB)."
 (cd "$out" && sha256sum "halflight-$RELEASE.iso" > "halflight-$RELEASE.iso.sha256")
 ls -la "$out"

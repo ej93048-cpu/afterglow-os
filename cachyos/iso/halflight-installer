@@ -70,6 +70,8 @@ def pages():
         sys.exit("halflight-installer: Limine isn't offered any more")
     chooser["items"][0]["description"] = "Starts Halflight, Windows if you have it, and any restore point."
     path.write_text(yaml.safe_dump(chooser, allow_unicode=True, sort_keys=False))
+    # Restore points need Btrfs, the default. ZFS isn't on the USB stick.
+    replace(MODULES / "partition.conf", '["btrfs","xfs","ext4","f2fs","zfs"]', '["btrfs","xfs","ext4"]')
 
 
 def branding():
