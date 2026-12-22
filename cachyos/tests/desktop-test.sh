@@ -16,11 +16,13 @@ finish() {
 }
 trap finish EXIT
 picture() { "$here/screendump.sh" "$out/$1.png"; }
-done=0
+done=0; pressed=0
 for ((i = 0; i < 700; i++)); do
     sleep 1; kill -0 $pid
     mapfile -t shots < <(tr -d '\r' < "$log" | sed -n 's/^SHOT \([a-z0-9-]*\)$/\1/p')
     while (( done < ${#shots[@]} )); do picture "${shots[done]}"; done=$((done + 1)); done
+    presses=$(tr -d '\r' < "$log" | grep -c '^PRESS shift$' || true)
+    if (( presses > pressed )); then "$here/screendump.sh" --press shift; pressed=$presses; fi
     if grep -q '^TEST passed' "$log"; then exit 0; fi
     if grep -q '^TEST failed' "$log"; then exit 1; fi
 done

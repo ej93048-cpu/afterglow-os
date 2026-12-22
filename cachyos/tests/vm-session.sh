@@ -18,6 +18,9 @@ app 7-files afterglow-files
 app 8-backup afterglow-backup
 app 9-system-settings systemsettings
 
+# The lock screen as it is, then with the password box.
+loginctl lock-session; sleep 8; shot 9a-locked; say "PRESS shift"; sleep 4; shot 9b-unlock; loginctl unlock-session; sleep 3
+
 check "restore points can be read without being root" snapper --jsonout -c root list
 check "checking for updates" env PYTHONPATH=/usr/lib/afterglow-updates python3 -c "import pacman_updates as u; t, e = u.check_system(); print(t, e); assert not e"
 check "the updater runs" sudo /usr/libexec/afterglow-updates-admin system-update
