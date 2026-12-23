@@ -49,7 +49,7 @@ bar.addWidget("org.afterglow.clips");
 if (["ja", "ko", "zh_CN", "zh_TW", "vi", "th", "hi"].indexOf(languageId) != -1) {
     bar.addWidget("org.kde.plasma.kimpanel");
 }
-// Quick Settings shows network and volume, so the tray keeps its own under its arrow.
+// The control centre shows network and volume, so the tray keeps its own under its arrow.
 var trayApplet = bar.addWidget("org.kde.plasma.systemtray");
 // Plasma 6.8+ keeps the tray's settings on the tray widget itself; older Plasma used a
 // separate inner container.
@@ -64,7 +64,9 @@ function list(key) { var v = tray.readConfig(key, ""); return (Array.isArray(v) 
 var known = list("knownItems");
 tray.writeConfig("knownItems", known.indexOf(kdeNotes) < 0 ? known.concat([kdeNotes]) : known);
 tray.writeConfig("extraItems", list("extraItems").filter(function (i) { return i !== kdeNotes; }));
-bar.addWidget("org.afterglow.quicksettings");
+var controls = bar.addWidget("org.afterglow.quicksettings");
+controls.currentConfigGroup = ["Shortcuts"];
+controls.writeConfig("global", "Meta+C");
 var clock = bar.addWidget("org.kde.plasma.digitalclock");
 clock.currentConfigGroup = ["Appearance"];
 clock.writeConfig("dateDisplayFormat", 2);   // date under the time

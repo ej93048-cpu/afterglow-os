@@ -131,6 +131,35 @@ EDITS = [
                 ColumnLayout {
                     spacing: Kirigami.Units.largeSpacing * 2
                     Item { Layout.fillWidth: true; Layout.fillHeight: true }'''),
+    # The same frame rate switch as the control centre's.
+    ("usr/lib/lumen/core.py", '''def mangohud_enabled():
+    try:
+        return "MANGOHUD=1" in MANGOHUD_ENV.read_text()
+    except OSError:
+        return False
+''', '''def mangohud_enabled():
+    try:
+        return json.loads(run(["/usr/libexec/halflight-fps", "status"])[1])["on"]
+    except (ValueError, KeyError):
+        return False
+'''),
+    ("usr/lib/lumen/core.py", '''def set_mangohud(on):
+    if on:
+        MANGOHUD_ENV.parent.mkdir(parents=True, exist_ok=True)
+        MANGOHUD_ENV.write_text("# Written by Afterglow Settings (Games > Performance overlay)\\nMANGOHUD=1\\n")
+    else:
+        try:
+            MANGOHUD_ENV.unlink()
+        except FileNotFoundError:
+            pass
+    # Takes effect for apps started from now on in this session too.
+    run(["systemctl", "--user", "set-environment" if on else "unset-environment",
+         "MANGOHUD=1" if on else "MANGOHUD"])
+    run(["dbus-update-activation-environment", "--systemd", "MANGOHUD=" + ("1" if on else "0")])''', '''def set_mangohud(on):
+    run(["/usr/libexec/halflight-fps", "on" if on else "off"])'''),
+    ("usr/lib/lumen/qml/GamesPage.qml", '"Quick Settings has the same', '"The control centre has the same'),
+    (WELCOME, 'title: "Quick Settings", text: "Click the network/volume icons on the taskbar for Wi-Fi, Bluetooth, sound output, Do Not Disturb, performance mode and refresh rate."',
+     'title: "Control centre", text: "Click the network and volume icons on the taskbar, or press Meta+C, for Wi-Fi, Bluetooth, sound, brightness, performance, clips and controllers."'),
     # Still wallpapers only.
     ("usr/lib/lumen/qml/AppearancePage.qml", '''        SettingRow {
             title: "Living wallpaper"

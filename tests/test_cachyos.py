@@ -222,6 +222,8 @@ class Taskbar(unittest.TestCase):
         start, tasks, spacer, *pills, settings, tray, clock = self.OLD
         self.assertEqual(order, ["org.afterglow.nowplaying", spacer, start, tasks, spacer, *pills, tray, settings, clock,
                                  "org.afterglow.notifications"])
+        self.assertIn("[Shortcuts]\nglobal=Meta+C\n", text)
+        self.assertIn("[Shortcuts]\nglobal=Meta+N\n", text)
         self.assertIn("extraItems=org.kde.plasma.clipboard\n", text)
         self.assertIn("knownItems=org.kde.plasma.clipboard,org.kde.plasma.notifications\n", text)
         self.assertEqual(text.count("panelspacer"), 2)
@@ -246,6 +248,34 @@ class Taskbar(unittest.TestCase):
             shutil.rmtree(self.home / "state", ignore_errors=True)
             old = self.layout(plugins, location=location)
             self.assertEqual(self.run_tool(), old)
+
+
+class ShowFps(unittest.TestCase):
+    TOOL = ROOT / "cachyos/overlay/usr/libexec/halflight-fps"
+
+    def test_a_running_game_sees_the_change_and_own_settings_stay(self):
+        with tempfile.TemporaryDirectory() as home:
+            env = {"PATH": "/nonexistent", "XDG_CONFIG_HOME": home, "MANGOHUD": "1"}
+            # systemctl isn't found with this PATH: a stand-in, so the test changes nothing here.
+            (Path(home) / "systemctl").symlink_to("/bin/true")
+            env["PATH"] = home
+
+            def fps(*args):
+                return subprocess.run([sys.executable, self.TOOL, *args], env=env, check=True,
+                                      capture_output=True, text=True).stdout
+            self.assertEqual(json.loads(fps("status")), {"on": False, "ready": True})
+            conf = Path(home) / "MangoHud/MangoHud.conf"
+            conf.parent.mkdir()
+            conf.write_text("position=top-right\n")
+            file = conf.stat().st_ino
+            fps("on")
+            self.assertTrue(json.loads(fps("status"))["on"])
+            self.assertEqual(conf.read_text(), "position=top-right\n")
+            fps("off")
+            self.assertFalse(json.loads(fps("status"))["on"])
+            self.assertIn("no_display", conf.read_text())
+            fps("on")
+            self.assertEqual((conf.read_text(), conf.stat().st_ino), ("position=top-right\n", file))
 
 
 if __name__ == "__main__":

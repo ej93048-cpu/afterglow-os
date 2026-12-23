@@ -1,0 +1,55 @@
+#!/usr/bin/python3
+"""The frame rate counter in games (MangoHud), for the control centre and Halflight Settings.
+
+    halflight-fps status     JSON: {"on": shown, "ready": this sign-in's games can show it}
+    halflight-fps on|off
+
+Games only load MangoHud when MANGOHUD=1 was set as the desktop started, so the first "on"
+sets that for every later sign-in. From then on MangoHud is there and hidden or shown by its
+own settings file, which games read again as soon as it changes.
+"""
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+CONF = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+ENV = CONF / "environment.d/90-afterglow-mangohud.conf"
+HUD = CONF / "MangoHud/MangoHud.conf"
+HIDDEN = "no_display  # Show FPS is off in the control centre"
+
+
+def lines():
+    try:
+        return HUD.read_text().splitlines()
+    except OSError:
+        return []
+
+
+def is_on():
+    try:
+        return "MANGOHUD=1" in ENV.read_text() and HIDDEN not in lines()
+    except OSError:
+        return False
+
+
+def switch(on):
+    if on:
+        ENV.parent.mkdir(parents=True, exist_ok=True)
+        ENV.write_text("# Written by Halflight (Show FPS)\nMANGOHUD=1\n")
+        # For what systemd starts from now on.
+        subprocess.run(["systemctl", "--user", "set-environment", "MANGOHUD=1"], capture_output=True)
+    HUD.parent.mkdir(parents=True, exist_ok=True)
+    kept = [l for l in lines() if l != HIDDEN]
+    # Written in place: games watch this very file.
+    HUD.write_text("\n".join(kept + ([] if on else [HIDDEN])) + "\n")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["status"]:
+        print(json.dumps({"on": is_on(), "ready": os.environ.get("MANGOHUD") == "1"}))
+    elif sys.argv[1:] in (["on"], ["off"]):
+        switch(sys.argv[1] == "on")
+    else:
+        sys.exit(__doc__)

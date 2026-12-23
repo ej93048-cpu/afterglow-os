@@ -18,9 +18,9 @@ DONE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / 
 START, TASKS, MUSIC = "org.afterglow.launcher", "org.kde.plasma.icontasks", "org.afterglow.nowplaying"
 BELL, KDE_NOTES = "org.afterglow.notifications", "org.kde.plasma.notifications"
 SPACER, BOTTOM = "org.kde.plasma.panelspacer", "4"
-CLOCK = "org.kde.plasma.digitalclock"
+CLOCK, CONTROLS = "org.kde.plasma.digitalclock", "org.afterglow.quicksettings"
 RIGHT = ["org.afterglow.controllers", "org.afterglow.downloads", "org.afterglow.clips", "org.kde.plasma.kimpanel",
-         "org.kde.plasma.systemtray", "org.afterglow.quicksettings", CLOCK]
+         "org.kde.plasma.systemtray", CONTROLS, CLOCK]
 OLD_PINS = ("steam", "net.lutris.Lutris", "com.brave.Browser", "org.kde.discover", "org.kde.dolphin",
             "org.kde.konsole", "org.afterglow.Settings")
 NEW_PINS = ("steam", "com.heroicgameslauncher.hgl", "com.brave.Browser", "org.kde.dolphin",
@@ -91,6 +91,8 @@ def convert(layout):
                 order.append(str(newest))
             elif plugin in has:
                 order.append(has[plugin])
+        if CONTROLS in has:
+            put(layout, f"{prefix}{has[CONTROLS]}][Shortcuts", **{"global": "Meta+C"})
         if CLOCK in has:        # the date goes under the time, if it was beside it
             look = f"{prefix}{has[CLOCK]}][Configuration][Appearance"
             if layout.get(look, "dateDisplayFormat", fallback="") == "1":
