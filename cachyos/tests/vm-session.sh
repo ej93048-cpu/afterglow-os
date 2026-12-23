@@ -11,6 +11,18 @@ start() { qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.activateLa
 sleep 40; shot 1-first-sign-in
 pkill -f afterglow-welcome; sleep 2; shot 2-desktop
 start; sleep 6; shot 3-start; start; sleep 2
+# Start again with a few pretend games.
+s=~/.local/share/Steam; had=$([ -e "$s" ] && echo yes); now=$(date +%s); n=0; played=""
+mkdir -p "$s/steamapps" "$s/userdata/1/config" "$s/appcache/librarycache"
+mapfile -t art < <(find /usr/share/wallpapers /usr/share/plasma/look-and-feel -name "*.jpg" -size +20k | sort | head -4)
+for g in Saltmere "Low Orbit City" "Red Meridian" Thornhollow; do
+    id=90000$n; mkdir -p "$s/appcache/librarycache/$id"; cp "${art[n % ${#art[@]}]}" "$s/appcache/librarycache/$id/library_hero.jpg"
+    printf '"AppState"\n{\n"appid" "%s"\n"name" "%s"\n}\n' $id "$g" > "$s/steamapps/appmanifest_$id.acf"
+    played+="\"$id\" { \"LastPlayed\" \"$((now - n * 90000 - 4000))\" } "; n=$((n + 1))
+done
+echo "$played" > "$s/userdata/1/config/localconfig.vdf"
+start; sleep 6; shot 3-start-games; start; sleep 2
+[ "$had" ] || rm -r "$s"
 # The taskbar with apps open, something downloading, and a window filling the screen.
 dolphin > /dev/null 2>&1 & konsole > /dev/null 2>&1 & sleep 10
 sudo mkdir -p /run/afterglow; sudo touch /run/afterglow/updating; sleep 8; shot 3a-taskbar
