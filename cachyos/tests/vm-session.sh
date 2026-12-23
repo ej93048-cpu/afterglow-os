@@ -66,7 +66,7 @@ app 12-claude claude-desktop
 start; sleep 6; shot 13-start-later; start
 # People who had the first taskbar get the centred one with an update.
 script() { qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$1"; }
-script 'panels().forEach(function (b) { b.widgets().forEach(function (w) { if (w.type == "org.kde.plasma.panelspacer" || w.type == "org.afterglow.nowplaying") w.remove(); }); b.addWidget("org.kde.plasma.panelspacer"); b.height = 44; });'
+script 'panels().forEach(function (b) { b.widgets().forEach(function (w) { if (w.type == "org.kde.plasma.panelspacer" || w.type == "org.afterglow.nowplaying" || w.type == "org.afterglow.notifications") w.remove(); }); b.addWidget("org.kde.plasma.panelspacer"); b.height = 44; });'
 sleep 3; shot 14-old-taskbar
 systemctl --user stop plasma-plasmashell; sleep 2; rm ~/.local/state/halflight/taskbar
 systemctl --user start plasma-plasmashell; sleep 20; shot 15-taskbar-update

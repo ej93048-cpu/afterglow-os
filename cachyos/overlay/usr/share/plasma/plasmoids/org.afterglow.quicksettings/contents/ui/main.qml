@@ -310,7 +310,7 @@ PlasmoidItem {
                 }
                 Level {
                     visible: root.screens.length > 0
-                    icon: "brightness-high"
+                    icon: "brightness-high-symbolic"
                     name: i18n("Brightness")
                     tint: "#f0a868"
                     from: 5
@@ -358,7 +358,7 @@ PlasmoidItem {
                     }
                     Item { Layout.fillWidth: true }
                     PlasmaComponents3.ToolButton {
-                        icon.name: "network-wired"
+                        icon.name: "network-wired-symbolic"
                         text: i18n("Network")
                         onClicked: { KCMUtils.KCMLauncher.openSystemSettings("kcm_networkmanagement"); root.expanded = false; }
                     }
@@ -443,7 +443,7 @@ PlasmoidItem {
 
                     Tiles {
                         Tile {
-                            icon: "camera-video"
+                            icon: "camera-video-symbolic"
                             title: i18n("Save a clip")
                             subtitle: i18n("The last 30 seconds")
                             onToggled: { exec.connectSource("/usr/libexec/afterglow-clips save"); root.expanded = false; }
@@ -459,7 +459,7 @@ PlasmoidItem {
                         Tile {
                             icon: "view-fullscreen"
                             title: i18n("Big Picture")
-                            subtitle: i18n("Steam on the whole screen")
+                            subtitle: i18n("Steam, full screen")
                             onToggled: { exec.connectSource("steam steam://open/bigpicture"); root.expanded = false; }
                         }
                         // Signs out and into Game Mode, so it asks for a second click.
@@ -468,7 +468,7 @@ PlasmoidItem {
                             property bool confirming: false
                             icon: "input-gaming"
                             title: confirming ? i18n("Click again") : i18n("Game Mode")
-                            subtitle: confirming ? i18n("Open apps will close") : i18n("Only Steam, no desktop")
+                            subtitle: confirming ? i18n("Open apps will close") : i18n("Steam only")
                             on: confirming
                             onToggled: {
                                 if (!confirming) { confirming = true; confirmTimer.restart(); return; }
