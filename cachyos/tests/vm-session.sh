@@ -47,7 +47,11 @@ start; sleep 6; shot 13-start-later; start
 script() { qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$1"; }
 script 'panels().forEach(function (b) { b.widgets().forEach(function (w) { if (w.type == "org.afterglow.islands" || w.type == "org.afterglow.nowplaying") w.remove(); }); b.addWidget("org.kde.plasma.panelspacer"); b.lengthMode = "fill"; b.floating = false; b.height = 44; });'
 sleep 3; shot 14-old-taskbar
-check "the old taskbar becomes islands" script "$(cat /usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/halflight-islands.js)"
-sleep 4; shot 15-islands-update
+# Plasma runs new update scripts when it starts, so make it forget ours and start it again.
+systemctl --user stop plasma-plasmashell; sleep 2
+sed -i -E '/^performed=/s#[^,=]*halflight-islands\.js,?##' ~/.config/plasmashellrc
+systemctl --user start plasma-plasmashell; sleep 15; shot 15-islands-update
+check "the old taskbar becomes islands" bash -c 'grep -q "halflight-islands.js" ~/.config/plasmashellrc && [ "$(grep -c "^plugin=org.afterglow.islands" ~/.config/plasma-org.kde.plasma.desktop-appletsrc)" = 3 ]'
+grep -A3 "^\[Updates" ~/.config/plasmashellrc | cut -c1-300 > /dev/ttyS0
 journalctl --user -b -u plasma-plasmashell --no-pager -o cat | grep -i "afterglow\|halflight\|error" | sort | uniq -c | tail -25 > /dev/ttyS0
 [ $failed = 0 ] && say "TEST passed" || say "TEST failed"
