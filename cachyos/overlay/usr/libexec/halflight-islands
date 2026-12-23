@@ -1,0 +1,121 @@
+#!/usr/bin/python3
+"""Turns the plain taskbar of Halflight's first release into the floating islands.
+
+Runs just before the desktop starts, and does its work once per person. (Plasma has update
+scripts for this, but a taskbar changed by one stays empty until the next start.)
+
+Pinned apps, hidden tray icons and the clock's settings stay. A taskbar is left alone when it
+isn't along the bottom, doesn't hold Start, or has a widget Halflight didn't put there.
+"""
+import configparser
+import os
+import re
+import sys
+from pathlib import Path
+
+CONF = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+DONE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "halflight/islands"
+START, TASKS, GAP, MUSIC = ("org.afterglow.launcher", "org.kde.plasma.icontasks", "org.afterglow.islands",
+                            "org.afterglow.nowplaying")
+SPACER, BOTTOM = "org.kde.plasma.panelspacer", "4"
+HAPPENING = ["org.afterglow.controllers", "org.afterglow.downloads", "org.afterglow.clips"]
+STATUS = ["org.kde.plasma.kimpanel", "org.afterglow.quicksettings", "org.kde.plasma.systemtray",
+          "org.kde.plasma.digitalclock"]
+OLD_PINS = ("steam", "net.lutris.Lutris", "com.brave.Browser", "org.kde.discover", "org.kde.dolphin",
+            "org.kde.konsole", "org.afterglow.Settings")
+NEW_PINS = ("steam", "com.heroicgameslauncher.hgl", "com.brave.Browser", "org.kde.dolphin",
+            "com.discordapp.Discord", "com.anthropic.Claude", "com.protonvpn.www", "org.kde.discover")
+
+
+def pins(names):
+    return ",".join(f"applications:{n}.desktop" for n in names)
+
+
+def read(name):
+    """KDE's settings files: [Group][Subgroup] is the section "Group][Subgroup" here."""
+    cp = configparser.RawConfigParser(delimiters=("=",), comment_prefixes=("#",), strict=False,
+                                      allow_no_value=True, default_section="\0")
+    cp.optionxform = str
+    cp.read(CONF / name, encoding="utf-8")
+    return cp
+
+
+def save(cp, name):
+    path = CONF / name
+    new = path.with_name(path.name + ".halflight")
+    with open(new, "w", encoding="utf-8", opener=lambda p, f: os.open(p, f, 0o600)) as f:
+        cp.write(f, space_around_delimiters=False)
+    os.replace(new, path)
+
+
+def put(cp, section, **values):
+    if not cp.has_section(section):
+        cp.add_section(section)
+    for key, value in values.items():
+        cp.set(section, key, value)
+
+
+def convert(layout):
+    """Change the taskbars in `layout`; returns the ids of those changed."""
+    changed = []
+    ids = [int(n) for s in layout.sections() for n in re.findall(r"\[(\d+)(?=\]|$)", s)]
+    ids += [int(n) for s in layout.sections() for n in re.findall(r"^Containments\]\[(\d+)", s)]
+    newest = max(ids, default=0)
+    for section in layout.sections():
+        m = re.fullmatch(r"Containments\]\[(\d+)", section)
+        if not m or layout.get(section, "plugin", fallback="") != "org.kde.panel" \
+                or layout.get(section, "location", fallback="") != BOTTOM:
+            continue
+        prefix = section + "][Applets]["
+        has, spacers = {}, []
+        for s in layout.sections():
+            if s.startswith(prefix) and s[len(prefix):].isdigit():
+                plugin = layout.get(s, "plugin", fallback="")
+                spacers.append(s) if plugin == SPACER else has.setdefault(plugin, s[len(prefix):])
+        if START not in has or TASKS not in has or set(has) - {START, TASKS, *HAPPENING, *STATUS}:
+            continue
+
+        for spacer in spacers:
+            for s in [s for s in layout.sections() if s == spacer or s.startswith(spacer + "][")]:
+                layout.remove_section(s)
+        apps = f"{prefix}{has[TASKS]}][Configuration][General"
+        if layout.get(apps, "launchers", fallback=pins(OLD_PINS)) == pins(OLD_PINS):
+            put(layout, apps, launchers=pins(NEW_PINS))
+        order = []
+        for plugin in [START, GAP, TASKS, GAP, MUSIC, *HAPPENING, GAP, *STATUS]:
+            if plugin in (GAP, MUSIC):
+                newest += 1
+                put(layout, f"{prefix}{newest}", immutability="1", plugin=plugin)
+                order.append(str(newest))
+            elif plugin in has:
+                order.append(has[plugin])
+        put(layout, section + "][General", AppletOrder=";".join(order))
+        changed.append(m[1])
+    return changed
+
+
+def main():
+    if DONE.exists():
+        return
+    layout = read("plasma-org.kde.plasma.desktop-appletsrc")
+    changed = convert(layout)
+    if changed:
+        views, theme = read("plasmashellrc"), read("plasmarc")
+        for panel in changed:
+            view = f"PlasmaViews][Panel {panel}"
+            put(views, view, alignment="132", floating="1", panelLengthMode="1", panelOpacity="2")
+            old = views.get(view + "][Defaults", "thickness", fallback="44")
+            # Taller than usual means larger text: keep the proportion.
+            size = 2 * round(int(old) * 3 / 2.6 / 2) if old.isdigit() and int(old) > 46 else 54
+            put(views, view + "][Defaults", thickness=str(size))
+        if theme.get("Theme", "name", fallback="default") == "default":
+            put(theme, "Theme", name="halflight")
+            save(theme, "plasmarc")
+        save(views, "plasmashellrc")
+        save(layout, "plasma-org.kde.plasma.desktop-appletsrc")
+    DONE.parent.mkdir(parents=True, exist_ok=True)
+    DONE.touch()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

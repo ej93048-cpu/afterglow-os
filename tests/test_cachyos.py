@@ -180,5 +180,68 @@ class Stage(unittest.TestCase):
             self.assertEqual(p.returncode, 2, p.stderr)
 
 
+class Islands(unittest.TestCase):
+    """The plain taskbar of the first release becomes the floating islands, once."""
+    TOOL = ROOT / "cachyos/overlay/usr/libexec/halflight-islands"
+    OLD = ["org.afterglow.launcher", "org.kde.plasma.icontasks", "org.kde.plasma.panelspacer",
+           "org.afterglow.controllers", "org.afterglow.downloads", "org.afterglow.clips",
+           "org.afterglow.quicksettings", "org.kde.plasma.systemtray", "org.kde.plasma.digitalclock"]
+
+    def setUp(self):
+        self.home = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.home)
+        (self.home / "config").mkdir()
+
+    def file(self, name):
+        return self.home / "config" / name
+
+    def layout(self, plugins, pins="", location="4"):
+        text = ("[ActionPlugins][0]\nMiddleButton;NoModifier=org.kde.paste\n\n"
+                f"[Containments][2]\nlocation={location}\nplugin=org.kde.panel\n\n")
+        for i, plugin in enumerate(plugins, 3):
+            text += f"[Containments][2][Applets][{i}]\nimmutability=1\nplugin={plugin}\n\n"
+        text += f"[Containments][2][Applets][4][Configuration][General]\nlaunchers={pins}\n\n" if pins else ""
+        text += "[Containments][2][Applets][11][Configuration][Appearance]\nfontFamily=Geist\ndateFormat[$i]=isoDate\n"
+        self.file("plasma-org.kde.plasma.desktop-appletsrc").write_text(text)
+        self.file("plasmashellrc").write_text("[PlasmaViews][Panel 2]\nfloating=0\npanelOpacity=1\n\n"
+                                              "[PlasmaViews][Panel 2][Defaults]\nthickness=44\n")
+        return text
+
+    def run_tool(self):
+        env = {**os.environ, "XDG_CONFIG_HOME": str(self.home / "config"), "XDG_STATE_HOME": str(self.home / "state")}
+        subprocess.run([sys.executable, self.TOOL], env=env, check=True)
+        return self.file("plasma-org.kde.plasma.desktop-appletsrc").read_text()
+
+    def test_the_first_taskbar_becomes_islands(self):
+        self.layout(self.OLD)
+        text = self.run_tool()
+        plugins = dict(re.findall(r"\[Applets\]\[(\d+)\]\n(?:immutability=1\n)?plugin=(\S+)", text))
+        order = [plugins[i] for i in re.search(r"^AppletOrder=(.*)$", text, re.M)[1].split(";")]
+        gap = "org.afterglow.islands"
+        self.assertEqual(order, [self.OLD[0], gap, self.OLD[1], gap, "org.afterglow.nowplaying", *self.OLD[3:6], gap, *self.OLD[6:]])
+        self.assertNotIn("panelspacer", text)
+        self.assertIn("com.discordapp.Discord", text)
+        self.assertIn("dateFormat[$i]=isoDate\n", text)
+        self.assertIn("MiddleButton;NoModifier=org.kde.paste\n", text)
+        views = self.file("plasmashellrc").read_text()
+        self.assertIn("floating=1\n", views)
+        self.assertIn("panelLengthMode=1\n", views)
+        self.assertIn("thickness=54\n", views)
+        self.assertEqual(self.file("plasmarc").read_text().strip(), "[Theme]\nname=halflight")
+        # Removing the gaps later is the person's choice: they don't come back.
+        old = self.layout(self.OLD)
+        self.assertEqual(self.run_tool(), old)
+
+    def test_pins_someone_chose_stay(self):
+        self.layout(self.OLD, pins="applications:steam.desktop,applications:org.gimp.GIMP.desktop")
+        self.assertIn("launchers=applications:steam.desktop,applications:org.gimp.GIMP.desktop\n", self.run_tool())
+
+    def test_other_taskbars_are_left_alone(self):
+        for plugins, location in (([*self.OLD, "org.kde.plasma.weather"], "4"), (self.OLD, "3"), (self.OLD[1:], "4")):
+            shutil.rmtree(self.home / "state", ignore_errors=True)
+            old = self.layout(plugins, location=location)
+            self.assertEqual(self.run_tool(), old)
+
+
 if __name__ == "__main__":
     unittest.main()
