@@ -126,7 +126,8 @@ sed -i -E "s/^menuentry \"CachyOS/menuentry \"Install $title/" archiso/grub/*.cf
 sed -i "s/CachyOS/Halflight OS/g" archiso/grub/*.cfg archiso/syslinux/*.cfg
 sed -i 's/^iso_application=.*/iso_application="Halflight OS installer"/' archiso/profiledef.sh
 
-USER=root ./buildiso.sh -p desktop -w
+# One date for the whole build: the file is named after it, also when midnight passes.
+SOURCE_DATE_EPOCH="$(date +%s)" USER=root ./buildiso.sh -p desktop -w
 mv out/desktop/*.iso "$out/halflight-$RELEASE.iso"
 size=$(stat -c %s "$out/halflight-$RELEASE.iso")
 [ "$size" -lt $((2 << 30)) ] || echo "::warning::The image is $((size >> 20)) MiB, too big for a GitHub release (2048 MiB)."
