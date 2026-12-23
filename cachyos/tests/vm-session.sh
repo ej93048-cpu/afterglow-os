@@ -75,11 +75,15 @@ check "and on again" gaming performance true
 quit; shot 3h-after-game
 check "quitting puts everything back" gaming balanced false
 for _ in $(seq 24); do systemctl is-active -q afterglow-updates-download.service || [ "$(systemctl show -P ActiveState afterglow-updates-download.service)" = activating ] || break; sleep 5; done
-check "the waiting update went ahead" bash -c 'systemctl show -P ActiveState,Result afterglow-updates-download.service; [ "$(systemctl show -P ActiveState afterglow-updates-download.service)" = inactive ] && [ "$(systemctl show -P Result afterglow-updates-download.service)" = success ] && [ -n "$(systemctl show -P ExecMainStartTimestamp afterglow-updates-download.service)" ]'
+check "the waiting update went ahead" bash -c 'journalctl -b -u afterglow-updates-download.service --no-pager -o cat | tail -8 | tee /tmp/download; grep "^Finished" /tmp/download'
 play; powerprofilesctl set power-saver; sleep 7
 check "a speed picked during the game wins" gaming power-saver true
-quit; check "and stays after it" gaming power-saver false
+notify-send -a Discord -i discord Maya "Still there?"; sleep 1
+quit; shot 3i-missed-while-playing
+check "and stays after it" gaming power-saver false
 powerprofilesctl set balanced; journalctl --user -b -u halflight-game-mode --no-pager -o cat | tail -20 | sed 's/^/game mode: /' > /dev/ttyS0
+afterglow-settings games > /tmp/games.log 2>&1 & sleep 12; for _ in 1 2 3; do say "PRESS pgdn"; sleep 2; done; shot 3j-settings-games; pkill -f /usr/lib/lumen; sleep 1
+check "the Games page has no errors" bash -c 'cat /tmp/games.log; ! grep -i "GamesPage.*\(error\|not defined\|undefined\)" /tmp/games.log'
 rm -r /tmp/game "$g/steamapps/appmanifest_900000.acf"; [ "$had" ] || rm -r "$g"
 sudo rm -r /run/systemd/system/power-profiles-daemon.service.d; sudo systemctl daemon-reload; sudo systemctl restart power-profiles-daemon
 # ----
