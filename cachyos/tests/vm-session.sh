@@ -14,9 +14,8 @@ start; sleep 6; shot 3-start; start; sleep 2
 # Start again with a few pretend games.
 s=~/.local/share/Steam; had=$([ -e "$s" ] && echo yes); now=$(date +%s); n=0; played=""
 mkdir -p "$s/steamapps" "$s/userdata/1/config" "$s/appcache/librarycache"
-mapfile -t art < <(find /usr/share/wallpapers /usr/share/plasma/look-and-feel -name "*.jpg" -size +20k | sort | head -4)
 for g in Saltmere "Low Orbit City" "Red Meridian" Thornhollow; do
-    id=90000$n; mkdir -p "$s/appcache/librarycache/$id"; cp "${art[n % ${#art[@]}]}" "$s/appcache/librarycache/$id/library_hero.jpg"
+    id=90000$n; mkdir -p "$s/appcache/librarycache/$id"; cp "/usr/local/share/covers/$n.jpg" "$s/appcache/librarycache/$id/library_hero.jpg"
     printf '"AppState"\n{\n"appid" "%s"\n"name" "%s"\n}\n' $id "$g" > "$s/steamapps/appmanifest_$id.acf"
     played+="\"$id\" { \"LastPlayed\" \"$((now - n * 90000 - 4000))\" } "; n=$((n + 1))
 done

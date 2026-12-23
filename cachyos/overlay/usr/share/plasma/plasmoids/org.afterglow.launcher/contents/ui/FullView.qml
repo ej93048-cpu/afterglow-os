@@ -422,6 +422,7 @@ Item {
         Layout.fillWidth: true
         Layout.fillHeight: true
         spacing: Kirigami.Units.gridUnit
+        uniformCellSizes: true
 
         // ── Apps ─────────────────────────────────────────────────────────
         ColumnLayout {
@@ -674,8 +675,7 @@ Item {
                 GameCard {
                     visible: view.recentGames.length > 0
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.maximumHeight: Kirigami.Units.gridUnit * 13
+                    Layout.preferredHeight: Kirigami.Units.gridUnit * 11.5
                     hero: true
                     game: view.recentGames.length > 0 ? view.recentGames[0] : ({})
                     playedText: view.played(game)
@@ -691,7 +691,7 @@ Item {
                         onActivated: view.launchGame(modelData)
                     }
                 }
-                Item { visible: view.recentGames.length > 0; Layout.fillHeight: true; Layout.preferredHeight: 0 }
+                Item { visible: view.recentGames.length > 0; Layout.fillHeight: true }
 
                 // Before the first game
                 ColumnLayout {

@@ -40,6 +40,7 @@ cp /etc/pacman.conf /mnt/etc/pacman.conf; cp /etc/pacman.d/*mirrorlist* /mnt/etc
 echo 'UUID='"$(blkid -s UUID -o value "$out/disk.img")"' / btrfs subvol=@,compress=zstd:1 0 0' > /mnt/etc/fstab
 echo halflight > /mnt/etc/hostname; echo LANG=C.UTF-8 > /mnt/etc/locale.conf
 install -Dm755 "$here/vm-session.sh" /mnt/usr/local/bin/vm-session
+install -Dm644 -t /mnt/usr/local/share/covers "$here"/covers/*.jpg
 arch-chroot /mnt bash -eux <<'S'
 useradd -m -G wheel,uucp player; passwd -d player
 echo '%wheel ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/vm

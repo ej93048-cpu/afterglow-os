@@ -188,6 +188,7 @@ PlasmoidItem {
             id: halves
             width: parent.width
             spacing: panel.pad
+            uniformCellSizes: true
 
             // ---------------------------------------------------------- This PC
             ColumnLayout {
