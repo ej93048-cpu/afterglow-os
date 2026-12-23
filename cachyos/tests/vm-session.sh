@@ -50,7 +50,7 @@ app 9-system-settings systemsettings
 # The lock screen as it is, then with the password box.
 loginctl lock-session; sleep 8; shot 9a-locked; say "PRESS shift"; sleep 4; shot 9b-unlock
 for k in d u s ret; do say "PRESS $k"; done; sleep 8; shot 9c-unlock-wrong; sleep 4
-say "PRESS shift-tab"; sleep 3; say "PRESS spc"; sleep 3; shot 9d-power-asks; say "PRESS esc"; sleep 12
+for k in shift shift-tab spc; do say "PRESS $k"; done; sleep 7; shot 9d-power-asks; say "PRESS esc"; sleep 12
 for k in shift d u s k ret; do say "PRESS $k"; done; sleep 12
 check "the right password unlocks" bash -c '[ "$(loginctl show-session "$XDG_SESSION_ID" -p LockedHint --value)" = no ]'
 loginctl unlock-session; sleep 2

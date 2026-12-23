@@ -214,6 +214,7 @@ Item {
         if (!column) return;
         for (const side of ["top", "bottom", "left", "right"]) column.anchors[side] = undefined;
         column.anchors.topMargin = 0;
+        column.spacing = 0;
         column.x = Qt.binding(() => heading.x);
         column.y = Qt.binding(() => fields.y);
         column.width = Qt.binding(() => view.boxWidth);
@@ -221,6 +222,7 @@ Item {
         const first = page.actionItems.length ? page.actionItems[0] : null;
         for (const part of Array.from(column.children)) {
             part.Layout.maximumWidth = Qt.binding(() => view.boxWidth);
+            part.Layout.topMargin = 0;
             if (part.wrapMode !== undefined && part.textFormat !== undefined) part.visible = false;    // drawn above
             if (first && first.parent && part === first.parent.parent) { part.opacity = 0; part.enabled = false; }
         }
@@ -235,7 +237,9 @@ Item {
                 // Which desktop to start: next to the keyboard layout.
                 if (part.displayText !== undefined && part.currentIndex !== undefined) {
                     part.parent = view;
-                    part.x = Qt.binding(() => view.edge + (footer ? 260 * unit : 0));
+                    part.displayText = Qt.binding(() => part.currentText.replace(/^Plasma.*/, "Desktop"));
+                    const before = footer ? Array.from(footer.children).filter(c => c.display !== undefined) : [];
+                    part.x = Qt.binding(() => before.reduce((x, b) => b.visible ? Math.max(x, footer.x + b.x + b.width) : x, view.edge));
                     part.y = Qt.binding(() => view.screenHeight - 56 * unit - part.height);
                 }
                 // The music has its own card.
@@ -247,7 +251,10 @@ Item {
             footer.anchors.rightMargin = Qt.binding(() => view.edge + power.width + 12 * view.unit);
             footer.anchors.bottomMargin = Qt.binding(() => 56 * view.unit);
             const keyboard = Array.from(footer.children).find(c => c.display !== undefined);
-            if (keyboard) keyboard.display = PlasmaComponents3.AbstractButton.IconOnly;
+            if (keyboard) {
+                keyboard.display = PlasmaComponents3.AbstractButton.IconOnly;
+                keyboard.icon.name = "input-keyboard-virtual";
+            }
         }
     }
 }

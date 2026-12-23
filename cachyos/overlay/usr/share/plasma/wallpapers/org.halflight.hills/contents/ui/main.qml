@@ -154,6 +154,7 @@ WallpaperItem {
         // Above everything, so that its buttons can be clicked.
         parent: root.fader ? root.fader.parent : root
         z: 1
-        anchors { bottom: parent.bottom; bottomMargin: root.height * 0.15; right: parent.right; rightMargin: Place.left(root.width, root.height) }
+        x: root.width - width - Place.left(root.width, root.height)
+        y: root.height * 0.85 - height
     }
 }

@@ -18,11 +18,10 @@ QtObject {
         ask("/org/freedesktop/Accounts", "org.freedesktop.Accounts", "ListCachedUsers", [], paths => {
             for (const path of paths) {
                 ask(String(path), "org.freedesktop.DBus.Properties", "GetAll", [new DBus.string("org.freedesktop.Accounts.User")], user => {
-                    if (user.UserName === kscreenlocker_userName || user.SystemAccount) return;
-                    // kscreenlocker_userName is the full name where there is one.
-                    if (user.RealName && user.RealName === kscreenlocker_userName) return;
-                    others.found = others.found.concat([{ name: String(user.UserName), realName: String(user.RealName || ""),
-                                                          icon: user.IconFile ? "file://" + user.IconFile : "" }]);
+                    const name = String(user.UserName), realName = String(user.RealName || ""), icon = String(user.IconFile || "");
+                    // The one who locked the PC goes by their full name, where there is one.
+                    if ((realName || name) === String(kscreenlocker_userName) || name === String(kscreenlocker_userName)) return;
+                    others.found = others.found.concat([{ name: name, realName: realName, icon: icon ? "file://" + icon : "" }]);
                 });
             }
         });
