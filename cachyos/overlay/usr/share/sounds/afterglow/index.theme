@@ -1,0 +1,8 @@
+[Sound Theme]
+Name=Halflight
+Comment=Soft, airy notes for Halflight OS
+Inherits=freedesktop
+Directories=stereo
+
+[stereo]
+OutputProfile=stereo
