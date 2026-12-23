@@ -4,7 +4,7 @@ app in front, a short line under open ones, amber when one wants attention.
 
     make-taskbuttons.py > ../overlay/usr/share/plasma/desktoptheme/halflight/widgets/tasks.svg
 """
-C, M, R = 18, 14, 11          # corner and middle of the nine pieces, corner radius
+C, M, R, IN = 20, 12, 11, 5     # corner and middle of the nine pieces, corner radius, room above and below
 SIZE = 2 * C + M
 BLUE, LINE, AMBER = "#3a6d94", "#7fb2d9", "#e6a95c"
 # prefix: (tile colour, tile opacity, line colour, line opacity)
@@ -25,12 +25,12 @@ def piece(r, c, tile, opacity, line, strength):
         if r != 1 and c != 1:       # a rounded corner, drawn top left and turned into place
             sx, sy = (1, -1)[c == 2], (1, -1)[r == 2]
             shape = (f'<path transform="translate({C if sx < 0 else 0} {C if sy < 0 else 0}) scale({sx} {sy})" '
-                     f'd="M{C} {C}H0V{R}A{R} {R} 0 0 1 {R} 0H{C}Z"')
+                     f'd="M{C} {C}H0V{IN + R}A{R} {R} 0 0 1 {R} {IN}H{C}Z"')
         else:
-            shape = f'<rect width="{w}" height="{h}"'
+            shape = f'<rect y="{IN if r == 0 else 0}" width="{w}" height="{h if r == 1 else h - IN}"'
         out += f'{shape} fill="{tile}" fill-opacity="{opacity}"/>'
     if line and r == 2:
-        y = C - 3
+        y = C - 6
         shape = {0: f"M{C} {y}v3h-.5a1.5 1.5 0 0 1 0-3Z", 1: f"M0 {y}h{M}v3H0Z", 2: f"M0 {y}v3h.5a1.5 1.5 0 0 0 0-3Z"}[c]
         out += f'<path d="{shape}" fill="{line}" fill-opacity="{strength}"/>'
     return out

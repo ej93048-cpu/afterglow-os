@@ -51,8 +51,9 @@ PlasmoidItem {
     }
     Plasmoid.status: needed || editing ? PlasmaCore.Types.ActiveStatus : PlasmaCore.Types.HiddenStatus
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
-    preferredRepresentation: compactRepresentation
-    compactRepresentation: Item {
+    // Plasma 6.8 ignores a compact representation that has no full one beside it.
+    preferredRepresentation: fullRepresentation
+    fullRepresentation: Item {
         readonly property int room: root.gap + 2 * root.pad - 2 * (root.row ? root.row.columnSpacing : 0)
         implicitWidth: room
         Layout.minimumWidth: room

@@ -204,6 +204,12 @@ def edit(dest):
         text, n = re.subn(r"\bblurEnabled: true", "visible: false", path.read_text())
         if not n:
             sys.exit(f"stage.py: no halo found in the {name} pill")
+        # Plasma 6.8 ignores a compact representation that has no full one beside it.
+        for old, new in (("    preferredRepresentation: compactRepresentation\n", "    preferredRepresentation: fullRepresentation\n"),
+                         ("    compactRepresentation: Item {", "    fullRepresentation: Item {")):
+            if text.count(old) != 1:
+                sys.exit(f"stage.py: the {name} pill has changed")
+            text = text.replace(old, new)
         if name != "clips":         # on the taskbar, its island is the background
             old = "color: root.bg\n        border.width: 1\n"
             if text.count(old) != 1:
