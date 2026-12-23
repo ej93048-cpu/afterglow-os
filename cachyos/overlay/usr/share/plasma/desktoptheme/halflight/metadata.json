@@ -1,0 +1,11 @@
+{
+    "KPlugin": {
+        "Authors": [{ "Name": "Halflight OS" }],
+        "Description": "Breeze with Halflight's taskbar buttons",
+        "Id": "halflight",
+        "License": "GPL-2.0+",
+        "Name": "Halflight",
+        "Version": "1.0"
+    },
+    "X-Plasma-API": "5.0"
+}

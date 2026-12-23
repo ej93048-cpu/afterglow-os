@@ -1,6 +1,9 @@
-// Halflight Dusk: a still sunset and one plain taskbar.
+// Halflight Dusk: a still sunset, and a taskbar of floating islands in the middle.
 //
-//   A  pinned & open apps ............... (downloads, controllers)  quick settings  tray  clock
+//   ( Start )  ( pinned & open apps )  ( music, downloads, controllers )  ( status  clock )
+//
+// The third one is only there while something is happening. org.afterglow.islands is the gap
+// between two islands.
 
 var desktopsArray = desktopsForActivity(currentActivity());
 for (var j = 0; j < desktopsArray.length; j++) {
@@ -12,33 +15,38 @@ for (var j = 0; j < desktopsArray.length; j++) {
 
 var bar = new Panel;
 bar.location = "bottom";
-bar.lengthMode = "fill";
-bar.height = Math.max(44, 2 * Math.ceil(gridUnit * 2.6 / 2));
-bar.floating = false;
+bar.alignment = "center";
+bar.lengthMode = "fit";
+bar.height = Math.max(54, 2 * Math.ceil(gridUnit * 3 / 2));
+bar.floating = true;
 bar.hiding = "none";
-bar.opacity = "opaque";
+bar.opacity = "translucent";
 
 var start = bar.addWidget("org.afterglow.launcher");
 start.currentConfigGroup = ["Shortcuts"];
 start.writeConfig("global", "Alt+F1");
+bar.addWidget("org.afterglow.islands");
 var tasks = bar.addWidget("org.kde.plasma.icontasks");
 tasks.currentConfigGroup = ["General"];
 tasks.writeConfig("launchers", [
     "applications:steam.desktop",
-    "applications:net.lutris.Lutris.desktop",
+    "applications:com.heroicgameslauncher.hgl.desktop",
     "applications:com.brave.Browser.desktop",
-    "applications:org.kde.discover.desktop",
     "applications:org.kde.dolphin.desktop",
-    "applications:org.kde.konsole.desktop",
-    "applications:org.afterglow.Settings.desktop"
+    "applications:com.discordapp.Discord.desktop",
+    "applications:com.anthropic.Claude.desktop",
+    "applications:com.protonvpn.www.desktop",
+    "applications:org.kde.discover.desktop"
 ]);
-bar.addWidget("org.kde.plasma.panelspacer");
+bar.addWidget("org.afterglow.islands");
 
-// These take no room until a controller runs low or a game downloads. Clips shows its
+// These take no room until music plays, a controller runs low or a game downloads. Clips shows its
 // message at the top of the screen, over the game you just clipped.
+bar.addWidget("org.afterglow.nowplaying");
 bar.addWidget("org.afterglow.controllers");
 bar.addWidget("org.afterglow.downloads");
 bar.addWidget("org.afterglow.clips");
+bar.addWidget("org.afterglow.islands");
 
 if (["ja", "ko", "zh_CN", "zh_TW", "vi", "th", "hi"].indexOf(languageId) != -1) {
     bar.addWidget("org.kde.plasma.kimpanel");

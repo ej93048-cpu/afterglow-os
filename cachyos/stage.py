@@ -51,7 +51,6 @@ usr/share/kwin
 usr/share/kxmlgui5
 usr/share/plasma/desktoptheme
 usr/share/plasma/look-and-feel
-usr/share/plasma/plasmoids/org.afterglow.nowplaying
 usr/share/plasma/plasmoids/org.afterglow.welcome
 usr/share/plasma/shells
 usr/share/plasma/wallpapers
@@ -200,11 +199,16 @@ def edit(dest):
         sys.exit("stage.py: the ember seam in FullView.qml has changed")
     path.write_text(text)
     # The blurred halo behind the taskbar pills.
-    for name in ("clips", "controllers", "downloads"):
+    for name in ("clips", "controllers", "downloads", "nowplaying"):
         path = dest / f"usr/share/plasma/plasmoids/org.afterglow.{name}/contents/ui/main.qml"
         text, n = re.subn(r"\bblurEnabled: true", "visible: false", path.read_text())
         if not n:
             sys.exit(f"stage.py: no halo found in the {name} pill")
+        if name != "clips":         # on the taskbar, its island is the background
+            old = "color: root.bg\n        border.width: 1\n"
+            if text.count(old) != 1:
+                sys.exit(f"stage.py: the {name} pill has changed")
+            text = text.replace(old, 'color: root.docked ? "transparent" : root.bg\n        border.width: root.docked ? 0 : 1\n')
         path.write_text(text)
 
 

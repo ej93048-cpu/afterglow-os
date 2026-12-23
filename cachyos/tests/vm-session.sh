@@ -11,6 +11,11 @@ start() { qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.activateLa
 sleep 40; shot 1-first-sign-in
 pkill -f afterglow-welcome; sleep 2; shot 2-desktop
 start; sleep 6; shot 3-start; start; sleep 2
+# The taskbar with apps open, something downloading, and a window filling the screen.
+dolphin > /dev/null 2>&1 & konsole > /dev/null 2>&1 & sleep 10
+sudo mkdir -p /run/afterglow; sudo touch /run/afterglow/updating; sleep 8; shot 3a-taskbar
+qdbus6 org.kde.kglobalaccel /component/kwin invokeShortcut "Window Maximize"; sleep 3; shot 3b-taskbar-maximized
+sudo rm /run/afterglow/updating; pkill dolphin; pkill konsole; sleep 8
 app 4-updates afterglow-updates
 app 5-storage afterglow-storage
 app 6-settings afterglow-settings

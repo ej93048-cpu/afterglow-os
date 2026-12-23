@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "Halflight OS" }],
+        "Category": "Windows and Tasks",
+        "Description": "Splits the taskbar into floating islands wherever it is placed",
+        "Icon": "distribute-horizontal-x",
+        "Id": "org.afterglow.islands",
+        "License": "GPL-2.0+",
+        "Name": "Island Gap",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

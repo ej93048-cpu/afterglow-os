@@ -12,7 +12,7 @@ Enable=true
 Theme=Papirus-Dark
 
 [plasmarc][Theme]
-name=default
+name=halflight
 
 [Wallpaper]
 Image=HalflightDusk
