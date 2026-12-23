@@ -40,17 +40,17 @@ cp /etc/pacman.conf /mnt/etc/pacman.conf; cp /etc/pacman.d/*mirrorlist* /mnt/etc
 echo 'UUID='"$(blkid -s UUID -o value "$out/disk.img")"' / btrfs subvol=@,compress=zstd:1 0 0' > /mnt/etc/fstab
 echo halflight > /mnt/etc/hostname; echo LANG=C.UTF-8 > /mnt/etc/locale.conf
 install -Dm755 "$here/vm-session.sh" /mnt/usr/local/bin/vm-session
+install -Dm755 "$here/vm-sign-in.sh" /mnt/usr/local/bin/vm-sign-in
 install -Dm644 -t /mnt/usr/local/share/covers "$here"/covers/*.jpg
 arch-chroot /mnt bash -eux <<'S'
-useradd -m -G wheel,uucp player; passwd -d player
+useradd -m -G wheel,uucp -c Sam player; useradd -m -c Maya maya
+printf "player:dusk\nmaya:dusk\n" | chpasswd
 echo '%wheel ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/vm
 snapper --no-dbus -c root create-config /
 systemctl enable NetworkManager
 systemctl enable plasmalogin.service || systemctl enable sddm.service
-for d in plasmalogin sddm; do
-    mkdir -p /etc/$d.conf.d
-    printf '[Autologin]\nUser=player\nSession=plasma.desktop\n' > /etc/$d.conf.d/vm.conf
-done
+printf '[Unit]\nAfter=display-manager.service\n[Service]\nExecStart=/usr/local/bin/vm-sign-in\n[Install]\nWantedBy=graphical.target\n' > /etc/systemd/system/vm-sign-in.service
+systemctl enable vm-sign-in.service
 printf '[Desktop Entry]\nType=Application\nName=Test\nExec=/usr/local/bin/vm-session\n' > /etc/xdg/autostart/vm-session.desktop
 S
 # The same step the installer ends with.

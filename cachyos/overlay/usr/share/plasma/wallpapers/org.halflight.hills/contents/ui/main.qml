@@ -1,23 +1,23 @@
 /*
- * Halflight's lock screen: a large clock behind the hills. It is a wallpaper, so KDE's own lock
- * screen still does the unlocking. When the password box shows, the clock fades and the box moves
- * down to the hills; if KDE ever changes the parts this looks for, its normal box simply stays.
- * KDE's clock is off in kscreenlockerrc.
+ * Halflight's lock and sign-in screens: a large clock behind the hills. It is a wallpaper, so
+ * KDE's own screens still do the unlocking and signing in; SignIn.qml arranges their password
+ * box. If KDE ever changes the parts this looks for, its normal box simply stays.
+ * KDE's clock is off in kscreenlockerrc and plasmalogin's settings.
  */
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Shapes
 import org.kde.plasma.plasmoid
 import org.kde.kirigami as Kirigami
+import "Place.js" as Place
 
 WallpaperItem {
     id: root
 
     property date now: new Date()
     readonly property bool night: now.getHours() < 6
-    // KDE's blur over the wallpaper; its factor goes from 0 to 1 as the password box appears.
-    property Item fader: null
-    readonly property real asking: fader ? fader.factor : 0
+    readonly property bool locked: typeof authenticator !== "undefined"
+    property Item fader: null           // KDE's blur over the wallpaper
 
     Timer { interval: 1000; repeat: true; running: true; onTriggered: root.now = new Date() }
 
@@ -31,15 +31,16 @@ WallpaperItem {
         return null;
     }
     onParentChanged: {
-        if (!parent || fader || typeof authenticator === "undefined") return;
-        const found = find(parent, i => i.factor !== undefined && i.mainStack !== undefined, 0);
-        if (!found || !found.mainStack) return;
+        if (!parent || fader) return;
+        // At sign-in the blur is next to the wallpaper's own parent.
+        const found = find(locked ? parent : parent.parent, i => i.factor !== undefined && i.lightColorScheme !== undefined, 0);
+        if (!found) return;
         fader = found;
         found.visible = false;              // the hills stay sharp
-        // Down onto the hills, as far as the box and the buttons under it fit.
-        found.mainStack.y = Qt.binding(() => Math.max(0, Math.min(root.height * 0.15,
-                                                                 root.height / 2 - Kirigami.Units.gridUnit * 21)));
+        if (locked && found.mainStack)
+            attach.setSource("Attach.qml", { stack: found.mainStack, footer: found.footer, locked: true });
     }
+    Loader { id: attach }
 
     Rectangle {
         anchors.fill: parent
@@ -70,25 +71,26 @@ WallpaperItem {
         readonly property bool twelve: /a/i.test(Qt.locale().timeFormat(Locale.ShortFormat))
         readonly property string hour: twelve ? String(root.now.getHours() % 12 || 12) : String(root.now.getHours()).padStart(2, "0")
         readonly property string minute: String(root.now.getMinutes()).padStart(2, "0")
-        readonly property real size: Math.min(root.height * 0.52, root.width * 0.292)
+        readonly property real size: Place.clock(root.width, root.height)
         anchors.fill: parent
-        opacity: 1 - 0.6 * root.asking
 
         component Digits: Text {
             color: "white"
             font.family: "Geist"
             font.weight: Font.Bold
-            font.pixelSize: Math.max(1, clock.size)
+            font.pixelSize: clock.size
             font.letterSpacing: -clock.size * 0.046
             renderType: Text.CurveRendering
         }
+        // Digits have some room in front of them; this is how much.
+        TextMetrics { id: ink; font: hours.font; text: clock.hour }
         Item {
             id: digits
             anchors.fill: parent
             visible: GraphicsInfo.api === GraphicsInfo.Software
             layer.enabled: !visible
             Row {
-                x: (parent.width - width) / 2
+                x: Place.left(root.width, root.height) - ink.tightBoundingRect.x
                 y: root.height * 0.679 - hours.baselineOffset
                 Digits { id: hours; text: clock.hour }
                 Digits { text: ":"; y: -clock.size * 0.13 }
@@ -131,7 +133,7 @@ WallpaperItem {
     Hill { dusk: "#182028"; dark: "#0c1218"; line: "M0 789C300 744 620 802 900 769C1180 736 1280 744 1440 778" }
 
     Text {
-        anchors.horizontalCenter: parent.horizontalCenter
+        x: Place.left(root.width, root.height)
         y: root.height * 0.139
         text: Qt.formatDate(root.now, Qt.locale().dateFormat(Locale.LongFormat).replace(/,?\s*y+/, ""))
         color: "#eef3f6"
@@ -144,12 +146,14 @@ WallpaperItem {
     Loader {
         source: "Status.qml"
         active: !!root.fader
-        anchors { top: parent.top; right: parent.right; margins: Kirigami.Units.gridUnit * 2.5 }
+        anchors { top: parent.top; topMargin: root.height * 0.05; right: parent.right; rightMargin: Place.left(root.width, root.height) }
     }
     Loader {
         source: "Music.qml"
-        active: !!root.fader && config.showMediaControls
-        anchors { bottom: parent.bottom; bottomMargin: root.height * 0.06; horizontalCenter: parent.horizontalCenter }
-        opacity: 1 - root.asking            // KDE's controls are under the password box
+        active: root.locked && !!root.fader && config.showMediaControls
+        // Above everything, so that its buttons can be clicked.
+        parent: root.fader ? root.fader.parent : root
+        z: 1
+        anchors { bottom: parent.bottom; bottomMargin: root.height * 0.15; right: parent.right; rightMargin: Place.left(root.width, root.height) }
     }
 }

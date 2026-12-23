@@ -1,0 +1,11 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = halflight-desktop
+Target = plasma-workspace
+
+[Action]
+Description = Arranging the sign-in screen...
+When = PostTransaction
+Exec = /usr/libexec/halflight-sign-in

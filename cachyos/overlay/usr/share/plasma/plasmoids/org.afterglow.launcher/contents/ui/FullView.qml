@@ -698,11 +698,14 @@ Item {
                             implicitWidth: Kirigami.Units.gridUnit * 1.6
                             implicitHeight: implicitWidth
                             radius: width / 2
-                            color: "#3a6d94"
+                            gradient: Gradient {
+                                GradientStop { position: 0; color: "#ffd59a" }
+                                GradientStop { position: 1; color: "#e9824a" }
+                            }
                             PlasmaComponents3.Label {
                                 anchors.centerIn: parent
                                 text: account.shown.charAt(0).toUpperCase()
-                                color: "white"
+                                color: "#2a1a10"
                                 font.weight: Font.DemiBold
                             }
                             Kirigami.ShadowedImage {

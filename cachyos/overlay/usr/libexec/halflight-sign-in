@@ -1,0 +1,35 @@
+#!/usr/bin/bash
+# The sign-in screen's layout. KDE has no setting for it, so the screen gets a copy of KDE's own
+# footer that also loads Halflight's arrangement. The copy is made again whenever KDE's changes.
+# If anything here doesn't fit, there is no copy and KDE's normal sign-in screen shows.
+set -euo pipefail
+name=org/kde/plasma/workspace/loginlockscreen
+from="${1:-/usr/lib/qt6/qml}/$name" root="${2:-/var/lib/halflight/qml}"
+load=/usr/share/plasma/wallpapers/org.halflight.hills/contents/ui/Attach.qml
+rm -rf "$root"
+[ -f "$from/Footer.qml" ] && [ -f "$from/qmldir" ] || exit 0
+new="$root.new"; rm -rf "$new"; mkdir -p "$new/$name"; trap 'rm -rf "$new"' EXIT
+cp -r "$from/." "$new/$name/"
+# Use the files in this folder, not the ones built into KDE's plugin.
+sed -i '/^prefer /d' "$new/$name/qmldir"
+python3 -I - "$new/$name/Footer.qml" "$load" <<'P'
+import re, sys
+path, load = sys.argv[1:]
+text = open(path).read()
+root = re.search(r"^RowLayout \{\n", text, re.M)
+end = text.rstrip()
+if not root or not end.endswith("\n}"):
+    sys.exit("KDE's sign-in footer has changed; leaving the sign-in screen as KDE has it.")
+name = re.search(r"^    id: (\w+)$", text, re.M)
+if not name:
+    sys.exit("KDE's sign-in footer has no name; leaving the sign-in screen as KDE has it.")
+open(path, "w").write(end[:-1] + f'''
+    Loader {{
+        visible: false
+        source: "file://{load}"
+        onLoaded: item.footer = {name[1]}
+    }}
+}}
+''')
+P
+chmod -R a+rX "$new"; mv "$new" "$root"

@@ -1,4 +1,4 @@
-// Network and sound in the corner of the lock screen. KDE shows the battery with the password box.
+// Network and sound in the corner. KDE shows the battery with the password box.
 import QtQuick
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.networkmanagement as PlasmaNM

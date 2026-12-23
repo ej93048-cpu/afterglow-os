@@ -48,7 +48,13 @@ app 8-backup afterglow-backup
 app 9-system-settings systemsettings
 
 # The lock screen as it is, then with the password box.
-loginctl lock-session; sleep 8; shot 9a-locked; say "PRESS shift"; sleep 4; shot 9b-unlock; loginctl unlock-session; sleep 3
+loginctl lock-session; sleep 8; shot 9a-locked; say "PRESS shift"; sleep 4; shot 9b-unlock
+for k in d u s ret; do say "PRESS $k"; done; sleep 8; shot 9c-unlock-wrong; sleep 4
+say "PRESS shift-tab"; sleep 3; say "PRESS spc"; sleep 3; shot 9d-power-asks; say "PRESS esc"; sleep 12
+for k in shift d u s k ret; do say "PRESS $k"; done; sleep 12
+check "the right password unlocks" bash -c '[ "$(loginctl show-session "$XDG_SESSION_ID" -p LockedHint --value)" = no ]'
+loginctl unlock-session; sleep 2
+check "the sign-in screen has Halflight's layout" grep -q org.halflight.hills /var/lib/halflight/qml/org/kde/plasma/workspace/loginlockscreen/Footer.qml
 
 check "restore points can be read without being root" snapper --jsonout -c root list
 check "checking for updates" env PYTHONPATH=/usr/lib/afterglow-updates python3 -c "import pacman_updates as u; t, e = u.check_system(); print(t, e); assert not e"

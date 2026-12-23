@@ -1,7 +1,8 @@
-// What is playing, along the bottom of the lock screen.
+// What is playing, on the hills of the lock screen.
 import QtQuick
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
+import org.kde.plasma.components as PlasmaComponents3
 import org.kde.plasma.private.mpris as Mpris
 
 Rectangle {
@@ -9,8 +10,8 @@ Rectangle {
     readonly property var player: mpris.currentPlayer
     Mpris.Mpris2Model { id: mpris }
 
-    visible: !!player && !!player.track && player.playbackStatus === Mpris.PlaybackStatus.Playing
-    implicitWidth: Kirigami.Units.gridUnit * 20
+    visible: !!player && !!player.track && player.playbackStatus !== Mpris.PlaybackStatus.Stopped
+    implicitWidth: Kirigami.Units.gridUnit * 21
     implicitHeight: Kirigami.Units.gridUnit * 4
     radius: 14
     color: "#d9141b22"
@@ -59,6 +60,24 @@ Rectangle {
                 font.pointSize: Kirigami.Theme.defaultFont.pointSize
                 elide: Text.ElideRight
             }
+        }
+        component Control: PlasmaComponents3.ToolButton {
+            display: PlasmaComponents3.AbstractButton.IconOnly
+        }
+        Control {
+            text: "Previous"; icon.name: "media-skip-backward-symbolic"
+            enabled: !!card.player && card.player.canGoPrevious
+            onClicked: card.player.Previous()
+        }
+        Control {
+            readonly property bool playing: !!card.player && card.player.playbackStatus === Mpris.PlaybackStatus.Playing
+            text: playing ? "Pause" : "Play"; icon.name: playing ? "media-playback-pause-symbolic" : "media-playback-start-symbolic"
+            onClicked: card.player.PlayPause()
+        }
+        Control {
+            text: "Next"; icon.name: "media-skip-forward-symbolic"
+            enabled: !!card.player && card.player.canGoNext
+            onClicked: card.player.Next()
         }
     }
 }
