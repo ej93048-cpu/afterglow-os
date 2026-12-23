@@ -37,6 +37,7 @@ usr/lib/systemd/system/afterglow-update-source.service
 usr/lib/systemd/system/afterglow-update-source.timer
 usr/lib/systemd/system/rpm-ostreed-automatic.service.d
 usr/libexec/afterglow-first-login
+usr/libexec/afterglow-gamemode-power
 usr/libexec/afterglow-glow-places
 usr/libexec/afterglow-power
 usr/libexec/afterglow-storage-admin
@@ -76,6 +77,7 @@ COLOURS = {"#8b5cf6": "#4a80ab", "#7c3aed": "#3a6d94", "#6d28d9": "#2f4658", "#2
            # the same neon colours written as Qt.rgba(...)
            "0.545, 0.361, 0.965": "0.498, 0.698, 0.851", "0.851, 0.275, 0.937": "0.498, 0.698, 0.851",
            "0.976, 0.451, 0.086": "0.498, 0.698, 0.851", "0.769, 0.710, 0.992": "1, 1, 1"}
+GAMES = "usr/lib/lumen/qml/GamesPage.qml"
 LAUNCHER = "usr/share/plasma/plasmoids/org.afterglow.launcher/contents/ui/"
 WELCOME = "usr/lib/afterglow-welcome/main.qml"
 
@@ -139,6 +141,73 @@ EDITS = [
     run(["dbus-update-activation-environment", "--systemd", "MANGOHUD=" + ("1" if on else "0")])''', '''def set_mangohud(on):
     run(["/usr/libexec/halflight-fps", "on" if on else "off"])'''),
     ("usr/lib/lumen/qml/GamesPage.qml", '"Quick Settings has the same', '"The control centre has the same'),
+    # Halflight's own game mode (overlay/usr/libexec/halflight-game-mode) does the power
+    # profile, for every game. Steam's full-screen session gets another name.
+    ("etc/gamemode.ini", """
+[custom]
+; The Performance power profile while a game runs (it shows in Quick Settings), and
+; back to the profile you had afterwards.
+start=/usr/libexec/afterglow-gamemode-power start
+end=/usr/libexec/afterglow-gamemode-power end
+""", """
+; Fast while a game runs is Halflight's game mode (/usr/libexec/halflight-game-mode).
+"""),
+    ("usr/share/wayland-sessions/steam-gamemode.desktop", "Name=Afterglow Game Mode", "Name=Afterglow Console Mode"),
+    ("usr/share/polkit-1/actions/org.afterglow.session-switch.policy", "between the desktop and Game Mode<", "between the desktop and Console mode<"),
+    ("usr/lib/lumen/catalog.py", "Launchers, Game Mode and the performance overlay", "Launchers, game mode and the performance overlay"),
+    ("usr/lib/lumen/core.py", "def switch_to_game_mode():", '''def game_mode_enabled():
+    try:
+        return json.loads(run(["/usr/libexec/halflight-game-mode", "status"])[1])["on"]
+    except (ValueError, KeyError):
+        return True
+
+
+def set_game_mode(on):
+    run(["/usr/libexec/halflight-game-mode", "on" if on else "off"])
+
+
+def switch_to_game_mode():'''),
+    ("usr/lib/lumen/app.py", "        self._mangohud = core.mangohud_enabled()\n        self._games,",
+     "        self._mangohud = core.mangohud_enabled()\n        self._game_mode = core.game_mode_enabled()\n        self._games,"),
+    ("usr/lib/lumen/app.py", '''    @pyqtProperty(bool, notify=changed)
+    def mangohud(self): return self._mangohud
+''', '''    @pyqtProperty(bool, notify=changed)
+    def gameMode(self): return self._game_mode
+
+    @pyqtSlot(bool)
+    def setGameMode(self, on):
+        core.set_game_mode(on)
+        self._game_mode = core.game_mode_enabled()
+        self.changed.emit()
+
+    @pyqtProperty(bool, notify=changed)
+    def mangohud(self): return self._mangohud
+'''),
+    (GAMES, "how your games run, Game Mode and", "how your games run, game mode and"),
+    (GAMES, '''        Kirigami.Heading { text: "Game Mode"; level: 4; Layout.topMargin: Kirigami.Units.largeSpacing }
+''', '''        Kirigami.Heading { text: "Game mode"; level: 4; Layout.topMargin: Kirigami.Units.largeSpacing }
+        SettingRow {
+            title: "Game mode while you play"
+            description: "When you start a game, the PC switches to Fast, notifications wait in the bell "
+                       + "and background updates stop. When you quit, everything goes back. Works with "
+                       + "Steam, Heroic and Lutris. The control centre has the same switch."
+            QQC2.Switch {
+                checked: backend.gameMode
+                onToggled: backend.setGameMode(checked)
+                Accessible.name: "Game mode"
+            }
+        }
+
+        Kirigami.Heading { text: "Console mode"; level: 4; Layout.topMargin: Kirigami.Units.largeSpacing }
+'''),
+    (GAMES, "Afterglow Game Mode runs Steam's", "Console mode runs Steam's"),
+    (GAMES, "The control centre has the same Game Mode button.", "the control centre has the same button."),
+    (GAMES, "Switch to Game Mode", "Switch to Console mode"),
+    (GAMES, '''"While a game runs, Afterglow gives it priority over everything else and switches to "
+                       + "the Performance power profile (GameMode). Lutris and Heroic games get this by "
+                       + "themselves. For a Steam game,''', '''"Puts a game ahead of everything else for the processor and the disk. Lutris and "
+                       + "Heroic games get this by themselves. For a Steam game,'''),
+    ("usr/lib/lumen/qml/PowerPage.qml", "Game Mode switches to this", "Game mode switches to this"),
     (WELCOME, 'title: "Quick Settings", text: "Click the network/volume icons on the taskbar for Wi-Fi, Bluetooth, sound output, Do Not Disturb, performance mode and refresh rate."',
      'title: "Control centre", text: "Click the network and volume icons on the taskbar, or press Meta+C, for Wi-Fi, Bluetooth, sound, brightness, performance, clips and controllers."'),
     # Still wallpapers only.

@@ -1,0 +1,313 @@
+#!/usr/bin/python3 -I
+"""Game mode: while a game runs the PC is on Fast, notifications wait in the bell and
+background updates stop. Quitting the game puts everything back.
+
+    halflight-game-mode watch       look out for games (halflight-game-mode.service runs this)
+    halflight-game-mode on|off      whether games turn it on (the control centre's switch)
+    halflight-game-mode status      JSON: {"on": switched on, "playing": now, "game": its name}
+    halflight-game-mode wait        return once nobody is playing
+    halflight-game-mode run CMD...  wait, then run CMD; a game stops it, and it starts again after
+
+A game is anything started by Steam, Heroic or Lutris, or with gamemoderun.
+
+Nothing here needs undoing after a crash. Fast and the quiet are held over D-Bus: the power
+service and Plasma keep them for as long as this program is connected, and drop them if it
+goes. A speed or Do Not Disturb setting changed during the game wins over ours. Updates look
+at a file lock, which goes with the program too.
+"""
+import fcntl
+import glob
+import importlib.machinery
+import importlib.util
+import json
+import os
+import re
+import signal
+import stat
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+CONF = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "afterglow/game-mode.json"
+RUN = Path("/run/user")
+MINE = Path(os.environ.get("XDG_RUNTIME_DIR") or RUN / str(os.getuid())) / "halflight-playing"
+SERVICE = "halflight-game-mode.service"
+LOOK_EVERY = 3                      # seconds
+SETTLED = 4                         # looks after which a process won't turn into a game any more
+LONGEST_WAIT = 12 * 3600            # updates go ahead after this, game or not
+POWER = ("net.hadess.PowerProfiles", "/net/hadess/PowerProfiles")
+BELL = ("org.freedesktop.Notifications", "/org/freedesktop/Notifications")
+GAMEMODE = ("com.feralinteractive.GameMode", "/com/feralinteractive/GameMode")
+
+
+def switched_on():
+    try:
+        return json.loads(CONF.read_text()).get("on") is not False
+    except (OSError, ValueError, AttributeError):
+        return True
+
+
+def switch(on):
+    CONF.parent.mkdir(parents=True, exist_ok=True)
+    CONF.write_text(json.dumps({"on": on}) + "\n")
+    # Have it noticed now, not at the next look.
+    subprocess.run(["systemctl", "--user", "kill", "--kill-whom=main", "--signal=USR1", SERVICE], capture_output=True)
+
+
+# ---------------------------------------------------------------- is anyone playing?
+def locked(path):
+    """What a running game mode wrote in this file, or None. Root reads other people's, so
+    nothing but a plain file is opened."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    except OSError:
+        return None
+    with open(fd, errors="replace") as f:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None
+        try:
+            fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            return None
+        except OSError:
+            return f.read(200)
+
+
+def anyone_playing():
+    return any(locked(p) is not None for p in glob.glob(str(RUN / "*/halflight-playing")))
+
+
+def wait(until):
+    while anyone_playing() and time.time() < until:
+        time.sleep(10)
+
+
+def run(command):
+    until = time.time() + LONGEST_WAIT
+    while True:
+        wait(until)
+        child = subprocess.Popen(command, start_new_session=True)
+        stopped = False
+        while child.poll() is None:
+            try:
+                child.wait(5)
+            except subprocess.TimeoutExpired:
+                if time.time() < until and anyone_playing():
+                    stopped = True
+                    end(child)
+        if not stopped:
+            return child.returncode if child.returncode >= 0 else 128 - child.returncode
+
+
+def end(child):
+    for sig, patience in ((signal.SIGTERM, 60), (signal.SIGKILL, None)):
+        try:
+            os.killpg(child.pid, sig)
+        except ProcessLookupError:
+            pass
+        try:
+            child.wait(patience)
+            return
+        except subprocess.TimeoutExpired:
+            pass
+
+
+# ---------------------------------------------------------------- finding the game
+def game_in(args, environ):
+    """(launcher, id or name) if this process is a launcher's wrapper around a game."""
+    # Steam keeps every game under "reaper SteamLaunch AppId=620 -- ...".
+    if len(args) > 2 and args[0].endswith("/reaper") and args[1] == "SteamLaunch":
+        found = re.fullmatch(r"AppId=(\d+)", args[2])
+        return ("steam", found.group(1)) if found else None
+    # Lutris: "python3 .../lutris-wrapper NAME ...", which may rename itself.
+    if args and args[0].startswith("lutris-wrapper: "):
+        return "lutris", args[0].split(": ", 1)[1].strip()
+    if len(args) > 2 and args[1].endswith("/lutris-wrapper"):
+        return "lutris", args[2]
+    found = re.search(r"(?:^|\0)HEROIC_APP_NAME=([^\0]+)", environ)
+    return ("heroic", found.group(1)) if found else None
+
+
+class Processes:
+    """This user's processes. Old ones aren't read again: a look has to cost nothing."""
+    def __init__(self, proc="/proc"):
+        self.proc, self.looks = Path(proc), {}
+
+    def read(self, pid, name):
+        try:
+            return (self.proc / pid / name).read_bytes().decode(errors="replace")
+        except OSError:                     # ended, or not ours to read
+            return ""
+
+    def games(self):
+        looks, found = {}, []
+        for entry in os.scandir(self.proc):
+            pid = entry.name
+            if not pid.isdigit():
+                continue
+            looks[pid] = self.looks.get(pid, 0) + 1
+            if looks[pid] > SETTLED:
+                continue
+            try:
+                if entry.stat().st_uid != os.getuid():
+                    continue
+            except OSError:
+                continue
+            game = game_in(self.read(pid, "cmdline").rstrip("\0").split("\0"), self.read(pid, "environ"))
+            if game:
+                looks[pid] = 0              # keep looking at it
+                found.append(game)
+        self.looks = looks
+        return found
+
+
+def library(path="/usr/libexec/afterglow-recent-games"):
+    loader = importlib.machinery.SourceFileLoader("recent_games", path)
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader("recent_games", loader))
+    loader.exec_module(module)
+    return module
+
+
+def title(launcher, key):
+    """The game's name, or "" when the launcher's own files don't have it."""
+    if launcher == "lutris":
+        return key
+    try:
+        games = library()
+        if launcher == "heroic":
+            return next((g["title"] for g in games.heroic_games() if g["id"] == key), "")
+        for root in games.STEAM_DIRS:
+            folders = root / "steamapps/libraryfolders.vdf"
+            others = games.vdf_values(folders.read_text(errors="ignore"), "path") if folders.is_file() else []
+            for place in [root, *map(Path, others)]:
+                manifest = place / f"steamapps/appmanifest_{key}.acf"
+                if manifest.is_file():
+                    return (games.vdf_values(manifest.read_text(errors="ignore"), "name") or [""])[0]
+    except (OSError, ImportError, ValueError, KeyError, TypeError, AttributeError):
+        pass
+    return ""
+
+
+# ---------------------------------------------------------------- while playing
+class Hold:
+    """Something a D-Bus service keeps up for us until we let go or disconnect."""
+    def __init__(self, bus, where, interface, take, give):
+        self.bus, self.where, self.interface, self.take, self.give = bus, where, interface, take, give
+        self.owner = self.cookie = None
+
+    def method(self, name):
+        return self.bus.get_object(*self.where, introspect=False).get_dbus_method(name, self.interface)
+
+    def up(self):
+        """Take it, and again if the service was restarted; not if someone let go of ours."""
+        owner = self.bus.get_name_owner(self.where[0]) if self.bus.name_has_owner(self.where[0]) else None
+        if self.owner and owner in (self.owner, None):
+            return
+        self.cookie = None
+        self.cookie = self.take(self.method)
+        self.owner = self.bus.get_name_owner(self.where[0])
+
+    def down(self):
+        cookie, self.owner, self.cookie = self.cookie, None, None
+        if cookie is not None:
+            self.give(self.method, cookie)
+
+
+class GameMode:
+    def __init__(self, holds, errors, lock=MINE):
+        self.holds, self.errors, self.path = holds, errors, lock
+        self.file, self.said = None, {}
+
+    def each(self, action):
+        for hold in self.holds:
+            try:
+                getattr(hold, action)()
+            except self.errors as e:        # no Fast on this PC, or the service isn't there
+                if self.said.get(hold) != str(e):
+                    self.said[hold] = str(e)
+                    print(f"{hold.where[0]}: {e}", file=sys.stderr, flush=True)
+
+    def start(self, name):
+        self.said = {}
+        self.file = open(self.path, "w")
+        self.file.write(name)
+        self.file.flush()
+        fcntl.flock(self.file, fcntl.LOCK_EX)
+        self.each("up")
+        print("On:", name or "a game", flush=True)
+
+    def stop(self):
+        self.each("down")
+        self.file.close()
+        self.file = None
+        self.path.unlink(missing_ok=True)
+        print("Off", flush=True)
+
+
+def gamemoderun(bus, dbus):
+    """Games that asked for Feral's GameMode themselves."""
+    try:
+        if bus.name_has_owner(GAMEMODE[0]):
+            count = bus.get_object(*GAMEMODE, introspect=False).Get(
+                GAMEMODE[0], "ClientCount", dbus_interface="org.freedesktop.DBus.Properties", timeout=5)
+            return [("other", "")] if count > 0 else []
+    except dbus.DBusException:
+        pass
+    return []
+
+
+def watch():
+    signals = {signal.SIGUSR1, signal.SIGTERM, signal.SIGINT}
+    signal.pthread_sigmask(signal.SIG_BLOCK, signals)
+    import dbus
+    # Lost the session: the desktop is gone, and so are the games.
+    session, system = dbus.SessionBus(), dbus.SystemBus()
+    power = Hold(system, POWER, POWER[0],
+                 lambda m: m("HoldProfile")("performance", "A game is running", "halflight-game-mode", timeout=5),
+                 lambda m, cookie: m("ReleaseProfile")(cookie, timeout=5))
+    quiet = Hold(session, BELL, BELL[0],
+                 lambda m: m("Inhibit")("org.afterglow.Settings", "A game is running",
+                                        dbus.Dictionary(signature="sv"), timeout=5),
+                 lambda m, cookie: m("UnInhibit")(cookie, timeout=5))
+    mode, processes = GameMode([power, quiet], dbus.DBusException), Processes()
+    before = []
+    while True:
+        games = processes.games() or gamemoderun(session, dbus)
+        # Twice in a row either way: launchers start short helpers the same way, and some
+        # games are replaced by another program as they start.
+        if not switched_on():
+            if mode.file:
+                mode.stop()
+        elif mode.file and not games and not before:
+            mode.stop()
+        elif mode.file:
+            mode.each("up")
+        elif games and before:
+            mode.start(title(*games[0]))
+        before = games
+        got = signal.sigtimedwait(signals, LOOK_EVERY)
+        if got and got.si_signo != signal.SIGUSR1:
+            if mode.file:
+                mode.stop()
+            return 0
+
+
+def main(args):
+    if args == ["watch"]:
+        return watch()
+    if args in (["on"], ["off"]):
+        switch(args == ["on"])
+    elif args == ["status"]:
+        name = locked(MINE)
+        print(json.dumps({"on": switched_on(), "playing": name is not None, "game": name or ""}))
+    elif args == ["wait"]:
+        wait(time.time() + LONGEST_WAIT)
+    elif len(args) > 1 and args[0] == "run":
+        return run(args[1:])
+    else:
+        sys.exit(__doc__)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

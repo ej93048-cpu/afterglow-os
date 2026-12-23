@@ -3,6 +3,7 @@ files stage.py puts together.
 
     python3 -m unittest discover -s tests -v
 """
+import importlib.machinery
 import importlib.util
 import json
 import os
@@ -276,6 +277,108 @@ class ShowFps(unittest.TestCase):
             self.assertIn("no_display", conf.read_text())
             fps("on")
             self.assertEqual((conf.read_text(), conf.stat().st_ino), ("position=top-right\n", file))
+
+
+class GameMode(unittest.TestCase):
+    TOOL = ROOT / "cachyos/overlay/usr/libexec/halflight-game-mode"
+
+    def setUp(self):
+        loader = importlib.machinery.SourceFileLoader("game_mode", str(self.TOOL))
+        self.gm = importlib.util.module_from_spec(importlib.util.spec_from_loader("game_mode", loader))
+        with mock.patch.object(sys, "dont_write_bytecode", True):
+            loader.exec_module(self.gm)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+        (self.tmp / "1000").mkdir()
+        self.lock = self.tmp / "1000/halflight-playing"
+        self.gm.RUN = self.tmp
+
+    def test_games_are_told_from_the_launchers_themselves(self):
+        def find(*args, env=""):
+            return self.gm.game_in(list(args), env)
+        steam = "/home/me/.local/share/Steam/ubuntu12_32/"
+        self.assertEqual(find(steam + "reaper", "SteamLaunch", "AppId=620", "--", "hl2.sh"), ("steam", "620"))
+        self.assertEqual(find("python3", "/usr/share/lutris/bin/lutris-wrapper", "Braid", "0", "0", "wine"), ("lutris", "Braid"))
+        self.assertEqual(find("lutris-wrapper: Braid"), ("lutris", "Braid"))
+        self.assertEqual(find("legendary", env="A=1\0HEROIC_APP_NAME=Quail\0B=2"), ("heroic", "Quail"))
+        for other in ([steam + "steam", "-silent"], [steam + "steamwebhelper"], ["lutris"], ["heroic"], [""],
+                      ["grep", "SteamLaunch", "AppId=620"], ["vim", "lutris-wrapper"]):
+            self.assertIsNone(find(*other, env="MY_HEROIC_APP_NAME=x"), other)
+
+    def test_a_game_is_found_for_as_long_as_it_runs(self):
+        proc = self.tmp / "proc"
+        for pid, line in (("7", b"bash\0"), ("8", b"/steam/reaper\0SteamLaunch\0AppId=620\0--\0x\0")):
+            (proc / pid).mkdir(parents=True)
+            (proc / pid / "cmdline").write_bytes(line)
+        processes = self.gm.Processes(proc)
+        for _ in range(self.gm.SETTLED + 3):
+            self.assertEqual(processes.games(), [("steam", "620")])
+        shutil.rmtree(proc / "8")
+        self.assertEqual(processes.games(), [])
+
+    def hold(self, fail=False):
+        log, bus = [], mock.Mock()
+        bus.name_has_owner.return_value = True
+        bus.get_name_owner.return_value = ":1.5"
+
+        def take(method):
+            if fail:
+                raise ValueError("no Fast here")
+            log.append("take")
+            return len(log)
+        return self.gm.Hold(bus, ("a.b", "/a"), "a.b", take, lambda m, cookie: log.append(f"give {cookie}")), bus, log
+
+    def test_everything_is_held_while_playing_and_given_back(self):
+        (power, _, _), (quiet, bus, log) = self.hold(fail=True), self.hold()
+        mode = self.gm.GameMode([power, quiet], ValueError, self.lock)
+        with mock.patch("builtins.print"):
+            mode.start("Portal 2")
+            self.assertEqual(self.gm.locked(self.lock), "Portal 2")
+            self.assertTrue(self.gm.anyone_playing())
+            mode.each("up")                                 # still held: not taken twice
+            self.assertEqual(log, ["take"])
+            bus.get_name_owner.return_value = ":1.9"        # plasmashell restarted
+            mode.each("up")
+            self.assertEqual(log, ["take", "take"])
+            mode.stop()
+        self.assertEqual(log, ["take", "take", "give 2"])
+        self.assertFalse(self.gm.anyone_playing())
+
+    def test_a_file_left_by_a_crash_or_a_trick_pauses_nothing(self):
+        self.lock.write_text("Portal 2")
+        self.assertFalse(self.gm.anyone_playing())
+        self.lock.unlink()
+        os.mkfifo(self.lock)
+        self.assertFalse(self.gm.anyone_playing())
+
+    def test_a_game_stops_an_update_and_it_starts_again_after(self):
+        log = self.tmp / "log"
+        command = ["/bin/sh", "-c", f'echo start >> {log}; [ "$(wc -l < {log})" = 1 ] && sleep 60; echo done >> {log}; exit 2']
+        # nobody plays, then a game starts during the update, then it has ended
+        with mock.patch.object(self.gm, "anyone_playing", side_effect=[False, True, False]):
+            self.assertEqual(self.gm.run(command), 2)
+        self.assertEqual(log.read_text().split(), ["start", "start", "done"])
+
+    def test_on_unless_switched_off(self):
+        self.gm.CONF = self.tmp / "config/game-mode.json"
+        self.assertTrue(self.gm.switched_on())
+        with mock.patch.object(self.gm.subprocess, "run"):
+            self.gm.switch(False)
+            self.assertFalse(self.gm.switched_on())
+            self.gm.switch(True)
+        self.assertTrue(self.gm.switched_on())
+
+    def test_the_name_comes_from_steams_library(self):
+        games = self.gm.library(str(ROOT / "system_files/usr/libexec/afterglow-recent-games"))
+        games.STEAM_DIRS = [self.tmp / "steam"]
+        (self.tmp / "steam/steamapps").mkdir(parents=True)
+        (self.tmp / "disk/steamapps").mkdir(parents=True)
+        (self.tmp / "steam/steamapps/libraryfolders.vdf").write_text(f'"0" {{ "path" "{self.tmp}/disk" }}')
+        (self.tmp / "disk/steamapps/appmanifest_620.acf").write_text('"appid" "620"\n"name" "Portal 2"\n')
+        with mock.patch.object(self.gm, "library", return_value=games):
+            self.assertEqual(self.gm.title("steam", "620"), "Portal 2")
+            self.assertEqual(self.gm.title("steam", "1"), "")
 
 
 if __name__ == "__main__":
