@@ -3,6 +3,7 @@ Description=Halflight Updates: update apps from Flathub
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/flatpak update --system -y --noninteractive
+# A game stops it, and it carries on afterwards.
+ExecStart=/usr/libexec/halflight-game-mode run /usr/bin/flatpak update --system -y --noninteractive
 Nice=19
 IOSchedulingClass=idle

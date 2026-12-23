@@ -39,6 +39,50 @@ qdbus6 org.kde.kglobalaccel /component/kwin invokeShortcut "Window Minimize"; sa
 say "PRESS meta_l-c"; sleep 7; shot 3e-control-centre; say "PRESS meta_l-c"; sleep 2
 check "shortcuts for the control centre and the bell" bash -c 'grep -n "Meta+C\|Meta+N" ~/.config/kglobalshortcutsrc; [ "$(grep -c "^activate widget.*=Meta+[CN]," ~/.config/kglobalshortcutsrc)" = 2 ]'
 check "the FPS switch" bash -c '/usr/libexec/halflight-fps on; /usr/libexec/halflight-fps status | grep "\"on\": true" && /usr/libexec/halflight-fps off; ! /usr/libexec/halflight-fps status | grep "\"on\": true"'
+# ---- Game mode, with a pretend Steam game. A virtual machine has no Fast, so the power
+# service is told to pretend it does.
+sudo mkdir -p /run/systemd/system/power-profiles-daemon.service.d
+printf '[Service]\nEnvironment=POWER_PROFILE_DAEMON_FAKE_DRIVER=1\n' | sudo tee /run/systemd/system/power-profiles-daemon.service.d/fake.conf > /dev/null
+sudo systemctl daemon-reload; sudo systemctl restart power-profiles-daemon; sleep 2
+g=~/.local/share/Steam; had=$([ -e "$g" ] && echo yes); mkdir -p "$g/steamapps" /tmp/game; echo 'while :; do sleep 1; done' > /tmp/game/SteamLaunch
+printf '"appid" "900000"\n"name" "Saltmere"\n' > "$g/steamapps/appmanifest_900000.acf"
+play() { (cd /tmp/game; exec -a "$g/ubuntu12_32/reaper" bash SteamLaunch AppId=900000 -- game) & game=$!; sleep 12; }
+quit() { kill $game; sleep 12; }
+speed() { powerprofilesctl get; }
+gaming() { # gaming SPEED true|false
+    s=$(speed); q=$(busctl --user get-property org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications Inhibited)
+    st=$(/usr/libexec/halflight-game-mode status); echo "wanted $1 $2, got: $s, quiet $q, $st"
+    [ "$s" = "$1" ] && [ "$q" = "b $2" ] && grep -q "\"playing\": $2" <<< "$st"; }
+export g; export -f speed gaming
+powerprofilesctl set balanced
+check "game mode is running and off" gaming balanced false
+play
+check "a game turns on Fast and quiet" gaming performance true
+check "it knows the game" bash -c '/usr/libexec/halflight-game-mode status | grep "\"game\": \"Saltmere\""'
+notify-send -a Discord -i discord Maya "Still there?"; sleep 2; shot 3f-playing-quiet
+say "PRESS meta_l-c"; sleep 7; shot 3g-playing-control-centre; say "PRESS meta_l-c"; sleep 2
+sudo systemctl start --no-block afterglow-updates-download.service; sleep 6
+check "updates wait for the game" bash -c 'systemctl show -P ActiveState afterglow-updates-download.service | grep activating && ! pgrep -x checkupdates'
+pid=$(systemctl --user show -P MainPID halflight-game-mode.service); kill -9 "$pid"; sleep 2
+check "if it crashes, everything goes back" gaming balanced false
+sleep 18; check "and it picks the game up again" gaming performance true
+systemctl --user restart plasma-plasmashell; sleep 20
+check "it stays quiet when the taskbar restarts" gaming performance true
+/usr/libexec/halflight-game-mode off; sleep 2
+check "switching it off works during a game" gaming balanced false
+/usr/libexec/halflight-game-mode on; sleep 8
+check "and on again" gaming performance true
+quit; shot 3h-after-game
+check "quitting puts everything back" gaming balanced false
+for _ in $(seq 24); do systemctl is-active -q afterglow-updates-download.service || [ "$(systemctl show -P ActiveState afterglow-updates-download.service)" = activating ] || break; sleep 5; done
+check "the waiting update went ahead" bash -c 'systemctl show -P ActiveState,Result afterglow-updates-download.service; [ "$(systemctl show -P ActiveState afterglow-updates-download.service)" = inactive ] && [ "$(systemctl show -P Result afterglow-updates-download.service)" = success ] && [ -n "$(systemctl show -P ExecMainStartTimestamp afterglow-updates-download.service)" ]'
+play; powerprofilesctl set power-saver; sleep 7
+check "a speed picked during the game wins" gaming power-saver true
+quit; check "and stays after it" gaming power-saver false
+powerprofilesctl set balanced; journalctl --user -b -u halflight-game-mode --no-pager -o cat | tail -20 | sed 's/^/game mode: /' > /dev/ttyS0
+rm -r /tmp/game "$g/steamapps/appmanifest_900000.acf"; [ "$had" ] || rm -r "$g"
+sudo rm -r /run/systemd/system/power-profiles-daemon.service.d; sudo systemctl daemon-reload; sudo systemctl restart power-profiles-daemon
+# ----
 sudo rm /run/afterglow/updating; pkill dolphin; pkill konsole; sleep 8
 app 4-updates afterglow-updates
 app 5-storage afterglow-storage

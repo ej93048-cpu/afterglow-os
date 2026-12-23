@@ -2,7 +2,7 @@
  * Halflight's control centre: one taskbar button (network, volume and battery icons, and a
  * microphone while an app is using it) that opens a panel in two halves, this PC and games.
  * It goes through afterglow-quicksettings, afterglow-controllers, afterglow-clips and
- * halflight-fps. Meta+C opens it.
+ * halflight-fps and halflight-game-mode. Meta+C opens it.
  */
 import QtQuick
 import QtQuick.Layouts
@@ -29,11 +29,15 @@ PlasmoidItem {
     property var screens: []            // those whose brightness can be changed
     property var pads: []
     property var hud: ({ on: false, ready: true })
+    readonly property string gaming: "/usr/libexec/halflight-game-mode"
+    readonly property string gamingCommand: gaming + " status"
+    property var game: ({ on: true, playing: false, game: "" })
     // The other half of the panel, read only while it is open.
     function refreshMore() {
         exec.connectSource(screensCommand);
         exec.connectSource(padsCommand);
         exec.connectSource(fpsCommand);
+        exec.connectSource(gamingCommand);
     }
 
     function refresh() { exec.connectSource(statusCommand) }
@@ -90,10 +94,13 @@ PlasmoidItem {
                 try { root.pads = JSON.parse(data.stdout).controllers; } catch (e) {}
             } else if (source === root.fpsCommand) {
                 try { root.hud = JSON.parse(data.stdout); } catch (e) {}
+            } else if (source === root.gamingCommand) {
+                try { root.game = JSON.parse(data.stdout); } catch (e) {}
             } else {
                 // an action finished: show its effect
                 root.refresh();
                 if (source.startsWith(root.fps)) exec.connectSource(root.fpsCommand);
+                if (source.startsWith(root.gaming)) exec.connectSource(root.gamingCommand);
             }
             disconnectSource(source);
         }
@@ -102,7 +109,7 @@ PlasmoidItem {
     // The taskbar's microphone indicator needs to show up quickly when an app starts
     // recording, so the microphone alone is checked more often than everything else.
     Timer { interval: 2000; repeat: true; running: !root.expanded; onTriggered: exec.connectSource(root.micCommand) }
-    Timer { interval: 6000; repeat: true; running: root.expanded; onTriggered: exec.connectSource(root.padsCommand) }
+    Timer { interval: 6000; repeat: true; running: root.expanded; onTriggered: { exec.connectSource(root.padsCommand); exec.connectSource(root.gamingCommand); } }
     onExpandedChanged: if (root.expanded) { refresh(); refreshMore(); }
 
     Mpris.Mpris2Model { id: mpris }
@@ -286,7 +293,7 @@ PlasmoidItem {
                         icon: on ? "notifications-disabled" : "notifications"
                         title: i18n("Do Not Disturb")
                         on: !!root.st.dnd.on
-                        subtitle: on ? i18n("On") : root.st.dnd.whenFullscreen ? i18n("On in full screen") : i18n("Off")
+                        subtitle: on ? i18n("On") : root.game.playing ? i18n("On while you play") : root.st.dnd.whenFullscreen ? i18n("On in full screen") : i18n("Off")
                         onToggled: root.act("dnd " + (on ? "off" : "on"))
                     }
                     Tile {
@@ -441,6 +448,16 @@ PlasmoidItem {
                         }
                     }
 
+                    // Fast, quiet and no updates while a game runs
+                    Tile {
+                        icon: "input-gaming"
+                        title: i18n("Game mode")
+                        on: !!root.game.on
+                        subtitle: !on ? i18n("Off") : !root.game.playing ? i18n("Turns on when you start a game")
+                                  : root.game.game ? i18n("Playing %1", root.game.game) : i18n("On, a game is running")
+                        onToggled: exec.connectSource(root.gaming + (on ? " off" : " on"))
+                    }
+
                     Tiles {
                         Tile {
                             icon: "camera-video-symbolic"
@@ -462,12 +479,12 @@ PlasmoidItem {
                             subtitle: i18n("Steam, full screen")
                             onToggled: { exec.connectSource("steam steam://open/bigpicture"); root.expanded = false; }
                         }
-                        // Signs out and into Game Mode, so it asks for a second click.
+                        // Signs out and into Steam's own full-screen session, so it asks for a second click.
                         Tile {
-                            id: gameMode
+                            id: consoleMode
                             property bool confirming: false
-                            icon: "input-gaming"
-                            title: confirming ? i18n("Click again") : i18n("Game Mode")
+                            icon: "video-television"
+                            title: confirming ? i18n("Click again") : i18n("Console mode")
                             subtitle: confirming ? i18n("Open apps will close") : i18n("Steam only")
                             on: confirming
                             onToggled: {
@@ -476,7 +493,7 @@ PlasmoidItem {
                                 root.expanded = false;
                                 exec.connectSource("afterglow-session gamemode");
                             }
-                            Timer { id: confirmTimer; interval: 4000; onTriggered: gameMode.confirming = false }
+                            Timer { id: confirmTimer; interval: 4000; onTriggered: consoleMode.confirming = false }
                         }
                     }
 

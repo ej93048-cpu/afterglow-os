@@ -1,0 +1,11 @@
+[Unit]
+Description=Halflight game mode: Fast, quiet and no updates while a game runs
+PartOf=graphical-session.target
+After=graphical-session.target
+# The desktop only: Steam's own full-screen session looks after games itself.
+ConditionEnvironment=XDG_CURRENT_DESKTOP=KDE
+
+[Service]
+ExecStart=/usr/libexec/halflight-game-mode watch
+Restart=on-failure
+RestartSec=5
