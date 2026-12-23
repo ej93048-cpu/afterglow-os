@@ -103,7 +103,7 @@ PlasmoidItem {
     // recording, so the microphone alone is checked more often than everything else.
     Timer { interval: 2000; repeat: true; running: !root.expanded; onTriggered: exec.connectSource(root.micCommand) }
     Timer { interval: 6000; repeat: true; running: root.expanded; onTriggered: exec.connectSource(root.padsCommand) }
-    onExpandedChanged: if (expanded) { refresh(); refreshMore(); }
+    onExpandedChanged: if (root.expanded) { refresh(); refreshMore(); }
 
     Mpris.Mpris2Model { id: mpris }
     readonly property var player: mpris.currentPlayer

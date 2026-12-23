@@ -1,2 +1,6 @@
 [DoNotDisturb]
 WhenFullscreen=true
+
+# KDE leaves programs it can't identify out of the earlier notifications. The bell keeps them.
+[Applications][@other]
+ShowInHistory=true

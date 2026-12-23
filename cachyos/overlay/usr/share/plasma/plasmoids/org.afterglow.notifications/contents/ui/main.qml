@@ -254,7 +254,7 @@ PlasmoidItem {
     }
     onExpandedChanged: {
         now = new Date();
-        if (expanded) fresh.hideInhibitionSummary();
+        if (root.expanded) fresh.hideInhibitionSummary();
         else {
             earlier.lastRead = undefined;               // everything so far has been seen
             replyTo = null;
