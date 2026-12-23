@@ -29,6 +29,14 @@ Item {
     readonly property bool typesName: page.showUsernamePrompt === true
     property string asking: ""          // the button that waits for a second click
     onVisibleChanged: asking = ""
+    // The lock screen hides all this when nobody is there. Come back to the password box.
+    readonly property bool awake: page.lockScreenUiVisible !== false
+    onAwakeChanged: backToPassword()
+
+    function backToPassword() {
+        asking = "";
+        if (locked && box) box.forceActiveFocus();
+    }
 
     component Face: Rectangle {
         id: face
@@ -169,6 +177,10 @@ Item {
         anchors { right: parent.right; rightMargin: view.edge }
         y: view.screenHeight - 56 * view.unit - height
         spacing: 12 * view.unit
+        Keys.onEscapePressed: event => {
+            event.accepted = view.asking !== "";
+            view.backToPassword();
+        }
         Text {
             anchors.verticalCenter: parent.verticalCenter
             visible: view.asking !== ""
@@ -187,12 +199,14 @@ Item {
                 display: view.asking === "" ? PlasmaComponents3.AbstractButton.IconOnly : PlasmaComponents3.AbstractButton.TextBesideIcon
                 text: modelData.text
                 icon { name: modelData.icon + "-symbolic"; width: 26 * view.unit; height: 26 * view.unit; color: "#e6ecf0" }
+                // A click leaves the typing in the password box: Enter there must never restart.
+                focusPolicy: Qt.TabFocus
                 PlasmaComponents3.ToolTip.text: text
                 PlasmaComponents3.ToolTip.visible: hovered && view.asking === ""
                 PlasmaComponents3.ToolTip.delay: Kirigami.Units.toolTipDelay
                 onClicked: {
                     if (asks && view.asking === "") { view.asking = modelData.icon; return; }
-                    view.asking = "";
+                    view.backToPassword();
                     modelData.run();
                 }
                 Keys.onReturnPressed: clicked()
@@ -202,7 +216,8 @@ Item {
         PlasmaComponents3.ToolButton {
             visible: view.asking !== ""
             text: session.item ? session.item.cancel : ""
-            onClicked: view.asking = ""
+            focusPolicy: Qt.TabFocus
+            onClicked: view.backToPassword()
         }
     }
 
