@@ -214,6 +214,14 @@ def edit(dest):
             old = "color: root.bg\n        border.width: 1\n"
             if text.count(old) != 1:
                 sys.exit(f"stage.py: the {name} pill has changed")
+            # The island is only as tall as the taskbar: no margins, and lines closer together.
+            tight = ("            anchors.topMargin: Kirigami.Units.smallSpacing\n"
+                     "            anchors.bottomMargin: Kirigami.Units.smallSpacing\n")
+            if text.count(tight) != 1:
+                sys.exit(f"stage.py: the {name} pill's margins have changed")
+            text = text.replace(tight, "")
+            text = text.replace("spacing: 3\n", "spacing: root.docked ? 0 : 3\n")
+            text = text.replace('(root.frame_d.source === "os" ? "system-software-update" : "download")', '"download"')
             text = text.replace(old, 'color: root.docked ? "transparent" : root.bg\n        border.width: root.docked ? 0 : 1\n')
         path.write_text(text)
 

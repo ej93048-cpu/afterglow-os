@@ -43,5 +43,11 @@ sleep 8; shot 10-apps-added
 app 11-app-store plasma-discover
 app 12-claude claude-desktop
 start; sleep 6; shot 13-start-later; start
+# People who had the plain taskbar get the islands with an update.
+script() { qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$1"; }
+script 'panels().forEach(function (b) { b.widgets().forEach(function (w) { if (w.type == "org.afterglow.islands" || w.type == "org.afterglow.nowplaying") w.remove(); }); b.addWidget("org.kde.plasma.panelspacer"); b.lengthMode = "fill"; b.floating = false; b.height = 44; });'
+sleep 3; shot 14-old-taskbar
+check "the old taskbar becomes islands" script "$(cat /usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/halflight-islands.js)"
+sleep 4; shot 15-islands-update
 journalctl --user -b -u plasma-plasmashell --no-pager -o cat | grep -i "afterglow\|halflight\|error" | sort | uniq -c | tail -25 > /dev/ttyS0
 [ $failed = 0 ] && say "TEST passed" || say "TEST failed"
