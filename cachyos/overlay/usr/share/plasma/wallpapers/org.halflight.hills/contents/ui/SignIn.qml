@@ -238,6 +238,7 @@ Item {
                 if (part.displayText !== undefined && part.currentIndex !== undefined) {
                     part.parent = view;
                     part.displayText = Qt.binding(() => part.currentText.replace(/^Plasma.*/, "Desktop"));
+                    part.width = Qt.binding(() => part.contentItem.implicitWidth + Kirigami.Units.gridUnit * 2.5);
                     const before = footer ? Array.from(footer.children).filter(c => c.display !== undefined) : [];
                     part.x = Qt.binding(() => before.reduce((x, b) => b.visible ? Math.max(x, footer.x + b.x + b.width) : x, view.edge));
                     part.y = Qt.binding(() => view.screenHeight - 56 * unit - part.height);
