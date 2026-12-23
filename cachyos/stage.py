@@ -90,9 +90,7 @@ EDITS = [
      ' ? Plasmoid.configuration.icon : "afterglow-mark"'),
     (LAUNCHER + "main.qml", "Math.round(parent.height * 0.08)", "Math.round(parent.height * 0.24)"),
     (LAUNCHER + "main.qml", "            layer.enabled: true\n", "            layer.enabled: false\n"),
-    # The menu itself is Halflight's own (overlay/); it shows one more game.
-    ("usr/libexec/afterglow-recent-games", "games = games[:3]   # Start shows the last game big and the two before it",
-     "games = games[:4]   # Start shows the last game big and the three before it"),
+    # The menu itself is Halflight's own (overlay/).
     (WELCOME, "Pick your glow", "Pick a colour"),
     (WELCOME, "The accent colour lights up buttons, highlights and the taskbar.", "The accent colour is used for buttons and whatever is selected."),
     (WELCOME, '{ icon: "preferences-desktop-wallpaper", title: "Living wallpaper", text: "The glow breathes and drifts, sparks rise, and it follows the time of day. Right-click the desktop to pick a scene." }',

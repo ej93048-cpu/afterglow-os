@@ -1,6 +1,7 @@
 /*
- * Halflight's Start menu: apps on the left, games on the right, and the power buttons along
- * the bottom. All apps, Servers and search results take the place of the pinned apps.
+ * Halflight's Start menu: search, the pinned apps, the last games played, and along the
+ * bottom who is signed in, settings and the power buttons. All apps, Servers and search
+ * results take the place of the pinned apps and games.
  */
 import QtQuick
 import QtQuick.Layouts
@@ -10,6 +11,7 @@ import org.kde.plasma.components as PlasmaComponents3
 import org.kde.plasma.extras as PlasmaExtras
 import org.kde.plasma.plasma5support as P5Support
 import org.kde.kirigami as Kirigami
+import org.kde.kcmutils as KCMUtils
 import org.kde.coreaddons as KCoreAddons
 import org.kde.plasma.private.sessions as Sessions
 
@@ -25,9 +27,9 @@ Item {
     // The menu meets the taskbar at its bottom edge when Start is on the Ember Line.
     readonly property bool fromBottom: Plasmoid.location === PlasmaCore.Types.BottomEdge
 
-    Layout.preferredWidth: Kirigami.Units.gridUnit * 46
-    Layout.preferredHeight: Kirigami.Units.gridUnit * 30
-    Layout.minimumWidth: Kirigami.Units.gridUnit * 38
+    Layout.preferredWidth: Kirigami.Units.gridUnit * 34
+    Layout.preferredHeight: Kirigami.Units.gridUnit * (recentGames.length > 0 ? 34 : 28)
+    Layout.minimumWidth: Kirigami.Units.gridUnit * 30
     Layout.minimumHeight: Kirigami.Units.gridUnit * 26
 
     function launch(model, index) {
@@ -82,16 +84,11 @@ Item {
     // ── Recently played games (Steam + Heroic) ──────────────
     property var recentGames: []
     readonly property string recentCommand: "/usr/libexec/afterglow-recent-games"
-    // Footer status: seconds since boot on the first line, then Halflight Updates' state.
-    readonly property string statusCommand: "cut -d' ' -f1 /proc/uptime; cat \"${XDG_CACHE_HOME:-$HOME/.cache}/afterglow/updates-state.json\" 2>/dev/null"
-    property string uptimeText: ""
+    // What Halflight Updates last found.
+    readonly property string statusCommand: "cat \"${XDG_CACHE_HOME:-$HOME/.cache}/afterglow/updates-state.json\" 2>/dev/null"
     property var updateState: ({})
     function applyStatus(out) {
-        const lines = (out || "").split("\n");
-        const secs = Math.floor(parseFloat(lines[0]) || 0);
-        const d = Math.floor(secs / 86400), h = Math.floor(secs % 86400 / 3600), m = Math.floor(secs % 3600 / 60);
-        uptimeText = secs <= 0 ? "" : d > 0 ? i18n("Up %1 d %2 h", d, h) : h > 0 ? i18n("Up %1 h %2 min", h, m) : i18n("Up %1 min", m);
-        try { updateState = JSON.parse(lines.slice(1).join("\n") || "{}"); } catch (e) { updateState = {}; }
+        try { updateState = JSON.parse(out || "{}"); } catch (e) { updateState = {}; }
     }
     readonly property var gameIdPattern: /^[A-Za-z0-9_.\-]+$/
     // "Played 2 h ago", from the last-played time (seconds since 1970).
@@ -105,10 +102,6 @@ Item {
         if (hours < 24) return i18n("Played %1 h ago", hours);
         const days = Math.floor(hours / 24);
         return days === 1 ? i18n("Played yesterday") : i18n("Played %1 days ago", days);
-    }
-    function openGames(command) {
-        runner.connectSource("setsid -f " + command + " >/dev/null 2>&1");
-        launcher.expanded = false;
     }
     function launchGame(g) {
         if (!gameIdPattern.test(g.id) || (g.runner && !gameIdPattern.test(g.runner))) return;
@@ -324,6 +317,7 @@ Item {
     }
 
     Sessions.SessionManagement { id: session }
+    KCoreAddons.KUser { id: user }
 
     // What the menu shows below the search: 0 pinned, 1 all apps, 2 servers.
     // Searching shows the results over whichever it is.
@@ -416,26 +410,13 @@ Item {
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: Kirigami.Units.largeSpacing
-        spacing: Kirigami.Units.largeSpacing
-
-        RowLayout {
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        spacing: Kirigami.Units.gridUnit
-        uniformCellSizes: true
-
-        // ── Apps ─────────────────────────────────────────────────────────
-        ColumnLayout {
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        Layout.preferredWidth: 1
-        Layout.topMargin: Kirigami.Units.smallSpacing
+        anchors.topMargin: Kirigami.Units.largeSpacing * 1.5
         spacing: Kirigami.Units.largeSpacing
 
         PlasmaExtras.SearchField {
             id: searchField
             Layout.fillWidth: true
-            placeholderText: i18n("Search apps, settings and files…")
+            placeholderText: i18n("Search apps, settings and files")
             onTextChanged: view.launcher.runnerModel.query = text
             Keys.onReturnPressed: view.launch(view.searchResults, 0)
             Keys.onEnterPressed: view.launch(view.searchResults, 0)
@@ -453,7 +434,7 @@ Item {
             spacing: Kirigami.Units.smallSpacing
             SectionHeading {
                 Layout.fillWidth: true
-                text: view.page === 1 ? i18n("All apps") : view.page === 2 ? i18n("Servers") : i18n("Apps")
+                text: view.page === 1 ? i18n("All apps") : view.page === 2 ? i18n("Servers") : i18n("Pinned")
             }
             Chip {
                 text: i18n("All apps"); iconName: "view-app-grid-symbolic"
@@ -478,7 +459,7 @@ Item {
                 id: pinnedGrid
                 clip: true
                 model: view.launcher.favoritesModel
-                readonly property int columns: Math.max(4, Math.floor(width / (Kirigami.Units.gridUnit * 4.4)))
+                readonly property int columns: 6
                 cellWidth: Math.floor(width / columns)
                 cellHeight: Kirigami.Units.gridUnit * 5.4
                 keyNavigationEnabled: true
@@ -649,200 +630,138 @@ Item {
             }
         }
 
+
+        // The last games played; clicking one starts it.
+        SectionHeading {
+            visible: games.visible
+            text: i18n("Keep playing")
         }
-
-        // ── Games: the last one big, with Play, and the ones before it ────
-        Rectangle {
+        RowLayout {
+            id: games
+            visible: view.page === 0 && !view.searching && view.recentGames.length > 0
             Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.preferredWidth: 1
-            radius: 12
-            color: "#161c22"
-
-            ColumnLayout {
-                anchors.fill: parent
-                anchors.margins: Kirigami.Units.gridUnit
-                spacing: Kirigami.Units.largeSpacing
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    SectionHeading { Layout.fillWidth: true; leftPadding: 0; text: i18n("Games") }
-                    Chip {
-                        text: i18n("All games"); iconName: "input-gaming-symbolic"
-                        onActivated: view.openGames("afterglow-files games:")
-                    }
-                }
-                GameCard {
-                    visible: view.recentGames.length > 0
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: Kirigami.Units.gridUnit * 11.5
-                    hero: true
-                    game: view.recentGames.length > 0 ? view.recentGames[0] : ({})
-                    playedText: view.played(game)
-                    onActivated: view.launchGame(game)
-                }
-                Repeater {
-                    model: view.recentGames.slice(1, 4)
-                    delegate: GameRow {
-                        required property var modelData
-                        Layout.fillWidth: true
-                        game: modelData
-                        playedText: view.played(modelData)
-                        onActivated: view.launchGame(modelData)
-                    }
-                }
-                Item { visible: view.recentGames.length > 0; Layout.fillHeight: true }
-
-                // Before the first game
-                ColumnLayout {
-                    visible: view.recentGames.length === 0
+            Layout.fillHeight: false
+            Layout.preferredHeight: Kirigami.Units.gridUnit * 6.5
+            Layout.bottomMargin: Kirigami.Units.smallSpacing
+            spacing: Kirigami.Units.largeSpacing
+            uniformCellSizes: true
+            Repeater {
+                model: 3
+                delegate: Item {
+                    id: slot
+                    required property int index
+                    readonly property var game: view.recentGames[index]
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    spacing: Kirigami.Units.largeSpacing
-                    Item { Layout.fillHeight: true }
-                    Kirigami.Icon {
-                        Layout.alignment: Qt.AlignHCenter
-                        implicitWidth: Kirigami.Units.iconSizes.huge
-                        implicitHeight: implicitWidth
-                        source: "input-gaming-symbolic"
-                        isMask: true
-                        color: "#7fb2d9"
-                    }
-                    PlasmaComponents3.Label {
-                        Layout.fillWidth: true
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.Wrap
-                        text: i18n("Games you play show up here.")
-                    }
-                    RowLayout {
-                        Layout.alignment: Qt.AlignHCenter
-                        spacing: Kirigami.Units.largeSpacing
-                        PlasmaComponents3.Button {
-                            text: i18n("Open Steam"); icon.name: "steam"
-                            onClicked: view.openGames("steam")
-                        }
-                        PlasmaComponents3.Button {
-                            text: i18n("Open Heroic"); icon.name: "com.heroicgameslauncher.hgl"
-                            onClicked: view.openGames("flatpak run com.heroicgameslauncher.hgl")
+                    Loader {
+                        anchors.fill: parent
+                        active: !!slot.game
+                        sourceComponent: GameCard {
+                            game: slot.game || ({})
+                            playedText: view.played(slot.game)
+                            onActivated: view.launchGame(slot.game)
                         }
                     }
-                    Item { Layout.fillHeight: true }
                 }
             }
         }
-        }
 
-        // Footer: a status strip (how long the PC has been on, updates) on the left and
-        // the power capsule on the right. Who's signed in is on the taskbar already.
-        RowLayout {
+        // Along the bottom: who is signed in, updates, settings and power.
+        Rectangle {
             Layout.fillWidth: true
-            spacing: Kirigami.Units.largeSpacing
+            implicitHeight: Kirigami.Units.gridUnit * 2.8
+            radius: 10
+            color: "#161c22"
 
-            component StatusItem: MouseArea {
-                id: si
-                property string icon
-                property string text
-                property color tint: Qt.rgba(1, 1, 1, 0.6)
-                property bool clickable: false
-                hoverEnabled: clickable
-                cursorShape: clickable ? Qt.PointingHandCursor : Qt.ArrowCursor
-                implicitWidth: siRow.implicitWidth
-                implicitHeight: siRow.implicitHeight
-                RowLayout {
-                    id: siRow
-                    spacing: Kirigami.Units.smallSpacing
-                    Kirigami.Icon {
-                        source: si.icon
-                        color: si.tint
-                        isMask: true
-                        implicitWidth: Kirigami.Units.iconSizes.small
-                        implicitHeight: implicitWidth
-                    }
-                    PlasmaComponents3.Label {
-                        text: si.text
-                        color: si.tint
-                        font.underline: si.clickable && si.containsMouse
-                        font.pointSize: Kirigami.Theme.smallFont.pointSize
-                    }
-                }
-            }
-
-            StatusItem {
-                icon: "chronometer"
-                text: view.uptimeText
-                visible: text.length > 0
-            }
-            StatusItem {
-                readonly property var u: view.updateState
-                icon: u.restart ? "system-reboot" : u.available ? "update-none" : "checkmark"
-                text: u.restart ? i18n("Restart to update") : u.available ? i18n("Update ready") : i18n("Up to date")
-                tint: u.restart ? "#bcd9ed" : u.available ? "#bcd9ed" : Qt.rgba(1, 1, 1, 0.45)
-                clickable: true
-                onClicked: { runner.connectSource("setsid -f afterglow-updates >/dev/null 2>&1"); view.launcher.expanded = false; }
-            }
-
-            Item { Layout.fillWidth: true }
-
-            component PowerButton: PlasmaComponents3.ToolButton {
+            component FootButton: PlasmaComponents3.ToolButton {
                 display: PlasmaComponents3.AbstractButton.IconOnly
-                flat: true
                 PlasmaComponents3.ToolTip.text: text
                 PlasmaComponents3.ToolTip.visible: hovered
                 PlasmaComponents3.ToolTip.delay: Kirigami.Units.toolTipDelay
             }
 
-            // The power capsule: four icon buttons and a labelled Shut down.
-            Rectangle {
-                Layout.preferredWidth: capsule.implicitWidth + 2 * Kirigami.Units.smallSpacing
-                Layout.preferredHeight: capsule.implicitHeight + 2 * Kirigami.Units.smallSpacing
-                radius: height / 2
-                color: Qt.rgba(1, 1, 1, 0.06)
-                border.width: 1
-                border.color: Qt.rgba(1, 1, 1, 0.06)
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: Kirigami.Units.largeSpacing
+                anchors.rightMargin: Kirigami.Units.largeSpacing
+                spacing: Kirigami.Units.smallSpacing
 
-                RowLayout {
-                    id: capsule
-                    anchors.centerIn: parent
-                    spacing: 0
-                    PowerButton { text: i18n("Lock");     icon.name: "system-lock-screen"; visible: session.canLock;    onClicked: { view.launcher.expanded = false; session.lock(); } }
-                    PowerButton { text: i18n("Sign out"); icon.name: "system-log-out";     visible: session.canLogout;  onClicked: session.requestLogout() }
-                    PowerButton { text: i18n("Sleep");    icon.name: "system-suspend";     visible: session.canSuspend; onClicked: { view.launcher.expanded = false; session.suspend(); } }
-                    PowerButton { text: i18n("Restart");  icon.name: "system-reboot";      visible: session.canReboot;  onClicked: { view.launcher.expanded = false; session.requestReboot(); } }
-
-                    MouseArea {
-                        id: shutDown
-                        visible: session.canShutdown
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        Layout.leftMargin: Kirigami.Units.smallSpacing
-                        implicitWidth: sdRow.implicitWidth + 2 * Kirigami.Units.largeSpacing
-                        implicitHeight: Math.round(Kirigami.Units.gridUnit * 1.8)
-                        Accessible.name: i18n("Shut down")
-                        Accessible.role: Accessible.Button
-                        onClicked: { view.launcher.expanded = false; session.requestShutdown(); }
+                PlasmaComponents3.ToolButton {
+                    id: account
+                    readonly property string shown: user.fullName || user.loginName
+                    text: shown
+                    Accessible.description: i18n("Account settings")
+                    onClicked: { KCMUtils.KCMLauncher.openSystemSettings("kcm_users"); view.launcher.expanded = false; }
+                    contentItem: RowLayout {
+                        spacing: Kirigami.Units.largeSpacing
                         Rectangle {
-                            anchors.fill: parent
-                            radius: height / 2
-                            color: Qt.rgba(1, 1, 1, shutDown.containsMouse ? 0.12 : 0)
-                        }
-                        RowLayout {
-                            id: sdRow
-                            anchors.centerIn: parent
-                            spacing: Kirigami.Units.smallSpacing
-                            Kirigami.Icon {
-                                source: "system-shutdown"
+                            implicitWidth: Kirigami.Units.gridUnit * 1.6
+                            implicitHeight: implicitWidth
+                            radius: width / 2
+                            color: "#3a6d94"
+                            PlasmaComponents3.Label {
+                                anchors.centerIn: parent
+                                text: account.shown.charAt(0).toUpperCase()
                                 color: "white"
-                                isMask: true
-                                implicitWidth: Kirigami.Units.iconSizes.small
-                                implicitHeight: implicitWidth
+                                font.weight: Font.DemiBold
                             }
-                            PlasmaComponents3.Label { text: i18n("Shut down"); color: "white" }
+                            Kirigami.ShadowedImage {
+                                anchors.fill: parent
+                                radius: width / 2
+                                color: "transparent"
+                                source: user.faceIconUrl
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                            }
                         }
+                        PlasmaComponents3.Label { text: account.shown; textFormat: Text.PlainText }
                     }
+                }
+                Item { Layout.fillWidth: true }
+                PlasmaComponents3.ToolButton {
+                    visible: !!view.updateState.restart || !!view.updateState.available
+                    icon.name: view.updateState.restart ? "system-reboot" : "update-none"
+                    text: view.updateState.restart ? i18n("Restart to update") : i18n("Update ready")
+                    onClicked: { runner.connectSource("setsid -f afterglow-updates >/dev/null 2>&1"); view.launcher.expanded = false; }
+                }
+                FootButton {
+                    text: i18n("Settings"); icon.name: "configure-symbolic"
+                    onClicked: { runner.connectSource("setsid -f afterglow-settings >/dev/null 2>&1"); view.launcher.expanded = false; }
+                }
+                FootButton {
+                    text: i18n("Lock"); icon.name: "system-lock-screen-symbolic"; visible: session.canLock
+                    onClicked: { view.launcher.expanded = false; session.lock(); }
+                }
+                FootButton {
+                    text: i18n("Sleep"); icon.name: "system-suspend-symbolic"; visible: session.canSuspend
+                    onClicked: { view.launcher.expanded = false; session.suspend(); }
+                }
+                FootButton {
+                    id: power
+                    text: i18n("Shut down, restart or sign out"); icon.name: "system-shutdown-symbolic"
+                    onClicked: powerMenu.openRelative()
                 }
             }
         }
     }
+    }
+
+    PlasmaExtras.Menu {
+        id: powerMenu
+        visualParent: power
+        placement: PlasmaExtras.Menu.TopPosedRightAlignedPopup
+        PlasmaExtras.MenuItem {
+            text: i18n("Shut down"); icon: "system-shutdown-symbolic"; visible: session.canShutdown
+            onClicked: { view.launcher.expanded = false; session.requestShutdown(); }
+        }
+        PlasmaExtras.MenuItem {
+            text: i18n("Restart"); icon: "system-reboot-symbolic"; visible: session.canReboot
+            onClicked: { view.launcher.expanded = false; session.requestReboot(); }
+        }
+        PlasmaExtras.MenuItem {
+            text: i18n("Sign out"); icon: "system-log-out-symbolic"; visible: session.canLogout
+            onClicked: { view.launcher.expanded = false; session.requestLogout(); }
+        }
     }
 
     // Right-click menu: pin / unpin, in Start and on the taskbar

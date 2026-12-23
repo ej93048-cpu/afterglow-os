@@ -20,7 +20,10 @@ for g in Saltmere "Low Orbit City" "Red Meridian" Thornhollow; do
     played+="\"$id\" { \"LastPlayed\" \"$((now - n * 90000 - 4000))\" } "; n=$((n + 1))
 done
 echo "$played" > "$s/userdata/1/config/localconfig.vdf"
-start; sleep 6; shot 3-start-games; start; sleep 2
+start; sleep 6; shot 3-start-games
+# The last button is power: its menu has Shut down, Restart and Sign out.
+say "PRESS shift-tab"; sleep 3; say "PRESS spc"; sleep 4; shot 3-start-power; say "PRESS esc"; sleep 3
+say "PRESS esc"; sleep 3
 [ "$had" ] || rm -r "$s"
 # The taskbar with apps open, something downloading, and a window filling the screen.
 dolphin > /dev/null 2>&1 & konsole > /dev/null 2>&1 & sleep 10
