@@ -90,26 +90,9 @@ EDITS = [
      ' ? Plasmoid.configuration.icon : "afterglow-mark"'),
     (LAUNCHER + "main.qml", "Math.round(parent.height * 0.08)", "Math.round(parent.height * 0.24)"),
     (LAUNCHER + "main.qml", "            layer.enabled: true\n", "            layer.enabled: false\n"),
-    # The menu itself.
-    (LAUNCHER + "FullView.qml", '''    function goodbye(action) {
-        view.launcher.expanded = false;
-        runner.connectSource("setsid -f afterglow-goodbye " + action + " >/dev/null 2>&1");
-    }
-''', ""),
-    (LAUNCHER + "FullView.qml", "Layout.preferredHeight: Kirigami.Units.gridUnit * 40", "Layout.preferredHeight: Kirigami.Units.gridUnit * 36"),
-    (LAUNCHER + "FullView.qml", "        level: 5\n        color: Kirigami.Theme.highlightColor\n", "        level: 5\n        opacity: 0.75\n"),
-    (LAUNCHER + "FullView.qml", 'text: i18n("JUMP BACK IN")\n            color: "#fdba74"', 'text: i18n("Jump back in")'),
-    (LAUNCHER + "FullView.qml", 'i18n("ALL APPS") : view.page === 2 ? i18n("SERVERS") : i18n("PINNED")',
-     'i18n("All apps") : view.page === 2 ? i18n("Servers") : i18n("Pinned")'),
-    (LAUNCHER + "FullView.qml", "entry.modelData.heading.toUpperCase()", "entry.modelData.heading"),
-    (LAUNCHER + "FullView.qml", 'view.goodbye("reboot")', "{ view.launcher.expanded = false; session.requestReboot(); }"),
-    (LAUNCHER + "FullView.qml", 'onClicked: view.goodbye("shutdown")', "onClicked: { view.launcher.expanded = false; session.requestShutdown(); }"),
-    (LAUNCHER + "FullView.qml", '''                            gradient: Gradient {
-                                orientation: Gradient.Horizontal
-                                GradientStop { position: 0; color: shutDown.containsMouse ? "#e160f5" : "#b13fd0" }
-                                GradientStop { position: 1; color: shutDown.containsMouse ? "#ea580c" : "#c2410c" }
-                            }''', "                            color: Qt.rgba(1, 1, 1, shutDown.containsMouse ? 0.12 : 0)"),
-    (LAUNCHER + "GameCard.qml", '"#c2410c"', '"#2f4658"'),
+    # The menu itself is Halflight's own (overlay/); it shows one more game.
+    ("usr/libexec/afterglow-recent-games", "games = games[:3]   # Start shows the last game big and the two before it",
+     "games = games[:4]   # Start shows the last game big and the three before it"),
     (WELCOME, "Pick your glow", "Pick a colour"),
     (WELCOME, "The accent colour lights up buttons, highlights and the taskbar.", "The accent colour is used for buttons and whatever is selected."),
     (WELCOME, '{ icon: "preferences-desktop-wallpaper", title: "Living wallpaper", text: "The glow breathes and drifts, sparks rise, and it follows the time of day. Right-click the desktop to pick a scene." }',
@@ -220,12 +203,6 @@ def edit(dest):
         if old not in text:
             sys.exit(f"stage.py: {name} no longer contains: {old[:80]!r}")
         path.write_text(text.replace(old, new) if old else text)
-    # The ember seam and warm glow where the menu met the old taskbar.
-    path = dest / LAUNCHER / "FullView.qml"
-    text, n = re.subn(r"    // The ember: where.*?(?=    component SectionHeading)", "", path.read_text(), flags=re.S)
-    if n != 1:
-        sys.exit("stage.py: the ember seam in FullView.qml has changed")
-    path.write_text(text)
     # The blurred halo behind the taskbar pills.
     for name in ("clips", "controllers", "downloads", "nowplaying"):
         path = dest / f"usr/share/plasma/plasmoids/org.afterglow.{name}/contents/ui/main.qml"
