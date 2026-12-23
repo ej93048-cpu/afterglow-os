@@ -202,6 +202,8 @@ class Taskbar(unittest.TestCase):
             text += f"[Containments][2][Applets][{i}]\nimmutability=1\nplugin={plugin}\n\n"
         text += f"[Containments][2][Applets][4][Configuration][General]\nlaunchers={pins}\n\n" if pins else ""
         text += "[Containments][2][Applets][11][Configuration][Appearance]\nfontFamily=Geist\ndateDisplayFormat=1\ndateFormat[$i]=isoDate\n"
+        text += ("\n[Containments][2][Applets][10][Configuration][General]\nextraItems=org.kde.plasma.clipboard,"
+                 "org.kde.plasma.notifications\nknownItems=org.kde.plasma.clipboard,org.kde.plasma.notifications\n")
         self.file("plasma-org.kde.plasma.desktop-appletsrc").write_text(text)
         self.file("plasmashellrc").write_text("[PlasmaViews][Panel 2]\nfloating=0\npanelOpacity=1\n\n"
                                               "[PlasmaViews][Panel 2][Defaults]\nthickness=44\n")
@@ -218,7 +220,10 @@ class Taskbar(unittest.TestCase):
         plugins = dict(re.findall(r"\[Applets\]\[(\d+)\]\n(?:immutability=1\n)?plugin=(\S+)", text))
         order = [plugins[i] for i in re.search(r"^AppletOrder=(.*)$", text, re.M)[1].split(";")]
         start, tasks, spacer, *pills, settings, tray, clock = self.OLD
-        self.assertEqual(order, ["org.afterglow.nowplaying", spacer, start, tasks, spacer, *pills, tray, settings, clock])
+        self.assertEqual(order, ["org.afterglow.nowplaying", spacer, start, tasks, spacer, *pills, tray, settings, clock,
+                                 "org.afterglow.notifications"])
+        self.assertIn("extraItems=org.kde.plasma.clipboard\n", text)
+        self.assertIn("knownItems=org.kde.plasma.clipboard,org.kde.plasma.notifications\n", text)
         self.assertEqual(text.count("panelspacer"), 2)
         self.assertIn("dateDisplayFormat=2\n", text)
         self.assertIn("com.discordapp.Discord", text)

@@ -21,8 +21,8 @@ for ((i = 0; i < 900; i++)); do
     sleep 1; kill -0 $pid
     mapfile -t shots < <(tr -d '\r' < "$log" | sed -n 's/^.*SHOT \([a-z0-9-]*\)$/\1/p')
     while (( done < ${#shots[@]} )); do picture "${shots[done]}"; done=$((done + 1)); done
-    presses=$(tr -d '\r' < "$log" | grep -c '^PRESS shift$' || true)
-    if (( presses > pressed )); then "$here/screendump.sh" --press shift; pressed=$presses; fi
+    mapfile -t keys < <(tr -d '\r' < "$log" | sed -n 's/^.*PRESS \([a-z_-]*\)$/\1/p')
+    while (( pressed < ${#keys[@]} )); do "$here/screendump.sh" --press "${keys[pressed]}"; pressed=$((pressed + 1)); done
     if grep -q '^TEST passed' "$log"; then exit 0; fi
     if grep -q '^TEST failed' "$log"; then exit 1; fi
 done

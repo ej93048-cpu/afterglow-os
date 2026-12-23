@@ -1,6 +1,6 @@
 // Halflight Dusk: a still sunset, and a full-width taskbar with Start and the apps in the middle.
 //
-//   (music)                 Start  pinned & open apps                 (downloads)  tray  settings  clock
+//   (music)                 Start  pinned & open apps                 (downloads)  tray  settings  clock  bell
 
 var desktopsArray = desktopsForActivity(currentActivity());
 for (var j = 0; j < desktopsArray.length; j++) {
@@ -58,6 +58,12 @@ var tray = (trayInner && desktopById(trayInner)) || trayApplet;
 tray.currentConfigGroup = ["General"];
 tray.writeConfig("hiddenItems", ["org.kde.plasma.networkmanagement", "org.kde.plasma.volume",
                                  "org.kde.plasma.bluetooth", "org.kde.plasma.battery"]);
+// Our own notifications (last on the bar) take the place of KDE's in the tray.
+var kdeNotes = "org.kde.plasma.notifications";
+function list(key) { var v = tray.readConfig(key, ""); return (Array.isArray(v) ? v : String(v).split(",")).filter(function (i) { return i !== ""; }); }
+var known = list("knownItems");
+tray.writeConfig("knownItems", known.indexOf(kdeNotes) < 0 ? known.concat([kdeNotes]) : known);
+tray.writeConfig("extraItems", list("extraItems").filter(function (i) { return i !== kdeNotes; }));
 bar.addWidget("org.afterglow.quicksettings");
 var clock = bar.addWidget("org.kde.plasma.digitalclock");
 clock.currentConfigGroup = ["Appearance"];
@@ -66,3 +72,6 @@ clock.writeConfig("autoFontAndSize", false);
 clock.writeConfig("fontFamily", "Geist");
 clock.writeConfig("fontWeight", 500);
 clock.writeConfig("fontSize", 10);
+var bell = bar.addWidget("org.afterglow.notifications");
+bell.currentConfigGroup = ["Shortcuts"];
+bell.writeConfig("global", "Meta+N");

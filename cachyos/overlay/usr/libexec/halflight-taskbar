@@ -16,6 +16,7 @@ from pathlib import Path
 CONF = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
 DONE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "halflight/taskbar"
 START, TASKS, MUSIC = "org.afterglow.launcher", "org.kde.plasma.icontasks", "org.afterglow.nowplaying"
+BELL, KDE_NOTES = "org.afterglow.notifications", "org.kde.plasma.notifications"
 SPACER, BOTTOM = "org.kde.plasma.panelspacer", "4"
 CLOCK = "org.kde.plasma.digitalclock"
 RIGHT = ["org.afterglow.controllers", "org.afterglow.downloads", "org.afterglow.clips", "org.kde.plasma.kimpanel",
@@ -81,10 +82,12 @@ def convert(layout):
         if layout.get(apps, "launchers", fallback=pins(OLD_PINS)) == pins(OLD_PINS):
             put(layout, apps, launchers=pins(NEW_PINS))
         order = []
-        for plugin in [MUSIC, SPACER, START, TASKS, SPACER, *RIGHT]:
-            if plugin in (SPACER, MUSIC):
+        for plugin in [MUSIC, SPACER, START, TASKS, SPACER, *RIGHT, BELL]:
+            if plugin in (SPACER, MUSIC, BELL):
                 newest += 1
                 put(layout, f"{prefix}{newest}", immutability="1", plugin=plugin)
+                if plugin == BELL:
+                    put(layout, f"{prefix}{newest}][Shortcuts", **{"global": "Meta+N"})
                 order.append(str(newest))
             elif plugin in has:
                 order.append(has[plugin])
@@ -97,12 +100,22 @@ def convert(layout):
     return changed
 
 
+def own_notifications(layout):
+    """KDE's notifications leave the tray, so each one shows once."""
+    for section in layout.sections():
+        if layout.has_option(section, "extraItems"):
+            for key in ("extraItems", "knownItems"):
+                items = [i for i in (layout.get(section, key, fallback="") or "").split(",") if i and i != KDE_NOTES]
+                put(layout, section, **{key: ",".join(items + [KDE_NOTES] * (key == "knownItems"))})
+
+
 def main():
     if DONE.exists():
         return
     layout = read("plasma-org.kde.plasma.desktop-appletsrc")
     changed = convert(layout)
     if changed:
+        own_notifications(layout)
         views, theme = read("plasmashellrc"), read("plasmarc")
         for panel in changed:
             view = f"PlasmaViews][Panel {panel}"

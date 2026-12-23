@@ -15,6 +15,13 @@ start; sleep 6; shot 3-start; start; sleep 2
 dolphin > /dev/null 2>&1 & konsole > /dev/null 2>&1 & sleep 10
 sudo mkdir -p /run/afterglow; sudo touch /run/afterglow/updating; sleep 8; shot 3a-taskbar
 qdbus6 org.kde.kglobalaccel /component/kwin invokeShortcut "Window Maximize"; sleep 3; shot 3b-taskbar-maximized
+# Cards for new notifications, the bell's list, and Do Not Disturb.
+notify-send -a Discord -i discord -u normal -A reply=Reply -A read="Mark as read" Maya "Lobby is up, are you joining?" > /dev/null & sleep 1
+notify-send -a Steam -i steam "Hades II is ready to play" "The download has finished." ; sleep 1
+notify-send -a "Halflight Storage" -u critical "This drive is almost full" "Only 2 GB left on Games."; sleep 2; shot 3c-notifications
+qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'print(panels()[0].widgets("org.afterglow.notifications").length)' > /tmp/bell
+check "one bell, and KDE's notifications are not in the tray" bash -c 'cat /tmp/bell; [ "$(cat /tmp/bell)" = 1 ] && ! grep "^extraItems=.*org.kde.plasma.notifications" ~/.config/plasma-org.kde.plasma.desktop-appletsrc'
+qdbus6 org.kde.kglobalaccel /component/kwin invokeShortcut "Window Minimize"; say "PRESS meta_l-n"; sleep 5; shot 3d-notification-list; say "PRESS meta_l-n"; sleep 2
 sudo rm /run/afterglow/updating; pkill dolphin; pkill konsole; sleep 8
 app 4-updates afterglow-updates
 app 5-storage afterglow-storage
@@ -52,6 +59,7 @@ systemctl --user start plasma-plasmashell; sleep 20; shot 15-taskbar-update
 # Start and the apps have to be in the middle of the screen, not only in the settings.
 check "the old taskbar gets Start and apps in the middle" bash -c 'out=$(qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "var a, b; panels()[0].widgets().forEach(function (w) { if (w.type == \"org.afterglow.launcher\") a = w.geometry; if (w.type == \"org.kde.plasma.icontasks\") b = w.geometry; }); print(Math.round((a.x + b.x + b.width) / 2 - panels()[0].length / 2) + \" \" + Math.round(b.width))"); echo "off the middle by, width of the apps: $out"; read -r off width <<< "$out"; [ "${off#-}" -le 12 ] && [ "$width" -gt 200 ]'
 start; sleep 5; shot 16-start-updated; start
+notify-send -a Steam -i steam "Hades II is ready to play" "The download has finished."; sleep 2; shot 17-notification-updated
 # PCs installed with CachyOS's boot splash get ours with an update.
 printf '[Daemon]\nTheme=cachyos\nUseSimpledrm=1\n' | sudo tee /etc/plymouth/plymouthd.conf > /dev/null
 check "an update changes the boot splash" bash -c 'sudo pacman -S --noconfirm halflight-desktop && [ "$(plymouth-set-default-theme)" = halflight ] && sudo lsinitcpio /boot/initramfs-linux-cachyos.img | grep -q themes/halflight/halflight.script && grep UseSimpledrm=1 /etc/plymouth/plymouthd.conf'

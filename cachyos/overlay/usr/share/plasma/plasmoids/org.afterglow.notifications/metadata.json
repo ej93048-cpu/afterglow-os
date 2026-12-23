@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "Halflight OS" }],
+        "Category": "Tasks",
+        "Description": "Notifications as cards above the taskbar, and a list of earlier ones",
+        "EnabledByDefault": true,
+        "Icon": "notifications",
+        "Id": "org.afterglow.notifications",
+        "License": "GPL-2.0+",
+        "Name": "Halflight Notifications",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
