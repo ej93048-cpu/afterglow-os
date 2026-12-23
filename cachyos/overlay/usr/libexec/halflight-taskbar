@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Turns the plain taskbar of Halflight's first release into the floating islands.
+"""Turns the plain taskbar of Halflight's first release into the centred one.
 
 Runs just before the desktop starts, and does its work once per person. (Plasma has update
 scripts for this, but a taskbar changed by one stays empty until the next start.)
@@ -14,13 +14,12 @@ import sys
 from pathlib import Path
 
 CONF = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
-DONE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "halflight/islands"
-START, TASKS, GAP, MUSIC = ("org.afterglow.launcher", "org.kde.plasma.icontasks", "org.afterglow.islands",
-                            "org.afterglow.nowplaying")
+DONE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "halflight/taskbar"
+START, TASKS, MUSIC = "org.afterglow.launcher", "org.kde.plasma.icontasks", "org.afterglow.nowplaying"
 SPACER, BOTTOM = "org.kde.plasma.panelspacer", "4"
-HAPPENING = ["org.afterglow.controllers", "org.afterglow.downloads", "org.afterglow.clips"]
-STATUS = ["org.kde.plasma.kimpanel", "org.afterglow.quicksettings", "org.kde.plasma.systemtray",
-          "org.kde.plasma.digitalclock"]
+CLOCK = "org.kde.plasma.digitalclock"
+RIGHT = ["org.afterglow.controllers", "org.afterglow.downloads", "org.afterglow.clips", "org.kde.plasma.kimpanel",
+         "org.kde.plasma.systemtray", "org.afterglow.quicksettings", CLOCK]
 OLD_PINS = ("steam", "net.lutris.Lutris", "com.brave.Browser", "org.kde.discover", "org.kde.dolphin",
             "org.kde.konsole", "org.afterglow.Settings")
 NEW_PINS = ("steam", "com.heroicgameslauncher.hgl", "com.brave.Browser", "org.kde.dolphin",
@@ -72,7 +71,7 @@ def convert(layout):
             if s.startswith(prefix) and s[len(prefix):].isdigit():
                 plugin = layout.get(s, "plugin", fallback="")
                 spacers.append(s) if plugin == SPACER else has.setdefault(plugin, s[len(prefix):])
-        if START not in has or TASKS not in has or set(has) - {START, TASKS, *HAPPENING, *STATUS}:
+        if START not in has or TASKS not in has or set(has) - {START, TASKS, *RIGHT}:
             continue
 
         for spacer in spacers:
@@ -82,13 +81,17 @@ def convert(layout):
         if layout.get(apps, "launchers", fallback=pins(OLD_PINS)) == pins(OLD_PINS):
             put(layout, apps, launchers=pins(NEW_PINS))
         order = []
-        for plugin in [START, GAP, TASKS, GAP, MUSIC, *HAPPENING, GAP, *STATUS]:
-            if plugin in (GAP, MUSIC):
+        for plugin in [MUSIC, SPACER, START, TASKS, SPACER, *RIGHT]:
+            if plugin in (SPACER, MUSIC):
                 newest += 1
                 put(layout, f"{prefix}{newest}", immutability="1", plugin=plugin)
                 order.append(str(newest))
             elif plugin in has:
                 order.append(has[plugin])
+        if CLOCK in has:        # the date goes under the time, if it was beside it
+            look = f"{prefix}{has[CLOCK]}][Configuration][Appearance"
+            if layout.get(look, "dateDisplayFormat", fallback="") == "1":
+                put(layout, look, dateDisplayFormat="2")
         put(layout, section + "][General", AppletOrder=";".join(order))
         changed.append(m[1])
     return changed
@@ -103,10 +106,10 @@ def main():
         views, theme = read("plasmashellrc"), read("plasmarc")
         for panel in changed:
             view = f"PlasmaViews][Panel {panel}"
-            put(views, view, alignment="132", floating="1", panelLengthMode="1", panelOpacity="2")
+            put(views, view, floating="0", panelOpacity="2")
             old = views.get(view + "][Defaults", "thickness", fallback="44")
             # Taller than usual means larger text: keep the proportion.
-            size = 2 * round(int(old) * 3 / 2.6 / 2) if old.isdigit() and int(old) > 46 else 54
+            size = 2 * round(int(old) * 48 / 44 / 2) if old.isdigit() and int(old) > 46 else 48
             put(views, view + "][Defaults", thickness=str(size))
         if theme.get("Theme", "name", fallback="default") == "default":
             put(theme, "Theme", name="halflight")

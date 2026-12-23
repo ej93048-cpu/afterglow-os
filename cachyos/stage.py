@@ -81,7 +81,7 @@ WELCOME = "usr/lib/afterglow-welcome/main.qml"
 
 # (file, text it has now, text it gets)
 EDITS = [
-    # Start: a flat mark that opens the menu right above itself.
+    # Start: a flat mark that opens the menu in the middle of the taskbar.
     (LAUNCHER + "main.qml", "readonly property bool pillStyle: !withSearch && (Plasmoid.location === PlasmaCore.Types.TopEdge\n"
      "                                                            || Plasmoid.location === PlasmaCore.Types.BottomEdge)",
      "readonly property bool pillStyle: false"),
@@ -90,7 +90,6 @@ EDITS = [
      ' ? Plasmoid.configuration.icon : "afterglow-mark"'),
     (LAUNCHER + "main.qml", "Math.round(parent.height * 0.08)", "Math.round(parent.height * 0.24)"),
     (LAUNCHER + "main.qml", "            layer.enabled: true\n", "            layer.enabled: false\n"),
-    (LAUNCHER + "main.qml", "if (root.centreAnchor || !Window.window", "if (true || root.centreAnchor || !Window.window"),
     # The menu itself.
     (LAUNCHER + "FullView.qml", '''    function goodbye(action) {
         view.launcher.expanded = false;
@@ -210,11 +209,11 @@ def edit(dest):
             if text.count(old) != 1:
                 sys.exit(f"stage.py: the {name} pill has changed")
             text = text.replace(old, new)
-        if name != "clips":         # on the taskbar, its island is the background
+        if name != "clips":         # on the taskbar, the bar is the background
             old = "color: root.bg\n        border.width: 1\n"
             if text.count(old) != 1:
                 sys.exit(f"stage.py: the {name} pill has changed")
-            # The island is only as tall as the taskbar: no margins, and lines closer together.
+            # It is only as tall as the taskbar: no margins, and lines closer together.
             tight = ("            anchors.topMargin: Kirigami.Units.smallSpacing\n"
                      "            anchors.bottomMargin: Kirigami.Units.smallSpacing\n")
             if text.count(tight) != 1:

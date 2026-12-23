@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- The Halflight logo: one ribbon folded into an H, lit on one side and in shade on the other. -->
+  <defs>
+    <linearGradient id="light" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd59a"/><stop offset="1" stop-color="#e9824a"/></linearGradient>
+    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9ccbe8"/><stop offset="1" stop-color="#3f7ba3"/></linearGradient>
+    <linearGradient id="fold" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#c0603f"/><stop offset=".5" stop-color="#7f6a78"/><stop offset="1" stop-color="#5b97bd"/></linearGradient>
+  </defs>
+  <path d="M90 127 L166 91 V137 L90 173 Z" fill="url(#fold)" data-part="fold"/>
+  <path d="M36 76 Q36 66 43 60 L78 33 Q90 25 90 40 V198 L48 230 Q36 238 36 224 Z" fill="url(#light)" data-part="light"/>
+  <path d="M220 180 Q220 190 213 196 L178 223 Q166 231 166 216 V58 L208 26 Q220 18 220 32 Z" fill="url(#shade)" data-part="shade"/>
+</svg>

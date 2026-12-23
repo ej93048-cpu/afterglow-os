@@ -43,13 +43,18 @@ sleep 8; shot 10-apps-added
 app 11-app-store plasma-discover
 app 12-claude claude-desktop
 start; sleep 6; shot 13-start-later; start
-# People who had the plain taskbar get the islands with an update.
+# People who had the first taskbar get the centred one with an update.
 script() { qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$1"; }
-script 'panels().forEach(function (b) { b.widgets().forEach(function (w) { if (w.type == "org.afterglow.islands" || w.type == "org.afterglow.nowplaying") w.remove(); }); b.addWidget("org.kde.plasma.panelspacer"); b.lengthMode = "fill"; b.floating = false; b.height = 44; });'
+script 'panels().forEach(function (b) { b.widgets().forEach(function (w) { if (w.type == "org.kde.plasma.panelspacer" || w.type == "org.afterglow.nowplaying") w.remove(); }); b.addWidget("org.kde.plasma.panelspacer"); b.height = 44; });'
 sleep 3; shot 14-old-taskbar
-systemctl --user stop plasma-plasmashell; sleep 2; rm ~/.local/state/halflight/islands
-systemctl --user start plasma-plasmashell; sleep 20; shot 15-islands-update
-# The taskbar has to be on the screen, not only in the settings.
-check "the old taskbar becomes islands" bash -c 'out=$(qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "print(panels()[0].length)"); echo "length $out"; [ "$(grep -c "^plugin=org.afterglow.islands" ~/.config/plasma-org.kde.plasma.desktop-appletsrc)" = 3 ] && [ "$out" -gt 500 ] && [ "$out" -lt 1300 ]'
+systemctl --user stop plasma-plasmashell; sleep 2; rm ~/.local/state/halflight/taskbar
+systemctl --user start plasma-plasmashell; sleep 20; shot 15-taskbar-update
+# Start and the apps have to be in the middle of the screen, not only in the settings.
+check "the old taskbar gets Start and apps in the middle" bash -c 'out=$(qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "var a, b; panels()[0].widgets().forEach(function (w) { if (w.type == \"org.afterglow.launcher\") a = w.geometry; if (w.type == \"org.kde.plasma.icontasks\") b = w.geometry; }); print(Math.round((a.x + b.x + b.width) / 2 - panels()[0].length / 2) + \" \" + Math.round(b.width))"); echo "off the middle by, width of the apps: $out"; read -r off width <<< "$out"; [ "${off#-}" -le 12 ] && [ "$width" -gt 200 ]'
+start; sleep 5; shot 16-start-updated; start
+# PCs installed with CachyOS's boot splash get ours with an update.
+printf '[Daemon]\nTheme=cachyos\nUseSimpledrm=1\n' | sudo tee /etc/plymouth/plymouthd.conf > /dev/null
+check "an update changes the boot splash" bash -c 'sudo pacman -S --noconfirm halflight-desktop && [ "$(plymouth-set-default-theme)" = halflight ] && sudo lsinitcpio /boot/initramfs-linux-cachyos.img | grep -q themes/halflight/halflight.script && grep UseSimpledrm=1 /etc/plymouth/plymouthd.conf'
+check "it leaves the start-up image alone when nothing changed" bash -c 'a=$(stat -c %Y /boot/initramfs-linux-cachyos.img); sudo pacman -S --noconfirm halflight-desktop; [ "$a" = "$(stat -c %Y /boot/initramfs-linux-cachyos.img)" ]'
 journalctl --user -b -u plasma-plasmashell --no-pager -o cat | grep -i "afterglow\|halflight\|error" | sort | uniq -c | tail -25 > /dev/ttyS0
 [ $failed = 0 ] && say "TEST passed" || say "TEST failed"

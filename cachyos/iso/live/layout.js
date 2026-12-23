@@ -1,4 +1,4 @@
-// The live USB desktop: our wallpaper and a plain taskbar with the installer on it.
+// The live USB desktop: our wallpaper and a taskbar with the installer on it.
 var desktopsArray = desktopsForActivity(currentActivity());
 for (var j = 0; j < desktopsArray.length; j++) {
     desktopsArray[j].wallpaperPlugin = "org.kde.image";
@@ -8,9 +8,10 @@ for (var j = 0; j < desktopsArray.length; j++) {
 
 var bar = new Panel;
 bar.location = "bottom";
-bar.height = 44;
+bar.height = 48;
 bar.floating = false;
-bar.opacity = "opaque";
+bar.opacity = "translucent";
+bar.addWidget("org.kde.plasma.panelspacer");
 var start = bar.addWidget("org.kde.plasma.kickoff");
 start.currentConfigGroup = ["General"];
 start.writeConfig("icon", "/usr/local/share/halflight/mark.svg");

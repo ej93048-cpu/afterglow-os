@@ -20,6 +20,7 @@ depends=(
     cachyos-gaming-meta goverlay steam lutris gamescope gamemode lib32-gamemode mangohud lib32-mangohud gpu-screen-recorder
 )
 optdepends=(
+    'plymouth: the boot splash'
     'snapper: restore points before each update (needs Btrfs)'
     'limine-snapper-sync: go back to a restore point, also from the boot menu'
     'claude-desktop: Claude for Linux'

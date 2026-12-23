@@ -1,0 +1,9 @@
+[Trigger]
+Operation = Upgrade
+Type = Package
+Target = halflight-desktop
+
+[Action]
+Description = Checking the Halflight boot splash...
+When = PostTransaction
+Exec = /usr/libexec/halflight-splash

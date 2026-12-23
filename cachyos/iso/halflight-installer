@@ -23,7 +23,8 @@ KEEP = {"CachyOS required (hidden)", "CachyOS kernels (hidden)", "CachyOS Packag
         "CachyOS shell configuration", "Base-devel + Common packages", "KDE-Desktop",
         "Printing-Support", "Support for HP Printer/Scanner", "Accessibility Tools", "Plymouth"}
 # Halflight Updates and Halflight Welcome do these jobs, and it has its own theme.
-DROP = {"cachy-update", "cachyos-hello", "cachyos-emerald-kde-theme-git", "cachyos-nord-kde-theme-git"}
+DROP = {"cachy-update", "cachyos-hello", "cachyos-emerald-kde-theme-git", "cachyos-nord-kde-theme-git",
+        "cachyos-plymouth-bootanimation", "cachyos-plymouth-theme"}
 # Claude comes from CachyOS's own packages; the four after it are for Cowork.
 ADD = ["halflight-desktop", "claude-desktop", "qemu-system-x86", "qemu-img", "edk2-ovmf", "virtiofsd"]
 
@@ -124,6 +125,12 @@ def boot_menu():
     replace(script, "term_foreground_bright: cdd6f4", "term_foreground_bright: ffffff")
 
 
+def splash():
+    """The installed PC's boot splash, on every graphics card (CachyOS has two)."""
+    replace(MODULES / "plymouthcfg.conf", "plymouth_theme: cachyos-bootanimation", "plymouth_theme: halflight")
+    replace(MODULES / "plymouthcfg.conf", "plymouth_theme_amdgpu: cachyos", "plymouth_theme_amdgpu: halflight")
+
+
 def branding():
     """The Halflight look lives in /usr/local/share/halflight/branding on the USB stick."""
     parent = next((p.parent for p in (ROOT / "usr/share/calamares/branding/cachyos", CONF / "branding/cachyos")
@@ -141,5 +148,6 @@ packages()
 pages()
 wording()
 boot_menu()
+splash()
 branding()
 print("halflight-installer: ready")

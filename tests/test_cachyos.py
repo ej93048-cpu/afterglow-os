@@ -180,9 +180,9 @@ class Stage(unittest.TestCase):
             self.assertEqual(p.returncode, 2, p.stderr)
 
 
-class Islands(unittest.TestCase):
-    """The plain taskbar of the first release becomes the floating islands, once."""
-    TOOL = ROOT / "cachyos/overlay/usr/libexec/halflight-islands"
+class Taskbar(unittest.TestCase):
+    """The plain taskbar of the first release gets Start and the apps in the middle, once."""
+    TOOL = ROOT / "cachyos/overlay/usr/libexec/halflight-taskbar"
     OLD = ["org.afterglow.launcher", "org.kde.plasma.icontasks", "org.kde.plasma.panelspacer",
            "org.afterglow.controllers", "org.afterglow.downloads", "org.afterglow.clips",
            "org.afterglow.quicksettings", "org.kde.plasma.systemtray", "org.kde.plasma.digitalclock"]
@@ -201,7 +201,7 @@ class Islands(unittest.TestCase):
         for i, plugin in enumerate(plugins, 3):
             text += f"[Containments][2][Applets][{i}]\nimmutability=1\nplugin={plugin}\n\n"
         text += f"[Containments][2][Applets][4][Configuration][General]\nlaunchers={pins}\n\n" if pins else ""
-        text += "[Containments][2][Applets][11][Configuration][Appearance]\nfontFamily=Geist\ndateFormat[$i]=isoDate\n"
+        text += "[Containments][2][Applets][11][Configuration][Appearance]\nfontFamily=Geist\ndateDisplayFormat=1\ndateFormat[$i]=isoDate\n"
         self.file("plasma-org.kde.plasma.desktop-appletsrc").write_text(text)
         self.file("plasmashellrc").write_text("[PlasmaViews][Panel 2]\nfloating=0\npanelOpacity=1\n\n"
                                               "[PlasmaViews][Panel 2][Defaults]\nthickness=44\n")
@@ -212,23 +212,23 @@ class Islands(unittest.TestCase):
         subprocess.run([sys.executable, self.TOOL], env=env, check=True)
         return self.file("plasma-org.kde.plasma.desktop-appletsrc").read_text()
 
-    def test_the_first_taskbar_becomes_islands(self):
+    def test_the_first_taskbar_is_centred(self):
         self.layout(self.OLD)
         text = self.run_tool()
         plugins = dict(re.findall(r"\[Applets\]\[(\d+)\]\n(?:immutability=1\n)?plugin=(\S+)", text))
         order = [plugins[i] for i in re.search(r"^AppletOrder=(.*)$", text, re.M)[1].split(";")]
-        gap = "org.afterglow.islands"
-        self.assertEqual(order, [self.OLD[0], gap, self.OLD[1], gap, "org.afterglow.nowplaying", *self.OLD[3:6], gap, *self.OLD[6:]])
-        self.assertNotIn("panelspacer", text)
+        start, tasks, spacer, *pills, settings, tray, clock = self.OLD
+        self.assertEqual(order, ["org.afterglow.nowplaying", spacer, start, tasks, spacer, *pills, tray, settings, clock])
+        self.assertEqual(text.count("panelspacer"), 2)
+        self.assertIn("dateDisplayFormat=2\n", text)
         self.assertIn("com.discordapp.Discord", text)
         self.assertIn("dateFormat[$i]=isoDate\n", text)
         self.assertIn("MiddleButton;NoModifier=org.kde.paste\n", text)
         views = self.file("plasmashellrc").read_text()
-        self.assertIn("floating=1\n", views)
-        self.assertIn("panelLengthMode=1\n", views)
-        self.assertIn("thickness=54\n", views)
+        self.assertIn("panelOpacity=2\n", views)
+        self.assertIn("thickness=48\n", views)
         self.assertEqual(self.file("plasmarc").read_text().strip(), "[Theme]\nname=halflight")
-        # Removing the gaps later is the person's choice: they don't come back.
+        # Changing the taskbar later is the person's choice: it isn't changed back.
         old = self.layout(self.OLD)
         self.assertEqual(self.run_tool(), old)
 

@@ -1,17 +1,18 @@
 #!/usr/bin/python3
-"""Draws the app buttons on the taskbar (Plasma's widgets/tasks.svg): a blue tile behind the
-app in front, a short line under open ones, amber when one wants attention.
+"""Draws the app buttons on the taskbar (Plasma's widgets/tasks.svg): a light tile and a blue
+line for the app in front, a short grey line under other open ones, amber when one wants attention.
 
     make-taskbuttons.py > ../overlay/usr/share/plasma/desktoptheme/halflight/widgets/tasks.svg
 """
-C, M, R, IN = 20, 12, 11, 5     # corner and middle of the nine pieces, corner radius, room above and below
+C, M, R, IN = 20, 12, 6, 4      # corner and middle of the nine pieces, corner radius, room above and below
 SIZE = 2 * C + M
-BLUE, LINE, AMBER = "#3a6d94", "#7fb2d9", "#e6a95c"
+LINE, GREY, AMBER = "#7fb2d9", "#a0abb7", "#e6a95c"
+LONG = 5                        # how far the line of the app in front reaches past the middle
 # prefix: (tile colour, tile opacity, line colour, line opacity)
 STATES = {
-    "normal": (None, 0, LINE, 1), "normal-hover": ("#ffffff", .09, LINE, 1),
-    "minimized": (None, 0, LINE, .45), "minimized-hover": ("#ffffff", .09, LINE, .45),
-    "focus": (BLUE, 1, None, 0), "focus-hover": ("#45799f", 1, None, 0),
+    "normal": (None, 0, GREY, 1), "normal-hover": ("#ffffff", .09, GREY, 1),
+    "minimized": (None, 0, GREY, .55), "minimized-hover": ("#ffffff", .09, GREY, .55),
+    "focus": ("#ffffff", .11, LINE, 1), "focus-hover": ("#ffffff", .15, LINE, 1),
     "attention": (AMBER, .28, AMBER, 1), "attention-hover": (AMBER, .38, AMBER, 1),
     "hover": ("#ffffff", .09, None, 0),
 }
@@ -19,6 +20,7 @@ ROWS, COLS = ("top", "", "bottom"), ("left", "", "right")
 
 
 def piece(r, c, tile, opacity, line, strength):
+    more = LONG if line in (LINE, AMBER) else 0
     w, h = (C, M, C)[c], (C, M, C)[r]
     out = f'<rect width="{w}" height="{h}" fill="#000" fill-opacity="0"/>'
     if tile:
@@ -30,8 +32,8 @@ def piece(r, c, tile, opacity, line, strength):
             shape = f'<rect y="{IN if r == 0 else 0}" width="{w}" height="{h if r == 1 else h - IN}"'
         out += f'{shape} fill="{tile}" fill-opacity="{opacity}"/>'
     if line and r == 2:
-        y = C - 6
-        shape = {0: f"M{C} {y}v3h-.5a1.5 1.5 0 0 1 0-3Z", 1: f"M0 {y}h{M}v3H0Z", 2: f"M0 {y}v3h.5a1.5 1.5 0 0 0 0-3Z"}[c]
+        y = C - IN - 4
+        shape = {0: f"M{C} {y}v3h-{.5 + more}a1.5 1.5 0 0 1 0-3Z", 1: f"M0 {y}h{M}v3H0Z", 2: f"M0 {y}v3h{.5 + more}a1.5 1.5 0 0 0 0-3Z"}[c]
         out += f'<path d="{shape}" fill="{line}" fill-opacity="{strength}"/>'
     return out
 

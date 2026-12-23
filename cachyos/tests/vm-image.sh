@@ -33,7 +33,7 @@ truncate -s 24G "$out/disk.img"; mkfs.btrfs -q "$out/disk.img"
 mount -o loop "$out/disk.img" /mnt; btrfs subvolume create /mnt/@; umount /mnt
 mount -o loop,subvol=@,compress=zstd:1 "$out/disk.img" /mnt
 mkdir -p /mnt/etc /mnt/srv; cp -r "$repo" /mnt/srv/repo
-printf 'MODULES=(virtio_pci virtio_blk virtio_gpu btrfs)\nHOOKS=(base udev modconf block filesystems)\n' > /tmp/vm.conf
+printf 'MODULES=(virtio_pci virtio_blk virtio_gpu btrfs)\nHOOKS=(base udev plymouth modconf block filesystems)\n' > /tmp/vm.conf
 install -Dm644 /tmp/vm.conf /mnt/etc/mkinitcpio.conf.d/vm.conf
 pacstrap -c /mnt base linux-cachyos sudo snapper mesa vulkan-swrast $packages
 cp /etc/pacman.conf /mnt/etc/pacman.conf; cp /etc/pacman.d/*mirrorlist* /mnt/etc/pacman.d/

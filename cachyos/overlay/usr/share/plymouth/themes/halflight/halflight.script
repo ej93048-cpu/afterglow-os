@@ -1,0 +1,129 @@
+# Halflight's boot splash: the same Dusk hills as the boot menu and the sign-in screen, so
+# nothing jumps between them. The logo's light passes slowly from one side to the other.
+# Pictures come from cachyos/art/make-splash.py.
+
+W = Window.GetWidth();
+H = Window.GetHeight();
+left = Window.GetX();
+top = Window.GetY();
+
+Window.SetBackgroundTopColor(0.094, 0.137, 0.180);
+Window.SetBackgroundBottomColor(0.094, 0.125, 0.157);
+
+# Fill the screen without stretching, like the desktop does.
+wall.image = Image("wallpaper.png");
+scale = W / wall.image.GetWidth();
+if (H / wall.image.GetHeight() > scale) scale = H / wall.image.GetHeight();
+wall.image = wall.image.Scale(Math.Int(wall.image.GetWidth() * scale + 0.99), Math.Int(wall.image.GetHeight() * scale + 0.99));
+wall.sprite = Sprite(wall.image);
+wall.sprite.SetPosition(left + Math.Int((W - wall.image.GetWidth()) / 2), top + Math.Int((H - wall.image.GetHeight()) / 2), -100);
+
+# ---- Logo ----
+size = Math.Int(H * 0.17);
+end = "";
+if (size > 192) end = "-large";
+
+fun piece(name, z)
+{
+    local.p;
+    p.image = Image(name + end + ".png").Scale(size, size);
+    p.sprite = Sprite(p.image);
+    p.sprite.SetPosition(left + Math.Int((W - size) / 2), top + Math.Int(H * 0.40 - size / 2), z);
+    p.sprite.SetOpacity(0);
+    return p;
+}
+logo = piece("logo", 1);
+light = piece("light", 2);
+shade = piece("shade", 2);
+
+tick = 0;
+fun refresh()
+{
+    # 50 times a second; every other one is enough for a glow this slow.
+    global.tick++;
+    if (tick % 2) return;
+    start = Math.Min(1, tick / 40);
+    wave = Math.Sin(tick * 0.035);
+    logo.sprite.SetOpacity(start * 0.42);
+    light.sprite.SetOpacity(start * (0.5 + 0.5 * wave));
+    shade.sprite.SetOpacity(start * (0.5 - 0.5 * wave));
+}
+Plymouth.SetRefreshFunction(refresh);
+
+fun still()
+{
+    logo.sprite.SetOpacity(1);
+}
+Plymouth.SetQuitFunction(still);
+
+# ---- Text ----
+fun centred(sprite, image, y, z)
+{
+    sprite.SetImage(image);
+    sprite.SetPosition(left + Math.Int((W - image.GetWidth()) / 2), top + Math.Int(y), z);
+}
+
+message.sprite = Sprite();
+fun show_message(text)
+{
+    centred(message.sprite, Image.Text(text, 0.90, 0.92, 0.93), H * 0.92, 20);
+    message.sprite.SetOpacity(1);
+}
+fun hide_message(text)
+{
+    message.sprite.SetOpacity(0);
+}
+Plymouth.SetDisplayMessageFunction(show_message);
+Plymouth.SetHideMessageFunction(hide_message);
+
+# ---- The password of an encrypted disk ----
+field.image = Image("field.png");
+field.sprite = Sprite();
+prompt.sprite = Sprite();
+bullet.image = Image("bullet.png");
+bullet.most = 18;
+for (i = 0; i < bullet.most; i++) bullet[i] = Sprite(bullet.image);
+
+fun show_bullets(count)
+{
+    if (count > bullet.most) count = bullet.most;
+    x = left + (W - count * bullet.image.GetWidth()) / 2;
+    y = top + H * 0.71 + (field.image.GetHeight() - bullet.image.GetHeight()) / 2;
+    for (i = 0; i < bullet.most; i++)
+    {
+        bullet[i].SetPosition(Math.Int(x + i * bullet.image.GetWidth()), Math.Int(y), 12);
+        bullet[i].SetOpacity(i < count);
+    }
+}
+show_bullets(0);
+
+fun ask(text)
+{
+    centred(prompt.sprite, Image.Text(text, 0.90, 0.92, 0.93), H * 0.71 - 34, 11);
+    centred(field.sprite, field.image, H * 0.71, 11);
+    prompt.sprite.SetOpacity(1);
+    field.sprite.SetOpacity(1);
+}
+fun ask_password(text, count)
+{
+    ask(text);
+    show_bullets(count);
+}
+question.sprite = Sprite();
+fun ask_question(text, typed)
+{
+    ask(text);
+    question.image = Image.Text(typed, 0.90, 0.92, 0.93);
+    centred(question.sprite, question.image, H * 0.71 + (field.image.GetHeight() - question.image.GetHeight()) / 2, 12);
+    question.sprite.SetOpacity(1);
+}
+fun normal()
+{
+    prompt.sprite.SetOpacity(0);
+    field.sprite.SetOpacity(0);
+    question.sprite.SetOpacity(0);
+    show_bullets(0);
+}
+Plymouth.SetDisplayPasswordFunction(ask_password);
+Plymouth.SetDisplayQuestionFunction(ask_question);
+Plymouth.SetDisplayNormalFunction(normal);

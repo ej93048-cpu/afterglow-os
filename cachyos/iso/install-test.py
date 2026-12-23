@@ -183,8 +183,14 @@ def install(pc):
 
 def first_start(pc):
     pc.qmp("system_reset")
-    time.sleep(6); pc.shot("15-start")
-    time.sleep(75); pc.shot("16-sign-in")
+    # The boot menu, then the splash until the sign-in screen: keep the pictures that differ.
+    for i in range(24):
+        time.sleep(1.5); pc.shot(f"15-start-{i:02}")
+    shots = [OUT / f"15-start-{i:02}.png" for i in range(24)]
+    for before, shot in zip(shots, shots[1:]):
+        if before.read_bytes() == shot.read_bytes():
+            before.unlink()
+    time.sleep(50); pc.shot("16-sign-in")
     pc.type(PASSWORD); pc.keys("ret")
     time.sleep(60); pc.shot("17-first-sign-in")
     if not pc.find("Halflight"):

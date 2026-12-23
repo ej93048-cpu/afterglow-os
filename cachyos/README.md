@@ -1,7 +1,7 @@
 # Halflight OS
 
 The Afterglow desktop on [CachyOS](https://cachyos.org), without the immutable base, and
-with a calmer look called Dusk: a still sunset, a taskbar of floating islands, no glow.
+with a calmer look called Dusk: a still sunset, a taskbar with Start and the apps in the middle, no glow.
 
 ## Install
 

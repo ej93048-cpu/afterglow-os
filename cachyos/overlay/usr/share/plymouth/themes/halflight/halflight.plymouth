@@ -1,0 +1,9 @@
+[Plymouth Theme]
+Name=Halflight
+Description=The Dusk wallpaper with the Halflight logo, its light passing from one side to the other.
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/halflight
+ScriptFile=/usr/share/plymouth/themes/halflight/halflight.script
+Font=Geist 13

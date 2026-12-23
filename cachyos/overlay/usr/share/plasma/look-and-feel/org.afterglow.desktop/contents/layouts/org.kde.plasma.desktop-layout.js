@@ -1,9 +1,6 @@
-// Halflight Dusk: a still sunset, and a taskbar of floating islands in the middle.
+// Halflight Dusk: a still sunset, and a full-width taskbar with Start and the apps in the middle.
 //
-//   ( Start )  ( pinned & open apps )  ( music, downloads, controllers )  ( status  clock )
-//
-// The third one is only there while something is happening. org.afterglow.islands is the gap
-// between two islands.
+//   (music)                 Start  pinned & open apps                 (downloads)  tray  settings  clock
 
 var desktopsArray = desktopsForActivity(currentActivity());
 for (var j = 0; j < desktopsArray.length; j++) {
@@ -15,17 +12,20 @@ for (var j = 0; j < desktopsArray.length; j++) {
 
 var bar = new Panel;
 bar.location = "bottom";
-bar.alignment = "center";
-bar.lengthMode = "fit";
-bar.height = Math.max(54, 2 * Math.ceil(gridUnit * 3 / 2));
-bar.floating = true;
+bar.lengthMode = "fill";
+bar.height = Math.max(48, 2 * Math.ceil(gridUnit * 2.7 / 2));
+bar.floating = false;
 bar.hiding = "none";
 bar.opacity = "translucent";
+
+// Takes no room until music plays.
+bar.addWidget("org.afterglow.nowplaying");
+// The two spacers keep what is between them in the middle of the screen.
+bar.addWidget("org.kde.plasma.panelspacer");
 
 var start = bar.addWidget("org.afterglow.launcher");
 start.currentConfigGroup = ["Shortcuts"];
 start.writeConfig("global", "Alt+F1");
-bar.addWidget("org.afterglow.islands");
 var tasks = bar.addWidget("org.kde.plasma.icontasks");
 tasks.currentConfigGroup = ["General"];
 tasks.writeConfig("launchers", [
@@ -38,21 +38,18 @@ tasks.writeConfig("launchers", [
     "applications:com.protonvpn.www.desktop",
     "applications:org.kde.discover.desktop"
 ]);
-bar.addWidget("org.afterglow.islands");
+bar.addWidget("org.kde.plasma.panelspacer");
 
-// These take no room until music plays, a controller runs low or a game downloads. Clips shows its
+// These take no room until a controller runs low or a game downloads. Clips shows its
 // message at the top of the screen, over the game you just clipped.
-bar.addWidget("org.afterglow.nowplaying");
 bar.addWidget("org.afterglow.controllers");
 bar.addWidget("org.afterglow.downloads");
 bar.addWidget("org.afterglow.clips");
-bar.addWidget("org.afterglow.islands");
 
 if (["ja", "ko", "zh_CN", "zh_TW", "vi", "th", "hi"].indexOf(languageId) != -1) {
     bar.addWidget("org.kde.plasma.kimpanel");
 }
 // Quick Settings shows network and volume, so the tray keeps its own under its arrow.
-bar.addWidget("org.afterglow.quicksettings");
 var trayApplet = bar.addWidget("org.kde.plasma.systemtray");
 // Plasma 6.8+ keeps the tray's settings on the tray widget itself; older Plasma used a
 // separate inner container.
@@ -61,9 +58,10 @@ var tray = (trayInner && desktopById(trayInner)) || trayApplet;
 tray.currentConfigGroup = ["General"];
 tray.writeConfig("hiddenItems", ["org.kde.plasma.networkmanagement", "org.kde.plasma.volume",
                                  "org.kde.plasma.bluetooth", "org.kde.plasma.battery"]);
+bar.addWidget("org.afterglow.quicksettings");
 var clock = bar.addWidget("org.kde.plasma.digitalclock");
 clock.currentConfigGroup = ["Appearance"];
-clock.writeConfig("dateDisplayFormat", 1);   // date beside the time
+clock.writeConfig("dateDisplayFormat", 2);   // date under the time
 clock.writeConfig("autoFontAndSize", false);
 clock.writeConfig("fontFamily", "Geist");
 clock.writeConfig("fontWeight", 500);

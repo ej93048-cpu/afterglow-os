@@ -1,0 +1,22 @@
+#!/usr/bin/bash
+# After an update: put the current Halflight boot splash into the start-up image. Rebuilding
+# that takes a while, so it only happens when the splash has changed. A splash someone picked
+# themselves stays.
+set -euo pipefail
+theme=/usr/share/plymouth/themes/halflight done=/var/lib/halflight/splash
+command -v plymouth-set-default-theme >/dev/null || exit 0
+now="$(plymouth-set-default-theme)"
+case "$now" in
+    halflight|cachyos|cachyos-*) ;;
+    *) exit 0 ;;
+esac
+version="$(cd "$theme" && sha256sum -- * | sha256sum | cut -d' ' -f1)"
+[ "$now" = halflight ] && [ "$(cat "$done" 2>/dev/null)" = "$version" ] && exit 0
+plymouth-set-default-theme halflight
+if ! update-initramfs; then
+    # The old image still starts the PC; keep the setting that goes with it.
+    plymouth-set-default-theme "$now"
+    echo "The boot splash couldn't be changed; the next update tries again." >&2
+    exit 1
+fi
+mkdir -p "${done%/*}"; echo "$version" > "$done"
