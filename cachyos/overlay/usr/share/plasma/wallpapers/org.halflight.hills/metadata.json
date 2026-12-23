@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Authors": [{ "Name": "Halflight OS" }],
+        "Description": "The time setting behind Halflight's hills",
+        "Icon": "preferences-desktop-screensaver",
+        "Id": "org.halflight.hills",
+        "License": "GPL-2.0+",
+        "Name": "Behind the hills"
+    },
+    "X-KDE-ParentApp": "org.kde.plasmashell"
+}

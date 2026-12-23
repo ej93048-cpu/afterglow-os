@@ -5,7 +5,9 @@
 set -euo pipefail
 theme=/usr/share/plymouth/themes/halflight done=/var/lib/halflight/splash
 command -v plymouth-set-default-theme >/dev/null || exit 0
-now="$(plymouth-set-default-theme)"
+# The setting itself: the command leaves out a theme that is set but no longer there.
+now="$(sed -n 's/^ *Theme *= *//p' /etc/plymouth/plymouthd.conf 2>/dev/null | tail -n1)"
+[ -n "$now" ] || now="$(plymouth-set-default-theme)"
 case "$now" in
     halflight|cachyos|cachyos-*) ;;
     *) exit 0 ;;
@@ -15,7 +17,7 @@ version="$(cd "$theme" && sha256sum -- * | sha256sum | cut -d' ' -f1)"
 plymouth-set-default-theme halflight
 if ! update-initramfs; then
     # The old image still starts the PC; keep the setting that goes with it.
-    plymouth-set-default-theme "$now"
+    plymouth-set-default-theme "$now" || true
     echo "The boot splash couldn't be changed; the next update tries again." >&2
     exit 1
 fi

@@ -22,6 +22,9 @@ notify-send -a "Halflight Storage" -u critical "This drive is almost full" "Only
 qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'print(panels()[0].widgets("org.afterglow.notifications").length)' > /tmp/bell
 check "one bell, and KDE's notifications are not in the tray" bash -c 'cat /tmp/bell; [ "$(cat /tmp/bell)" = 1 ] && ! grep "^extraItems=.*org.kde.plasma.notifications" ~/.config/plasma-org.kde.plasma.desktop-appletsrc'
 qdbus6 org.kde.kglobalaccel /component/kwin invokeShortcut "Window Minimize"; say "PRESS meta_l-n"; sleep 5; shot 3d-notification-list; say "PRESS meta_l-n"; sleep 2
+say "PRESS meta_l-c"; sleep 7; shot 3e-control-centre; say "PRESS meta_l-c"; sleep 2
+check "shortcuts for the control centre and the bell" bash -c 'grep -n "Meta+C\|Meta+N" ~/.config/kglobalshortcutsrc; [ "$(grep -c "^activate widget.*=Meta+[CN]," ~/.config/kglobalshortcutsrc)" = 2 ]'
+check "the FPS switch" bash -c '/usr/libexec/halflight-fps on; /usr/libexec/halflight-fps status | grep "\"on\": true" && /usr/libexec/halflight-fps off; ! /usr/libexec/halflight-fps status | grep "\"on\": true"'
 sudo rm /run/afterglow/updating; pkill dolphin; pkill konsole; sleep 8
 app 4-updates afterglow-updates
 app 5-storage afterglow-storage

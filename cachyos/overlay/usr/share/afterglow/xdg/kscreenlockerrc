@@ -1,5 +1,10 @@
 [Greeter]
-WallpaperPlugin=org.kde.image
+WallpaperPlugin=org.halflight.hills
+
+# The wallpaper is the clock.
+[Greeter][LnF][General]
+alwaysShowClock=false
+showMediaControls=true
 
 [Greeter][Wallpaper][org.kde.image][General]
 Image=file:///usr/share/wallpapers/HalflightDusk/
