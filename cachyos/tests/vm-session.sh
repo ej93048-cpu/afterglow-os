@@ -50,10 +50,11 @@ app 9-system-settings systemsettings
 # The lock screen as it is, then with the password box.
 loginctl lock-session; sleep 8; shot 9a-locked; say "PRESS shift"; sleep 4; shot 9b-unlock
 for k in d u s ret; do say "PRESS $k"; done; sleep 8; shot 9c-unlock-wrong; sleep 4
-say "PRESS shift"; sleep 5; say "PRESS shift-tab"; say "PRESS spc"; sleep 6; shot 9d-power-asks; say "PRESS esc"; sleep 12
+sleep 10; say "PRESS shift"; sleep 2; say "PRESS shift-tab"; say "PRESS spc"; sleep 4; shot 9d-power-asks; say "PRESS esc"; sleep 12
 for k in shift d u s k ret; do say "PRESS $k"; done; sleep 12
 check "the right password unlocks" bash -c '[ "$(loginctl show-session "$XDG_SESSION_ID" -p LockedHint --value)" = no ]'
 loginctl unlock-session; sleep 2
+check "the sign-in screen is in Dusk colours" sudo grep -r ColorScheme=HalflightDusk "$(getent passwd plasmalogin | cut -d: -f6)/.config"
 check "the sign-in screen has Halflight's layout" grep -q org.halflight.hills /var/lib/halflight/qml/org/kde/plasma/workspace/loginlockscreen/Footer.qml
 
 check "restore points can be read without being root" snapper --jsonout -c root list
