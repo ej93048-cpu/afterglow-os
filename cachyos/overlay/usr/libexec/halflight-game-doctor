@@ -39,6 +39,7 @@ from pathlib import Path
 HOME = Path.home()
 CONF = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "afterglow/game-doctor.json"
 STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "halflight/game-doctor.json"
+CARD = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "halflight-game-doctor-card"
 PLAYING = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "halflight-playing"
 GAMES = "/usr/libexec/afterglow-recent-games"
 NAME = "Game doctor"
@@ -131,7 +132,9 @@ def with_mapping(text, appid, inside):
         if inside is not None:
             return text[:at[0]] + inside + text[at[1]:]
         head = re.search(r'[ \t]*"%s"\s*\{$' % re.escape(appid), text[:at[0]])
-        return text[:head.start()] + text[at[1] + 1:].lstrip("\n")
+        text = text[:head.start()] + text[at[1] + 1:].lstrip("\n")
+        # A list that is empty now was most likely ours, too.
+        return re.sub(r'\n[ \t]*"CompatToolMapping"\s*\{\s*\}', "", text, count=1)
     if inside is None:
         return text
     entry = f'{tabs}"{appid}"\n{tabs}{{{inside}}}\n'
@@ -409,7 +412,8 @@ def next_fix(note, now, place, protons, today):
     if tool:
         here = {t["id"]: t for t in protons}
         before = ((note.get("good") or {}).get("tool") or {}).get("id")
-        others = [t for t in protons if t["id"] not in (tool["id"], before)]
+        crashed = note.get("crashed_with", {})          # those exact builds; an update gets a new chance
+        others = [t for t in protons if t["id"] not in (tool["id"], before) and crashed.get(t["id"]) != t["version"]]
         if before in here and before != tool["id"]:
             options.append({"id": f"proton:{before}", "tool": before, "name": here[before]["name"], "back": True})
         if (place / f"steamapps/shadercache/{appid}").is_dir():
@@ -549,6 +553,7 @@ def fix(appid):
         return card(f"{note['title']} can wait", "Close the game that is running first, then try again.")
     if not plan:
         return play(appid)
+    close_card()
     waiting = subprocess.Popen(card_command(fixing_text(plan), (
         f"Steam restarts, then {note['title']} opens by itself." if "tool" in plan else f"{note['title']} opens by itself."),
         seconds=20, sub=True), stdout=subprocess.DEVNULL)
@@ -581,9 +586,38 @@ def card_command(title, text, *actions, seconds=30, sub=False):
             *(["-e"] if sub else []), *(f"--action={a}={label}" for a, label in actions), "--", title, escaped]
 
 
+def close_card():
+    """Take away the card that still asks something: only the newest one counts."""
+    try:
+        number = int(CARD.read_text())
+        CARD.unlink()
+    except (OSError, ValueError):
+        return
+    run(["gdbus", "call", "--session", "--dest", "org.freedesktop.Notifications", "--object-path", "/org/freedesktop/Notifications",
+         "--method", "org.freedesktop.Notifications.CloseNotification", str(number)], timeout=5)
+
+
 def card(title, text, *actions, seconds=30):
     """Show it above the taskbar. Returns the button pressed, or ""."""
-    return run(card_command(title, text, *actions, seconds=seconds), timeout=600 if actions else 10)[1].strip()
+    close_card()
+    command = card_command(title, text, *actions, seconds=seconds)
+    if not actions:
+        run(command, timeout=10)
+        return ""
+    # It prints the card's number at once (stdbuf sees to that) and the button when one is pressed.
+    try:
+        with subprocess.Popen(["stdbuf", "-oL", command[0], "-p", *command[1:]], stdout=subprocess.PIPE, text=True) as shown:
+            number = shown.stdout.readline().strip()
+            if number.isdigit():
+                CARD.write_text(number)
+            pressed = shown.stdout.read().strip() if select.select([shown.stdout], [], [], 600)[0] else ""
+            shown.terminate()
+    except OSError:
+        return ""
+    with contextlib.suppress(OSError):
+        if CARD.read_text() == number:
+            CARD.unlink()
+    return pressed
 
 
 def when_quiet_ends(patience=20):
@@ -599,9 +633,9 @@ def details(note):
     lines = [t["why"]]
     if good:
         lines.append(f"Last ran well: {day_text(good['at'])}" + (f", with {good['tool']['name']}" if good.get("tool") else ""))
-    if t.get("detail"):
-        lines.append(f"Found: {t['detail']}")
     lines.append("The fix doesn't touch your saves." if t.get("fix") else "There is no fix I can make for this one.")
+    if t.get("detail"):                                 # last and short: the card has room for five lines
+        lines.append("Found: " + (t["detail"] if len(t["detail"]) <= 40 else t["detail"][:39].rstrip() + "…"))
     return "\n".join(lines)
 
 
@@ -646,6 +680,8 @@ def judge(note, now, place, protons):
             kind = now["kind"] = "start"
     if kind:
         note.pop("quick", None)
+        if now.get("tool") and kind in ("crash", "start", "proton", "gpu"):
+            note.setdefault("crashed_with", {})[now["tool"]["id"]] = now["tool"]["version"]
         failed = None
         if trial:
             failed = note.pop("trial")
@@ -655,13 +691,15 @@ def judge(note, now, place, protons):
         today = len([t for t in note.get("changes", []) if t > now["at"] - 86400])
         plan = next_fix(note, now, place, protons, today)
         if failed:
-            why = f"{fixing_text(failed['fix'])} didn't help, so it's being undone."
+            why = f"{fixing_text(failed['fix'])} didn't help, so it's being undone." + (
+                "" if plan else " I have nothing else to try.")
         stopped = "didn't start" if lasted < SECONDS_TO_START else f"stopped after {lasted_text(lasted)}"
         note["trouble"] = {"at": now["at"], "lasted": lasted, "why": why, "detail": now.get("detail", ""), "fix": plan,
                            "title": f"{note['title']} stopped again" if failed and lasted >= SECONDS_TO_START else f"{note['title']} {stopped}"}
         return "crashed"
     if lasted >= WELL:
         note["good"] = {"at": now["at"], "tool": now.get("tool"), "driver": now.get("driver", "")}
+        note.get("crashed_with", {}).pop((now.get("tool") or {}).get("id"), None)
         note.pop("quick", None)
         note.pop("trouble", None)
         if trial and lasted >= trial["needs"]:
@@ -752,6 +790,7 @@ def main(args):
     elif len(args) == 2 and args[0] == "dismiss":
         with memory() as notes:
             notes.get(args[1], {}).pop("trouble", None)
+        close_card()
     else:
         sys.exit(__doc__)
 
