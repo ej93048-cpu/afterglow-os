@@ -13,7 +13,8 @@ import sys
 from pathlib import Path
 
 # Shared files that make no sense on CachyOS: image updates (rpm-ostree, bootc), settings
-# CachyOS tunes itself, and the glow, animations and rebranded KDE apps Dusk does without.
+# CachyOS tunes itself, and the glow, animations and rebranded KDE apps Dusk does without. Nor is
+# there a separate Steam session: Big Picture, in the control centre, does the same.
 LEFT_OUT = """
 etc/afterglow
 etc/xdg/breezerc
@@ -26,8 +27,11 @@ etc/xdg/plasma-workspace
 etc/xdg/plasmanotifyrc
 etc/xdg/plasmarc
 etc/xdg/systemmonitorrc
+usr/bin/afterglow-gamemode-session
 usr/bin/afterglow-goodbye
+usr/bin/afterglow-session
 usr/bin/ember
+usr/bin/steamos-session-select
 usr/lib/afterglow-goodbye
 usr/lib/bootc
 usr/lib/modules-load.d
@@ -36,10 +40,12 @@ usr/lib/sysctl.d
 usr/lib/systemd/system/afterglow-update-source.service
 usr/lib/systemd/system/afterglow-update-source.timer
 usr/lib/systemd/system/rpm-ostreed-automatic.service.d
+usr/lib/tmpfiles.d/afterglow-session-switch.conf
 usr/libexec/afterglow-first-login
 usr/libexec/afterglow-gamemode-power
 usr/libexec/afterglow-glow-places
 usr/libexec/afterglow-power
+usr/libexec/afterglow-session-switch
 usr/libexec/afterglow-storage-admin
 usr/libexec/afterglow-update-source
 usr/libexec/afterglow-updates-admin
@@ -56,10 +62,12 @@ usr/share/plasma/plasmoids/org.afterglow.welcome
 usr/share/plasma/shells
 usr/share/plasma/wallpapers
 usr/share/plymouth
+usr/share/polkit-1/actions/org.afterglow.session-switch.policy
 usr/share/polkit-1/rules.d/51-afterglow-update-source.rules
 usr/share/polkit-1/rules.d/52-afterglow-power.rules
 usr/share/sddm
 usr/share/wallpapers
+usr/share/wayland-sessions
 """.split()
 
 # Neon violet, magenta and ember become one quiet blue (dark enough for white text).
@@ -141,7 +149,7 @@ EDITS = [
     run(["dbus-update-activation-environment", "--systemd", "MANGOHUD=" + ("1" if on else "0")])''', '''def set_mangohud(on):
     run(["/usr/libexec/halflight-fps", "on" if on else "off"])'''),
     # Halflight's own game mode (overlay/usr/libexec/halflight-game-mode) does the power
-    # profile, for every game. Steam's full-screen session gets another name.
+    # profile, for every game.
     ("etc/gamemode.ini", """
 [custom]
 ; The Performance power profile while a game runs (it shows in Quick Settings), and
@@ -151,10 +159,11 @@ end=/usr/libexec/afterglow-gamemode-power end
 """, """
 ; Fast while a game runs is Halflight's game mode (/usr/libexec/halflight-game-mode).
 """),
-    ("usr/share/wayland-sessions/steam-gamemode.desktop", "Name=Afterglow Game Mode", "Name=Afterglow Console Mode"),
-    ("usr/share/polkit-1/actions/org.afterglow.session-switch.policy", "between the desktop and Game Mode<", "between the desktop and Console mode<"),
     ("usr/lib/lumen/catalog.py", "Launchers, Game Mode and the performance overlay", "Launchers, game mode and the performance overlay"),
-    ("usr/lib/lumen/core.py", "def switch_to_game_mode():", '''def game_mode_enabled():
+    ("usr/lib/lumen/core.py", '''def switch_to_game_mode():
+    """Sign out and straight back in to Afterglow Game Mode (afterglow-session)."""
+    subprocess.Popen(["afterglow-session", "gamemode"], start_new_session=True)
+''', '''def game_mode_enabled():
     try:
         return json.loads(run(["/usr/libexec/halflight-game-mode", "status"])[1])["on"]
     except (ValueError, KeyError):
@@ -174,9 +183,11 @@ def game_doctor_enabled():
 
 def set_game_doctor(on):
     run(["/usr/libexec/halflight-game-doctor", "on" if on else "off"])
+'''),
+    ("usr/lib/lumen/app.py", '''    @pyqtSlot()
+    def switchToGameMode(self): core.switch_to_game_mode()
 
-
-def switch_to_game_mode():'''),
+''', ""),
     ("usr/lib/lumen/app.py", "        self._mangohud = core.mangohud_enabled()\n        self._games,",
      "        self._mangohud = core.mangohud_enabled()\n        self._game_mode = core.game_mode_enabled()\n        self._game_doctor = core.game_doctor_enabled()\n        self._games,"),
     ("usr/lib/lumen/app.py", '''    @pyqtProperty(bool, notify=changed)
