@@ -11,7 +11,7 @@ qemu-system-x86_64 -enable-kvm -cpu host -m 8G -smp 4 -vga none -device virtio-v
 pid=$!
 finish() {
     kill $pid 2>/dev/null || true
-    tail -n 150 "$log" | tr -d '\r'
+    tail -n 400 "$log" | tr -d '\r'
     "$here/show-pictures.sh" "$out"
 }
 trap finish EXIT
