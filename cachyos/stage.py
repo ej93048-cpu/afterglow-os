@@ -140,7 +140,6 @@ EDITS = [
          "MANGOHUD=1" if on else "MANGOHUD"])
     run(["dbus-update-activation-environment", "--systemd", "MANGOHUD=" + ("1" if on else "0")])''', '''def set_mangohud(on):
     run(["/usr/libexec/halflight-fps", "on" if on else "off"])'''),
-    ("usr/lib/lumen/qml/GamesPage.qml", '"Quick Settings has the same', '"The control centre has the same'),
     # Halflight's own game mode (overlay/usr/libexec/halflight-game-mode) does the power
     # profile, for every game. Steam's full-screen session gets another name.
     ("etc/gamemode.ini", """
@@ -230,12 +229,17 @@ def switch_to_game_mode():'''),
                 Accessible.name: "Game doctor"
             }
         }
-
-        Kirigami.Heading { text: "Console mode"; level: 4; Layout.topMargin: Kirigami.Units.largeSpacing }
 '''),
-    (GAMES, "Afterglow Game Mode runs Steam's", "Console mode runs Steam's"),
-    (GAMES, "The control centre has the same Game Mode button.", "the control centre has the same button."),
-    (GAMES, "Switch to Game Mode", "Switch to Console mode"),
+    # Steam's own Big Picture, in the control centre, does the same without signing out.
+    (GAMES, '''        SettingRow {
+            title: "Play like a console"
+            description: "Afterglow Game Mode runs Steam's Big Picture full screen, made for a controller, "
+                       + "like a Steam Deck. Switching signs you out (open apps close) and straight into it; "
+                       + "Quick Settings has the same Game Mode button. To come back, choose Switch to "
+                       + "Desktop in Steam's power menu."
+            QQC2.Button { text: "Switch to Game Mode"; icon.name: "input-gaming"; onClicked: backend.switchToGameMode() }
+        }
+''', ""),
     (GAMES, '''"While a game runs, Afterglow gives it priority over everything else and switches to "
                        + "the Performance power profile (GameMode). Lutris and Heroic games get this by "
                        + "themselves. For a Steam game,''', '''"Puts a game ahead of everything else for the processor and the disk. Lutris and "

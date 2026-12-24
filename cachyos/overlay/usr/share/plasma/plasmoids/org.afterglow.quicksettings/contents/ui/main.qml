@@ -474,26 +474,11 @@ PlasmoidItem {
                             onToggled: exec.connectSource(root.fps + (on ? " off" : " on"))
                         }
                         Tile {
+                            Layout.columnSpan: 2
                             icon: "view-fullscreen"
                             title: i18n("Big Picture")
                             subtitle: i18n("Steam, full screen")
                             onToggled: { exec.connectSource("steam steam://open/bigpicture"); root.expanded = false; }
-                        }
-                        // Signs out and into Steam's own full-screen session, so it asks for a second click.
-                        Tile {
-                            id: consoleMode
-                            property bool confirming: false
-                            icon: "video-television"
-                            title: confirming ? i18n("Click again") : i18n("Console mode")
-                            subtitle: confirming ? i18n("Open apps will close") : i18n("Steam only")
-                            on: confirming
-                            onToggled: {
-                                if (!confirming) { confirming = true; confirmTimer.restart(); return; }
-                                confirming = false;
-                                root.expanded = false;
-                                exec.connectSource("afterglow-session gamemode");
-                            }
-                            Timer { id: confirmTimer; interval: 4000; onTriggered: consoleMode.confirming = false }
                         }
                     }
 
