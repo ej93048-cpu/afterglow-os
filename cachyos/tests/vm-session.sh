@@ -135,7 +135,7 @@ waiting='{"available": true, "restart": true, "summary": "Restart to finish upda
 echo "$waiting" > $state; sleep 65; shot 4a-update-waiting
 touch -d yesterday $state; systemctl --user restart plasma-plasmashell; sleep 20
 check "a restart clears the updates icon" bash -c "! ls $state"
-say "CLICK 1257 880"; sleep 4; shot 4b-no-updates; say "PRESS esc"; sleep 2
+say "CLICK 1257 880"; sleep 12; shot 4b-no-updates; say "PRESS esc"; sleep 2
 echo "$waiting" > $state; mkdir -p ~/.config/afterglow; afterglow-updates --check > /tmp/background 2>&1 & sleep 60
 check "an old result is checked again" bash -c "cat $state /tmp/background; ! grep '\"time\": 1}' $state"
 systemctl --user start afterglow-updates-check.timer

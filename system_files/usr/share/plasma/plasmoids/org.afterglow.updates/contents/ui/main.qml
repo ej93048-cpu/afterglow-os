@@ -58,17 +58,21 @@ PlasmoidItem {
         hoverEnabled: true
         onClicked: root.openUpdates()
         Kirigami.Icon {
-            anchors.fill: parent
+            id: picture
+            // On a tall taskbar the icon stays square, and the dot stays on its corner.
+            anchors.centerIn: parent
+            width: Math.min(parent.width, parent.height)
+            height: width
             source: "afterglow-updates"
             active: parent.containsMouse
         }
         // Violet "something's waiting" dot (magenta when a restart is needed)
         Rectangle {
-            width: Math.max(6, parent.width * 0.34)
+            width: Math.max(6, picture.width * 0.34)
             height: width
             radius: width / 2
-            anchors.right: parent.right
-            anchors.top: parent.top
+            anchors.right: picture.right
+            anchors.top: picture.top
             color: root.info.restart ? "#d946ef" : "#8b5cf6"
             border.width: 1.5
             border.color: Kirigami.Theme.backgroundColor
