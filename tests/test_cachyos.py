@@ -447,6 +447,7 @@ class GameDoctor(unittest.TestCase):
         self.assertEqual(self.gd.tools(self.root, "/nonexistent"), [{"id": "GE-Proton11-1", "name": "GE 11", "version": "GE-Proton11-1"}])
         self.assertEqual(self.gd.tool_of(["reaper", "--", str(ge / "proton"), "waitforexitandrun", "x.exe"])["name"], "GE 11")
         self.assertIsNone(self.gd.tool_of(["reaper", "--", "/games/hl2.sh"]))
+        self.assertEqual(self.gd.plain_name("proton-cachyos-11.0-20261204 (steam linux runtime)"), "Proton CachyOS 11")
 
     def test_quitting_is_not_a_crash(self):
         self.assertEqual(self.ran(3000), "")
@@ -512,8 +513,11 @@ class GameDoctor(unittest.TestCase):
         gd.CARD.write_text("5")
         with mock.patch.dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}"):
             self.assertEqual(gd.card("Title", "Text", ("fix", "Fix")), "fix")
-        self.assertTrue((bin_ / "closed").read_text().strip().endswith("CloseNotification 5"))
-        self.assertFalse(gd.CARD.exists())
+            self.assertTrue((bin_ / "closed").read_text().strip().endswith("CloseNotification 5"))
+            self.assertFalse(gd.CARD.exists())
+            (bin_ / "notify-send").write_text("#!/bin/sh\necho 8\n")
+            self.assertEqual(gd.card("Going back", "Text", sub=True), "")
+            self.assertEqual(gd.CARD.read_text(), "8")              # so the next card takes it away
 
     def test_while_steam_runs_undoing_waits(self):
         with mock.patch.object(self.gd, "steam_pid", return_value=1):

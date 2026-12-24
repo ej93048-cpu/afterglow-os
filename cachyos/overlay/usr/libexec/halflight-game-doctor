@@ -203,6 +203,14 @@ def installed(root, appid):
 
 
 # ---------------------------------------------------------------- Proton versions
+def plain_name(name):
+    """ "proton-cachyos-11.0-20261204 (steam linux runtime)" is Proton CachyOS 11."""
+    cachy = re.match(r"proton-cachyos-(\d+)\.(\d+)\S*(.*)", name)
+    if not cachy:
+        return name
+    return f"Proton CachyOS {cachy[1]}" + ("" if cachy[2] == "0" else f".{cachy[2]}") + cachy[3].replace(" (steam linux runtime)", "")
+
+
 def tool_at(folder):
     """A Proton as {"id": Steam's name for it, "name": ours, "version": exact build}."""
     folder = Path(folder)
@@ -215,7 +223,7 @@ def tool_at(folder):
         at = blocks(text, "compatibilitytools", "compat_tools")
         ident = TOKEN.search(re.sub(r"//[^\n]*", "", text[at[0]:at[1]]))[1]
         shown = re.search(r'"display_name"\s+"([^"]*)"', text)
-        return {"id": ident, "name": shown[1] if shown else ident, "version": version}
+        return {"id": ident, "name": plain_name(shown[1] if shown else ident), "version": version}
     except (OSError, TypeError):
         pass
     number = re.match(r"Proton (\d+)\.(\d+)", folder.name)
@@ -553,10 +561,9 @@ def fix(appid):
         return card(f"{note['title']} can wait", "Close the game that is running first, then try again.")
     if not plan:
         return play(appid)
-    close_card()
-    waiting = subprocess.Popen(card_command(fixing_text(plan), (
+    card(fixing_text(plan), (
         f"Steam restarts, then {note['title']} opens by itself." if "tool" in plan else f"{note['title']} opens by itself."),
-        seconds=20, sub=True), stdout=subprocess.DEVNULL)
+        seconds=20, sub=True)
     try:
         if ("tool" in plan or note.get("undo")) and steam_pid():
             run(["steam", "-shutdown"], timeout=20)
@@ -574,8 +581,6 @@ def fix(appid):
     except (OSError, ValueError, KeyError) as e:
         print(e, file=sys.stderr)
         return card("That fix didn't work", f"Nothing was changed. {e}")
-    finally:
-        waiting.poll()
     play(appid)
 
 
@@ -587,7 +592,7 @@ def card_command(title, text, *actions, seconds=30, sub=False):
 
 
 def close_card():
-    """Take away the card that still asks something: only the newest one counts."""
+    """Take away the last card: only the newest one counts."""
     try:
         number = int(CARD.read_text())
         CARD.unlink()
@@ -597,12 +602,14 @@ def close_card():
          "--method", "org.freedesktop.Notifications.CloseNotification", str(number)], timeout=5)
 
 
-def card(title, text, *actions, seconds=30):
+def card(title, text, *actions, seconds=30, sub=False):
     """Show it above the taskbar. Returns the button pressed, or ""."""
     close_card()
-    command = card_command(title, text, *actions, seconds=seconds)
+    command = card_command(title, text, *actions, seconds=seconds, sub=sub)
     if not actions:
-        run(command, timeout=10)
+        number = run([command[0], "-p", *command[1:]], timeout=10)[1].strip()
+        if number.isdigit():
+            CARD.write_text(number)
         return ""
     # It prints the card's number at once (stdbuf sees to that) and the button when one is pressed.
     try:
