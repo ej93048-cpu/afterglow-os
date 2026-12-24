@@ -1,0 +1,760 @@
+#!/usr/bin/python3 -I
+"""Game doctor: when a Steam game crashes or won't start, say why and offer one fix.
+
+    halflight-game-doctor watch APPID PID [STARTED [OFFSET]]
+                                    follow one run of a game (halflight-game-mode starts this);
+                                    OFFSET is how long Steam's output file was before it started
+    halflight-game-doctor status    JSON: {"on": switched on, "trouble": [games with a fix or a reason]}
+    halflight-game-doctor fix APPID      apply the fix on offer and start the game
+    halflight-game-doctor why APPID      show the details again
+    halflight-game-doctor dismiss APPID  stop showing it
+    halflight-game-doctor settle    finish undoing changes, once Steam is closed
+    halflight-game-doctor on|off
+
+How it tells a crash from quitting: a game's exit code says nothing (Steam reports 0 for both),
+so it looks for traces a crash leaves behind: a core dump, a crash file the game wrote, Wine's
+or Proton's own error, a graphics card reset or the kernel ending it for lack of memory. A game
+that is gone within seconds, twice in a row, counts as not starting. Without any of these it
+stays quiet.
+
+Every fix can be undone. When a game crashes again after one, that fix is undone and never
+offered again. Steam only reads its Proton choices when it starts and writes them when it
+closes, so those are changed while it is closed.
+"""
+import contextlib
+import fcntl
+import importlib.machinery
+import importlib.util
+import json
+import os
+import re
+import select
+import shutil
+import subprocess
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+HOME = Path.home()
+CONF = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "afterglow/game-doctor.json"
+STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "halflight/game-doctor.json"
+PLAYING = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "halflight-playing"
+GAMES = "/usr/libexec/afterglow-recent-games"
+NAME = "Game doctor"
+SECONDS_TO_START = 20           # gone sooner than this: it didn't start
+TWICE_WITHIN = 15 * 60
+WELL = 5 * 60                   # a run this long without a crash is a good one
+KEEP_AFTER = 10 * 60            # and this long, a fix has worked
+FORGET_AFTER = 14 * 86400
+PROTON_CHANGES = 3              # a day: Denuvo locks a game after more than five
+FULL = 500 * 1024 ** 2
+
+
+# ---------------------------------------------------------------- what it remembers
+@contextlib.contextmanager
+def memory():
+    """All games' notes, saved when the block ends. One program at a time."""
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    with open(STATE.with_suffix(".lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        notes = remembered()
+        yield notes
+        new = STATE.with_suffix(".new")
+        new.write_text(json.dumps(notes, indent=1) + "\n")
+        os.replace(new, STATE)
+
+
+def remembered():
+    try:
+        notes = json.loads(STATE.read_text())
+        return notes if isinstance(notes, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def switched_on():
+    try:
+        return json.loads(CONF.read_text()).get("on") is not False
+    except (OSError, ValueError, AttributeError):
+        return True
+
+
+def run(command, timeout=30):
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=timeout)
+        return done.returncode, done.stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return 1, ""
+
+
+# ---------------------------------------------------------------- Steam's files
+TOKEN = re.compile(r'"((?:[^"\\]|\\.)*)"|([{}])|//[^\n]*')
+
+
+def blocks(text, *path):
+    """Where the inside of a block is in one of Steam's text files, or None."""
+    want, depth, matched, key, start = [p.lower() for p in path], 0, 0, None, None
+    for t in TOKEN.finditer(text):
+        if t[2] == "{":
+            if depth == matched and matched < len(want) and key is not None and key.lower() == want[matched]:
+                matched += 1
+                if matched == len(want):
+                    start = t.end()
+            depth += 1
+            key = None
+        elif t[2] == "}":
+            depth -= 1
+            if start is not None and depth < len(want):
+                return start, t.start()
+            matched = min(matched, depth)
+            key = None
+        elif t[1] is not None:
+            key = t[1] if key is None else None         # a name, then its value
+    return None
+
+
+STEAM = ("InstallConfigStore", "Software", "Valve", "Steam")
+
+
+def mapping(text, appid):
+    """The Proton chosen for one game in config.vdf: its block's inside, or None."""
+    at = blocks(text, *STEAM, "CompatToolMapping", appid)
+    return text[at[0]:at[1]] if at else None
+
+
+def with_mapping(text, appid, inside):
+    """config.vdf with that choice changed, or taken out (None)."""
+    tabs = "\t" * 5
+    at = blocks(text, *STEAM, "CompatToolMapping", appid)
+    if at:
+        if inside is not None:
+            return text[:at[0]] + inside + text[at[1]:]
+        head = re.search(r'[ \t]*"%s"\s*\{$' % re.escape(appid), text[:at[0]])
+        return text[:head.start()] + text[at[1] + 1:].lstrip("\n")
+    if inside is None:
+        return text
+    entry = f'{tabs}"{appid}"\n{tabs}{{{inside}}}\n'
+    at = blocks(text, *STEAM, "CompatToolMapping")
+    if not at:
+        steam = blocks(text, *STEAM)
+        if not steam:
+            raise ValueError("Steam's settings file looks different from what I know")
+        entry = f'\n{tabs[1:]}"CompatToolMapping"\n{tabs[1:]}{{\n{entry}{tabs[1:]}}}'
+        return text[:steam[0]] + entry + text[steam[0]:]
+    return text[:at[0]] + "\n" + entry.rstrip("\n") + text[at[0]:]
+
+
+def choice(tool):
+    tabs = "\t" * 6
+    return f'\n{tabs}"name"\t\t"{tool}"\n{tabs}"config"\t\t""\n{tabs}"priority"\t\t"250"\n' + "\t" * 5
+
+
+def set_mapping(root, appid, inside):
+    """Change config.vdf. Only while Steam is closed. Returns what was there."""
+    path = Path(root) / "config/config.vdf"
+    text = path.read_text(errors="surrogateescape")
+    before = mapping(text, appid)
+    new = with_mapping(text, appid, inside)
+    if mapping(new, appid) != inside:
+        raise ValueError("Steam's settings file looks different from what I know")
+    if new != text:
+        temp = path.with_name("config.vdf.halflight")
+        temp.write_text(new, errors="surrogateescape")
+        shutil.copymode(path, temp)
+        os.replace(temp, path)
+    return before
+
+
+def library(path=GAMES):
+    loader = importlib.machinery.SourceFileLoader("recent_games", path)
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader("recent_games", loader))
+    sys.dont_write_bytecode = True
+    loader.exec_module(module)
+    return module
+
+
+def folders(root):
+    """Steam's library folders."""
+    found = [Path(root)]
+    try:
+        text = (Path(root) / "steamapps/libraryfolders.vdf").read_text(errors="ignore")
+        found += [Path(p) for p in re.findall(r'"path"\s+"([^"]*)"', text)]
+    except OSError:
+        pass
+    return list(dict.fromkeys(p for p in found if (p / "steamapps").is_dir()))
+
+
+def installed(root, appid):
+    """(title, library folder, game folder) of a game, or None."""
+    for place in folders(root):
+        try:
+            text = (place / f"steamapps/appmanifest_{appid}.acf").read_text(errors="ignore")
+        except OSError:
+            continue
+        name = re.search(r'"name"\s+"([^"]*)"', text)
+        folder = re.search(r'"installdir"\s+"([^"]*)"', text)
+        if name:
+            return name[1], place, place / "steamapps/common" / folder[1] if folder else None
+    return None
+
+
+# ---------------------------------------------------------------- Proton versions
+def tool_at(folder):
+    """A Proton as {"id": Steam's name for it, "name": ours, "version": exact build}."""
+    folder = Path(folder)
+    try:
+        version = (folder / "version").read_text(errors="ignore").split()[-1]
+    except (OSError, IndexError):
+        version = ""
+    try:
+        text = (folder / "compatibilitytool.vdf").read_text(errors="ignore")
+        at = blocks(text, "compatibilitytools", "compat_tools")
+        ident = TOKEN.search(re.sub(r"//[^\n]*", "", text[at[0]:at[1]]))[1]
+        shown = re.search(r'"display_name"\s+"([^"]*)"', text)
+        return {"id": ident, "name": shown[1] if shown else ident, "version": version}
+    except (OSError, TypeError):
+        pass
+    number = re.match(r"Proton (\d+)\.(\d+)", folder.name)
+    if number:
+        major, minor = number.groups()
+        short = major if int(major) >= 7 or minor == "0" else major + minor
+        return {"id": f"proton_{short}", "name": f"Proton {major}" + ("" if minor == "0" else f".{minor}"), "version": version}
+    for word in ("Experimental", "Hotfix"):
+        if folder.name in (f"Proton - {word}", f"Proton {word}"):
+            return {"id": f"proton_{word.lower()}", "name": f"Proton {word}", "version": version}
+    return None
+
+
+def tools(root, system="/usr/share/steam/compatibilitytools.d"):
+    """The Protons on this PC, best guess first: Experimental, newest numbered, then others."""
+    places = [p for f in folders(root) for p in (f / "steamapps/common").glob("Proton*")]
+    for extra in (Path(root) / "compatibilitytools.d", Path(system)):
+        if extra.is_dir():
+            places += sorted(extra.iterdir(), reverse=True)
+    found = [t for t in (tool_at(p) for p in places if (p / "proton").is_file()) if t]
+
+    def rank(t):
+        number = re.fullmatch(r"proton_(\d+)", t["id"])
+        return (0, 0) if t["id"] == "proton_experimental" else (1, -int(number[1])) if number and int(number[1]) < 50 \
+            else (2, 0) if not number and t["id"] != "proton_hotfix" else (3, 0)
+    return sorted(found, key=rank)
+
+
+def tool_of(args):
+    """The Proton in a game's command line; None for one made for Linux."""
+    for arg in args:
+        if arg.endswith("/proton"):
+            return tool_at(arg.rpartition("/")[0]) or {"id": "", "name": "Proton", "version": ""}
+    return None
+
+
+def graphics_driver():
+    return " ".join(sorted(run(["pacman", "-Q", "nvidia-utils", "mesa"])[1].split("\n"))).strip()
+
+
+# ---------------------------------------------------------------- what a crash leaves behind
+OUTPUT = [      # (kind, what Steam's output says); only the end of it is looked at
+    ("owner", r"is not owned by you"),
+    ("library", r"error while loading shared libraries: (\S+?):"),
+    ("gpu", r"VK_ERROR_DEVICE_LOST|DXGI_ERROR_DEVICE_(?:REMOVED|HUNG|RESET)"),
+    ("proton", r'File "[^"\n]*/proton", line \d+, in <module>'),
+    ("crash", r"wine: Unhandled [^\n]*|Unhandled exception: [^\n]*|(?:Segmentation fault|Aborted|Illegal instruction) +\(core dumped\)"),
+]
+KERNEL = [
+    ("memory", r"Out of memory: Killed process|oom-kill:"),
+    ("gpu", r"NVRM: Xid[^\n]*|amdgpu[^\n]*(?:ring \S+ timeout|GPU reset)|i915[^\n]*GPU HANG"),
+]
+
+
+def from_output(root, offset):
+    if offset is None:
+        return None
+    try:
+        with open(Path(root) / "logs/console-linux.txt", "rb") as f:
+            size = f.seek(0, os.SEEK_END)
+            f.seek(max(offset if offset <= size else 0, size - 256 * 1024))
+            text = "\n".join(f.read().decode(errors="replace").split("\n")[-200:])
+    except OSError:
+        return None
+    for kind, pattern in OUTPUT:
+        found = re.search(pattern, text)
+        if found:
+            return kind, (found[1] if found.re.groups else found[0]).strip()[:160]
+    return None
+
+
+def from_kernel(ended, text=None):
+    if text is None:
+        text = run(["journalctl", "-k", "-o", "cat", "--no-pager", "--since", f"@{int(ended) - 90}"])[1]
+    for kind, pattern in KERNEL:
+        found = re.search(pattern, text)
+        if found:
+            return kind, found[0].strip()[:160]
+    return None
+
+
+def from_core_dumps(started, listed=None):
+    if listed is None:
+        listed = run(["coredumpctl", "list", "--json=short", "--no-pager", "--since", f"@{int(started)}"])[1]
+    try:
+        dumps = json.loads(listed or "[]")
+    except ValueError:
+        return None
+    for d in dumps if isinstance(dumps, list) else []:
+        exe = str(d.get("exe") or "")
+        if d.get("uid") == os.getuid() and ("/steamapps/common/" in exe or re.search(r"/compatibilitytools\.d/|/wine[^/]*$", exe)):
+            return "crash", f"{Path(exe).name} stopped with a core dump"
+    return None
+
+
+def from_crash_files(place, appid, started):
+    """Unreal, Unity and Windows itself leave a .dmp file. Nothing else is trusted: some games
+    fill folders called Crashes every time they start."""
+    users = place / f"steamapps/compatdata/{appid}/pfx/drive_c/users"
+    for folder, names, files in os.walk(users):
+        if folder[len(str(users)):].count("/") >= 9:
+            names.clear()
+        for name in files:
+            if name.lower().endswith((".dmp", ".mdmp")):
+                try:
+                    info = os.stat(os.path.join(folder, name))
+                except OSError:
+                    continue
+                if info.st_mtime >= started and info.st_size:
+                    return "crash", f"it wrote {name}"
+    return None
+
+
+def traces(root, place, appid, started, ended, offset, quits_badly=False):
+    """(kind, detail) if the game crashed, else None."""
+    strong = from_kernel(ended) or from_output(root, offset)
+    if strong and strong[0] != "crash":
+        return strong
+    if quits_badly and ended - started > 60:
+        return None
+    return from_core_dumps(started) or from_crash_files(place, appid, started) or strong
+
+
+def anti_cheat(folder):
+    names = {"easyanticheat": "Easy Anti-Cheat", "easyanticheat_eos": "Easy Anti-Cheat", "battleye": "BattlEye"}
+    if folder:
+        for depth in ("*", "*/*", "*/*/*"):
+            for path in folder.glob(depth):
+                if path.name.lower() in names and path.is_dir():
+                    return names[path.name.lower()]
+    return ""
+
+
+# ---------------------------------------------------------------- the reason and the fix
+def lasted_text(seconds):
+    if seconds < 90:
+        return f"{max(1, round(seconds))} second" + ("" if round(seconds) <= 1 else "s")
+    if seconds < 5400:
+        return f"{round(seconds / 60)} minutes"
+    return f"{round(seconds / 3600)} hour" + ("" if round(seconds / 3600) == 1 else "s")
+
+
+def day_text(stamp):
+    then, now = datetime.fromtimestamp(stamp), datetime.now()
+    days = (now.date() - then.date()).days
+    return "today" if days <= 0 else "yesterday" if days == 1 else then.strftime("on %A") if days < 7 else f"on {then.day} {then.strftime('%B')}"
+
+
+def blocked(note, now):
+    """Anti-cheat that never let the game run here, as far as anyone can tell."""
+    return now.get("anti_cheat") and not note.get("good") and now["lasted"] < 120
+
+
+def explain(note, now):
+    """Why, in one or two sentences, for a crash `now`: kind, detail, tool, driver, ..."""
+    good, kind, detail, tool = note.get("good") or {}, now["kind"], now.get("detail", ""), now.get("tool")
+    if now.get("full"):
+        return "The drive it's on is full. Games often stop when they can't save."
+    if kind == "memory":
+        return "The PC ran out of memory. Closing the browser and other apps first should help."
+    if kind == "owner":
+        return "Its files belong to another account on this PC, so Steam can't run it from this one."
+    if kind == "library":
+        return f"It needs {detail}, which isn't on this PC."
+    before = good.get("tool")
+    if tool and before and tool["id"] != before["id"]:
+        return f"It last ran well with {before['name']}. Now it runs with {tool['name']}."
+    if tool and before and tool["version"] != before["version"]:
+        return f"{tool['name']} was updated since it last ran well."
+    if kind == "gpu":
+        return "The graphics driver stopped responding" + (
+            ", and it was updated since the game last ran well." if good and good.get("driver") != now.get("driver") else ".")
+    if kind == "proton":
+        return "Proton, which runs Windows games on Linux, stopped with an error of its own."
+    if blocked(note, now):
+        return f"It uses {now['anti_cheat']}, which may not allow Linux. Only the game's makers can change that."
+    if good and good.get("driver") != now.get("driver"):
+        return "The graphics driver was updated since it last ran well."
+    if kind == "start":
+        return "It closed before it opened, twice in a row."
+    return "The game crashed by itself." + (
+        " Proton and the graphics driver are the same as when it last ran well." if tool and good else "")
+
+
+def next_fix(note, now, place, protons, today):
+    """The next thing worth trying, or None."""
+    appid, tool, tried = now["appid"], now.get("tool"), note.get("failed", [])
+    if now.get("full") or now["kind"] in ("memory", "owner", "library"):
+        return None
+    if blocked(note, now):
+        return None
+    options = []
+    # A game made for Linux is never moved to Proton: that can get people banned (Counter-Strike 2).
+    if tool:
+        here = {t["id"]: t for t in protons}
+        before = ((note.get("good") or {}).get("tool") or {}).get("id")
+        others = [t for t in protons if t["id"] not in (tool["id"], before)]
+        if before in here and before != tool["id"]:
+            options.append({"id": f"proton:{before}", "tool": before, "name": here[before]["name"], "back": True})
+        if (place / f"steamapps/shadercache/{appid}").is_dir():
+            options.append({"id": "shaders"})
+        options += [{"id": f"proton:{t['id']}", "tool": t["id"], "name": t["name"]} for t in others[:2]]
+        if today >= PROTON_CHANGES:
+            options = [o for o in options if "tool" not in o]
+    elif now["kind"] == "gpu" and (place / f"steamapps/shadercache/{appid}").is_dir():
+        options.append({"id": "shaders"})
+    return next((o for o in options if o["id"] not in tried), None)
+
+
+def fix_text(fix):
+    if fix["id"] == "shaders":
+        return "Clearing its saved shaders may help."
+    return f"Going back to {fix['name']} should help." if fix.get("back") else f"Trying {fix['name']} may help."
+
+
+def fixing_text(fix):
+    if fix["id"] == "shaders":
+        return "Clearing its saved shaders"
+    return ("Going back to " if fix.get("back") else "Switching to ") + fix["name"]
+
+
+# ---------------------------------------------------------------- making and undoing changes
+def steam_pid():
+    try:
+        pid = int((HOME / ".steam/steam.pid").read_text())
+        return pid if Path(f"/proc/{pid}/comm").read_text().startswith("steam") else None
+    except (OSError, ValueError):
+        return None
+
+
+def steam_gone(patience=None):
+    """Wait until Steam has closed. It may start itself again after an update."""
+    until = None if patience is None else time.monotonic() + patience
+    while pid := steam_pid():
+        left = None if until is None else until - time.monotonic()
+        if left is not None and left <= 0:
+            return False
+        ended(pid, left)
+        time.sleep(1)
+    return True
+
+
+def ended(pid, patience=None):
+    """Wait for a process that isn't ours, without looking again and again."""
+    try:
+        fd = os.pidfd_open(pid)
+    except OSError:
+        return
+    try:
+        select.select([fd], [], [], patience)
+    finally:
+        os.close(fd)
+
+
+def other_game(appid=None):
+    """Is a game running (this one)?"""
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            args = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+        except OSError:
+            continue
+        if len(args) > 2 and args[0].endswith(b"/reaper") and args[1] == b"SteamLaunch" and (
+                appid is None or args[2] == b"AppId=" + appid.encode()):
+            return True
+    return False
+
+
+def apply(note, appid, fix):
+    """Make the change and return how to undo it. Proton choices need Steam closed."""
+    if fix["id"] == "shaders":
+        for place in folders(note["root"]):
+            cache = place / f"steamapps/shadercache/{appid}"
+            if cache.is_dir():
+                aside = cache.with_name(f"{appid}.halflight")
+                shutil.rmtree(aside, ignore_errors=True)
+                cache.rename(aside)
+                return {"id": "shaders", "cache": str(cache), "aside": str(aside)}
+        return {"id": "shaders"}
+    return {"id": fix["id"], "before": set_mapping(note["root"], appid, choice(fix["tool"]))}
+
+
+def undo(note, appid, change):
+    if change["id"] == "shaders":
+        cache, aside = Path(change.get("cache", "")), Path(change.get("aside", ""))
+        if change.get("aside") and aside.is_dir():
+            shutil.rmtree(cache, ignore_errors=True)
+            aside.rename(cache)
+    else:
+        set_mapping(note["root"], appid, change["before"])
+
+
+def needs_steam_closed(change):
+    return change["id"] != "shaders"
+
+
+def give_up(note, appid, change):
+    """Undo now if that's possible, else once Steam is closed."""
+    if needs_steam_closed(change) and steam_pid():
+        # Two in a row: the older one knows what was there first.
+        note.setdefault("undo", change)
+    else:
+        undo(note, appid, change)
+
+
+def settle_all(notes):
+    for appid, note in notes.items():
+        if note.get("undo"):
+            undo(note, appid, note.pop("undo"))
+
+
+def settle():
+    if any(n.get("undo") for n in remembered().values()) and steam_gone():
+        with memory() as notes:
+            if not steam_pid():
+                settle_all(notes)
+
+
+def aside(*command):
+    """Start something that outlives this program."""
+    subprocess.run(["systemd-run", "--user", "--collect", "--quiet", *command], stdout=subprocess.DEVNULL)
+
+
+def play(appid):
+    aside("steam", *([] if steam_pid() else ["-silent"]), f"steam://rungameid/{appid}")
+
+
+def fix(appid):
+    note = remembered().get(appid) or {}
+    trouble = note.get("trouble") or {}
+    plan = trouble.get("fix")
+    if not trouble:
+        return
+    if other_game():
+        return card(f"{note['title']} can wait", "Close the game that is running first, then try again.")
+    if not plan:
+        return play(appid)
+    waiting = subprocess.Popen(card_command(fixing_text(plan), (
+        f"Steam restarts, then {note['title']} opens by itself." if "tool" in plan else f"{note['title']} opens by itself."),
+        seconds=20, sub=True), stdout=subprocess.DEVNULL)
+    try:
+        if ("tool" in plan or note.get("undo")) and steam_pid():
+            run(["steam", "-shutdown"], timeout=20)
+            if not steam_gone(60):
+                return card("Steam didn't close", f"Close Steam yourself, then choose {note['title']} in Start again.")
+        with memory() as notes:
+            note = notes[appid]
+            if not steam_pid():
+                settle_all(notes)
+            change = apply(note, appid, plan)
+            note["trial"] = {"change": change, "fix": plan, "needs": min(7200, max(KEEP_AFTER, 1.5 * trouble["lasted"]))}
+            note.pop("trouble")
+            if "tool" in plan:
+                note["changes"] = [t for t in note.get("changes", []) if t > time.time() - 86400] + [time.time()]
+    except (OSError, ValueError, KeyError) as e:
+        print(e, file=sys.stderr)
+        return card("That fix didn't work", f"Nothing was changed. {e}")
+    finally:
+        waiting.poll()
+    play(appid)
+
+
+# ---------------------------------------------------------------- the card
+def card_command(title, text, *actions, seconds=30, sub=False):
+    escaped = text.replace("&", "&amp;").replace("<", "&lt;").replace("\n", "<br>")
+    return ["notify-send", "-a", NAME, "-i", "halflight-game-doctor", "-t", str(seconds * 1000),
+            *(["-e"] if sub else []), *(f"--action={a}={label}" for a, label in actions), "--", title, escaped]
+
+
+def card(title, text, *actions, seconds=30):
+    """Show it above the taskbar. Returns the button pressed, or ""."""
+    return run(card_command(title, text, *actions, seconds=seconds), timeout=600 if actions else 10)[1].strip()
+
+
+def when_quiet_ends(patience=20):
+    """Game mode holds notifications back until it has noticed that the game is gone."""
+    for _ in range(patience):
+        if not PLAYING.exists():
+            return
+        time.sleep(1)
+
+
+def details(note):
+    t, good = note["trouble"], note.get("good") or {}
+    lines = [t["why"]]
+    if good:
+        lines.append(f"Last ran well: {day_text(good['at'])}" + (f", with {good['tool']['name']}" if good.get("tool") else ""))
+    if t.get("detail"):
+        lines.append(f"Found: {t['detail']}")
+    lines.append("The fix doesn't touch your saves." if t.get("fix") else "There is no fix I can make for this one.")
+    return "\n".join(lines)
+
+
+def ask(appid, in_full=False):
+    note = remembered().get(appid) or {}
+    t = note.get("trouble")
+    if not t:
+        return
+    main = [("fix", "Fix and play")] if t.get("fix") else [("fix", "Play again")]
+    more = [("mine", "I quit it myself")] if in_full else [("why", "What happened?")]
+    text = details(note) if in_full else t["why"] + (" " + fix_text(t["fix"]) if t.get("fix") else "")
+    answer(appid, card(t["title"], text, *main, *more, seconds=60 if in_full else 30))
+
+
+def answer(appid, pressed):
+    if pressed == "fix":
+        fix(appid)
+    elif pressed == "why":
+        ask(appid, in_full=True)
+    elif pressed == "mine":
+        with memory() as notes:
+            note = notes[appid]
+            note["quits_badly"] = True
+            note.pop("trouble", None)
+    elif pressed == "undo":
+        with memory() as notes:
+            note = notes[appid]
+            if note.get("kept"):
+                change = note.pop("kept")
+                note.setdefault("failed", []).append(change["id"])
+                give_up(note, appid, change)
+
+
+# ---------------------------------------------------------------- one run of a game
+def judge(note, now, place, protons):
+    """What to make of a run that has ended. Changes the note; returns "crashed", "kept" or ""."""
+    trial, kind, lasted = note.get("trial"), now["kind"], now["lasted"]
+    if not kind and lasted < SECONDS_TO_START:
+        quick = [t for t in note.get("quick", []) if t > now["at"] - TWICE_WITHIN] + [now["at"]]
+        note["quick"] = quick
+        if trial or len(quick) >= 2:
+            kind = now["kind"] = "start"
+    if kind:
+        note.pop("quick", None)
+        failed = None
+        if trial:
+            failed = note.pop("trial")
+            note.setdefault("failed", []).append(failed["fix"]["id"])
+            give_up(note, now["appid"], failed["change"])
+        why = explain(note, now)
+        today = len([t for t in note.get("changes", []) if t > now["at"] - 86400])
+        plan = next_fix(note, now, place, protons, today)
+        if failed:
+            why = f"{fixing_text(failed['fix'])} didn't help, so it's being undone."
+        stopped = "didn't start" if lasted < SECONDS_TO_START else f"stopped after {lasted_text(lasted)}"
+        note["trouble"] = {"at": now["at"], "lasted": lasted, "why": why, "detail": now.get("detail", ""), "fix": plan,
+                           "title": f"{note['title']} stopped again" if failed and lasted >= SECONDS_TO_START else f"{note['title']} {stopped}"}
+        return "crashed"
+    if lasted >= WELL:
+        note["good"] = {"at": now["at"], "tool": now.get("tool"), "driver": now.get("driver", "")}
+        note.pop("quick", None)
+        note.pop("trouble", None)
+        if trial and lasted >= trial["needs"]:
+            note["kept"] = note.pop("trial")["change"]
+            return "kept"
+    return ""
+
+
+def watch(appid, pid, started=None, offset=None):
+    started = started or time.time()
+    try:
+        args = Path(f"/proc/{pid}/cmdline").read_bytes().decode(errors="replace").split("\0")
+    except OSError:
+        args = []
+    if f"AppId={appid}" not in args:                    # gone already, or another program by now
+        args = []
+    if any("iscriptevaluator" in a for a in args):      # Steam setting the game up, before it starts
+        return
+    if args:
+        root = Path(args[0]).parent.parent
+    else:
+        root = next((d for d in library().STEAM_DIRS if (d / "steamapps").is_dir()), None)
+    game = root and installed(root, appid)
+    if not game or library().NOT_GAMES.search(game[0]):
+        return
+    title, place, folder = game
+    if args:
+        ended(pid)
+    stopped = time.time()
+    time.sleep(4)                                       # core dumps take a moment
+    if stopped - started < SECONDS_TO_START and other_game(appid):
+        return                                          # set up, or started again by its own launcher
+    old = remembered().get(appid) or {}
+    tool = tool_of(args) if args else old.get("tool")
+    found = traces(root, place, appid, started, stopped, offset, old.get("quits_badly", False))
+    now = {"appid": appid, "at": stopped, "lasted": stopped - started, "tool": tool, "driver": graphics_driver(),
+           "kind": found[0] if found else "", "detail": found[1] if found else "",
+           "full": shutil.disk_usage(place).free < FULL, "anti_cheat": anti_cheat(folder)}
+    with memory() as notes:
+        note = notes.setdefault(appid, {})
+        note.update(title=title, root=str(root), tool=tool)
+        verdict = judge(note, now, place, tools(root))
+    print(title, f"ran for {lasted_text(now['lasted'])}:", verdict or "fine", now["kind"], now["detail"], flush=True)
+    if verdict and any(n.get("undo") for n in remembered().values()):
+        aside("/usr/libexec/halflight-game-doctor", "settle")
+    if verdict == "crashed":
+        when_quiet_ends()
+        ask(appid)
+    elif verdict == "kept":
+        when_quiet_ends()
+        answer(appid, card(f"{title} is working again", f"You played for {lasted_text(now['lasted'])} without a crash, so the fix stays.",
+                           ("done", "Done"), ("undo", "Undo the fix")))
+        if remembered().get(appid, {}).get("undo"):
+            aside("/usr/libexec/halflight-game-doctor", "settle")
+
+
+def status():
+    games = library()
+    trouble = []
+    for appid, note in remembered().items():
+        t = note.get("trouble")
+        if t and t["at"] > time.time() - FORGET_AFTER and installed(note["root"], appid):
+            trouble.append({"id": appid, "source": "steam", "runner": "", "title": note["title"], "lastPlayed": int(t["at"]),
+                            "art": games.steam_art(Path(note["root"]), appid), "wide": games.steam_wide_art(Path(note["root"]), appid),
+                            "happened": "Didn't start" if t["lasted"] < SECONDS_TO_START else f"Stopped after {lasted_text(t['lasted'])}",
+                            "why": t["why"] + (" " + fix_text(t["fix"]) if t.get("fix") else ""), "fixable": bool(t.get("fix"))})
+    trouble.sort(key=lambda g: -g["lastPlayed"])
+    return {"on": switched_on(), "trouble": trouble if switched_on() else []}
+
+
+def main(args):
+    if args and not all(re.fullmatch(r"[a-z]+|\d+(\.\d+)?", a) for a in args):
+        sys.exit(__doc__)
+    if args[:1] == ["watch"] and 3 <= len(args) <= 5:
+        if switched_on():
+            watch(args[1], int(args[2]), float(args[3]) if len(args) > 3 else None, int(args[4]) if len(args) > 4 else None)
+    elif args == ["status"]:
+        print(json.dumps(status()))
+    elif args == ["settle"]:
+        settle()
+    elif args in (["on"], ["off"]):
+        CONF.parent.mkdir(parents=True, exist_ok=True)
+        CONF.write_text(json.dumps({"on": args == ["on"]}) + "\n")
+    elif len(args) == 2 and args[0] == "fix":
+        fix(args[1])
+    elif len(args) == 2 and args[0] == "why":
+        ask(args[1], in_full=True)
+    elif len(args) == 2 and args[0] == "dismiss":
+        with memory() as notes:
+            notes.get(args[1], {}).pop("trouble", None)
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

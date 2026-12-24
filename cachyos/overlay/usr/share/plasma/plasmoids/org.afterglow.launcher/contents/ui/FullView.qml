@@ -28,7 +28,7 @@ Item {
     readonly property bool fromBottom: Plasmoid.location === PlasmaCore.Types.BottomEdge
 
     Layout.preferredWidth: Kirigami.Units.gridUnit * 34
-    Layout.preferredHeight: Kirigami.Units.gridUnit * (recentGames.length > 0 ? 34 : 28)
+    Layout.preferredHeight: Kirigami.Units.gridUnit * ((shownGames.length > 0 ? 34 : 28) + (brokenGame ? 7 : 0))
     Layout.minimumWidth: Kirigami.Units.gridUnit * 30
     Layout.minimumHeight: Kirigami.Units.gridUnit * 26
 
@@ -46,6 +46,7 @@ Item {
         // servers.json is re-read (and the servers checked) each time Servers is opened,
         // so edits show up without a re-login and nothing is pinged while you game.
         runner.connectSource(recentCommand);
+        runner.connectSource(doctorCommand);
         runner.connectSource(statusCommand);
     }
 
@@ -84,6 +85,19 @@ Item {
     // ── Recently played games (Steam + Heroic) ──────────────
     property var recentGames: []
     readonly property string recentCommand: "/usr/libexec/afterglow-recent-games"
+    // Game doctor: the game that crashed last goes on top, with its fix.
+    readonly property string doctorCommand: "/usr/libexec/halflight-game-doctor status"
+    property var brokenGame: null
+    readonly property var shownGames: recentGames.filter(g => !brokenGame || g.source !== brokenGame.source || g.id !== brokenGame.id)
+    function applyDoctor(out) {
+        try { brokenGame = JSON.parse(out || "{}").trouble[0] || null; } catch (e) { brokenGame = null; }
+    }
+    function doctor(what) {
+        if (!brokenGame || !/^[0-9]+$/.test(brokenGame.id)) return;
+        // In a unit of its own: it has to outlast this menu, and the taskbar.
+        runner.connectSource("systemd-run --user --collect --quiet /usr/libexec/halflight-game-doctor " + what + " " + brokenGame.id);
+        brokenGame = null;
+    }
     // What Halflight Updates last found.
     readonly property string statusCommand: "cat \"${XDG_CACHE_HOME:-$HOME/.cache}/afterglow/updates-state.json\" 2>/dev/null"
     property var updateState: ({})
@@ -93,15 +107,19 @@ Item {
     readonly property var gameIdPattern: /^[A-Za-z0-9_.\-]+$/
     // "Played 2 h ago", from the last-played time (seconds since 1970).
     function played(game) {
+        const text = ago(game);
+        return text ? i18n("Played %1", text) : "";
+    }
+    function ago(game) {
         const ts = (game && game.lastPlayed) || 0;
         if (ts <= 0) return "";
         const mins = Math.max(0, Math.floor((Date.now() / 1000 - ts) / 60));
-        if (mins < 2) return i18n("Played just now");
-        if (mins < 60) return i18n("Played %1 min ago", mins);
+        if (mins < 2) return i18n("just now");
+        if (mins < 60) return i18n("%1 min ago", mins);
         const hours = Math.floor(mins / 60);
-        if (hours < 24) return i18n("Played %1 h ago", hours);
+        if (hours < 24) return i18n("%1 h ago", hours);
         const days = Math.floor(hours / 24);
-        return days === 1 ? i18n("Played yesterday") : i18n("Played %1 days ago", days);
+        return days === 1 ? i18n("yesterday") : i18n("%1 days ago", days);
     }
     function launchGame(g) {
         if (!gameIdPattern.test(g.id) || (g.runner && !gameIdPattern.test(g.runner))) return;
@@ -256,6 +274,8 @@ Item {
         onNewData: (source, data) => {
             if (source === view.statusCommand) {
                 view.applyStatus(data.stdout);
+            } else if (source === view.doctorCommand) {
+                view.applyDoctor(data.stdout);
             } else if (source === view.recentCommand) {
                 try {
                     const games = JSON.parse(data.stdout || "[]");
@@ -633,12 +653,24 @@ Item {
 
         // The last games played; clicking one starts it.
         SectionHeading {
-            visible: games.visible
+            visible: games.visible || broken.visible
             text: i18n("Keep playing")
+        }
+        Loader {
+            id: broken
+            visible: active
+            active: view.page === 0 && !view.searching && !!view.brokenGame
+            Layout.fillWidth: true
+            sourceComponent: DoctorCard {
+                game: view.brokenGame || ({})
+                whenText: view.ago(view.brokenGame)
+                onFix: { view.doctor("fix"); view.launcher.expanded = false; }
+                onDismiss: view.doctor("dismiss")
+            }
         }
         RowLayout {
             id: games
-            visible: view.page === 0 && !view.searching && view.recentGames.length > 0
+            visible: view.page === 0 && !view.searching && view.shownGames.length > 0
             Layout.fillWidth: true
             Layout.fillHeight: false
             Layout.preferredHeight: Kirigami.Units.gridUnit * 6.5
@@ -650,7 +682,7 @@ Item {
                 delegate: Item {
                     id: slot
                     required property int index
-                    readonly property var game: view.recentGames[index]
+                    readonly property var game: view.shownGames[index]
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Loader {

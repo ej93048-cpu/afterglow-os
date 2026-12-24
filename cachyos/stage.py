@@ -166,9 +166,20 @@ def set_game_mode(on):
     run(["/usr/libexec/halflight-game-mode", "on" if on else "off"])
 
 
+def game_doctor_enabled():
+    try:
+        return json.loads(run(["/usr/libexec/halflight-game-doctor", "status"])[1])["on"]
+    except (ValueError, KeyError):
+        return True
+
+
+def set_game_doctor(on):
+    run(["/usr/libexec/halflight-game-doctor", "on" if on else "off"])
+
+
 def switch_to_game_mode():'''),
     ("usr/lib/lumen/app.py", "        self._mangohud = core.mangohud_enabled()\n        self._games,",
-     "        self._mangohud = core.mangohud_enabled()\n        self._game_mode = core.game_mode_enabled()\n        self._games,"),
+     "        self._mangohud = core.mangohud_enabled()\n        self._game_mode = core.game_mode_enabled()\n        self._game_doctor = core.game_doctor_enabled()\n        self._games,"),
     ("usr/lib/lumen/app.py", '''    @pyqtProperty(bool, notify=changed)
     def mangohud(self): return self._mangohud
 ''', '''    @pyqtProperty(bool, notify=changed)
@@ -178,6 +189,15 @@ def switch_to_game_mode():'''),
     def setGameMode(self, on):
         core.set_game_mode(on)
         self._game_mode = core.game_mode_enabled()
+        self.changed.emit()
+
+    @pyqtProperty(bool, notify=changed)
+    def gameDoctor(self): return self._game_doctor
+
+    @pyqtSlot(bool)
+    def setGameDoctor(self, on):
+        core.set_game_doctor(on)
+        self._game_doctor = core.game_doctor_enabled()
         self.changed.emit()
 
     @pyqtProperty(bool, notify=changed)
@@ -195,6 +215,19 @@ def switch_to_game_mode():'''),
                 checked: backend.gameMode
                 onToggled: backend.setGameMode(checked)
                 Accessible.name: "Game mode"
+            }
+        }
+
+        Kirigami.Heading { text: "Game doctor"; level: 4; Layout.topMargin: Kirigami.Units.largeSpacing }
+        SettingRow {
+            title: "Help when a game crashes"
+            description: "When a Steam game crashes or won't start, Halflight looks for the reason and "
+                       + "offers a fix, above the taskbar and in Start. Every fix can be undone, and "
+                       + "nothing about your games leaves this PC."
+            QQC2.Switch {
+                checked: backend.gameDoctor
+                onToggled: backend.setGameDoctor(checked)
+                Accessible.name: "Game doctor"
             }
         }
 

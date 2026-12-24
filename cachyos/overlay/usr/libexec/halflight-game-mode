@@ -8,7 +8,8 @@ background updates stop. Quitting the game puts everything back.
     halflight-game-mode wait        return once nobody is playing
     halflight-game-mode run CMD...  wait, then run CMD; a game stops it, and it starts again after
 
-A game is anything started by Steam, Heroic or Lutris, or with gamemoderun.
+A game is anything started by Steam, Heroic or Lutris, or with gamemoderun. Each Steam game is
+also followed by halflight-game-doctor, whether game mode is on or not.
 
 Nothing here needs undoing after a crash. Fast and the quiet are held over D-Bus: the power
 service and Plasma keep them for as long as this program is connected, and drop them if it
@@ -38,6 +39,7 @@ SETTLED = 4                         # looks after which a process won't turn int
 LONGEST_WAIT = 12 * 3600            # updates go ahead after this, game or not
 POWER = ("net.hadess.PowerProfiles", "/net/hadess/PowerProfiles")
 BELL = ("org.freedesktop.Notifications", "/org/freedesktop/Notifications")
+DOCTOR = "/usr/libexec/halflight-game-doctor"
 GAMEMODE = ("com.feralinteractive.GameMode", "/com/feralinteractive/GameMode")
 
 
@@ -131,7 +133,7 @@ def game_in(args, environ):
 class Processes:
     """This user's processes. Old ones aren't read again: a look has to cost nothing."""
     def __init__(self, proc="/proc"):
-        self.proc, self.looks = Path(proc), {}
+        self.proc, self.looks, self.steam = Path(proc), {}, []
 
     def read(self, pid, name):
         try:
@@ -141,6 +143,7 @@ class Processes:
 
     def games(self):
         looks, found = {}, []
+        self.steam = []                     # (game, process) of the Steam ones
         for entry in os.scandir(self.proc):
             pid = entry.name
             if not pid.isdigit():
@@ -157,8 +160,52 @@ class Processes:
             if game:
                 looks[pid] = 0              # keep looking at it
                 found.append(game)
+                if game[0] == "steam":
+                    self.steam.append((game[1], int(pid)))
         self.looks = looks
         return found
+
+
+class Doctor:
+    """Has halflight-game-doctor follow every Steam game. Some are gone before a look at the
+    processes can find them, so Steam's own log of what it started is read too."""
+    def __init__(self, homes=None):
+        self.homes, self.seen, self.ends = homes, set(), {}
+        self.looked = time.time()
+
+    def grown(self, path):
+        """(where this file ended at the last look, what was added since)"""
+        try:
+            size = path.stat().st_size
+        except OSError:
+            self.ends[path] = 0
+            return 0, ""
+        before = self.ends.get(path, size)
+        self.ends[path] = size
+        if size <= before:                  # nothing new, or Steam started a new file
+            return min(before, size), ""
+        with open(path, "rb") as f:
+            f.seek(max(before, size - 65536))
+            return before, f.read().decode(errors="replace")
+
+    def look(self, running):
+        if self.homes is None:
+            self.homes = [d / "logs" for d in library().STEAM_DIRS]
+        since, self.looked = self.looked, time.time()
+        for logs in self.homes:
+            offset = self.grown(logs / "console-linux.txt")[0]
+            started = re.findall(r'AppID (\d+) adding PID (\d+) as a tracked process "[^"\n]*/reaper SteamLaunch',
+                                 self.grown(logs / "gameprocess_log.txt")[1])
+            if logs.is_dir():
+                for appid, pid in [*running, *((a, int(p)) for a, p in started)]:
+                    if (appid, pid) not in self.seen:
+                        self.seen.add((appid, pid))
+                        self.follow(appid, pid, since, offset)
+
+    def follow(self, appid, pid, since, offset):
+        # Its own unit: it outlasts this program, and there is never a second one for the same run.
+        subprocess.run(["systemd-run", "--user", "--collect", "--quiet", f"--unit=halflight-game-doctor-{appid}-{pid}",
+                        DOCTOR, "watch", appid, str(pid), f"{since:.0f}", str(offset)], capture_output=True)
 
 
 def library(path="/usr/libexec/afterglow-recent-games"):
@@ -270,9 +317,15 @@ def watch():
                                         dbus.Dictionary(signature="sv"), timeout=5),
                  lambda m, cookie: m("UnInhibit")(cookie, timeout=5))
     mode, processes = GameMode([power, quiet], dbus.DBusException), Processes()
+    doctor = Doctor()
+    subprocess.run(["systemd-run", "--user", "--collect", "--quiet", DOCTOR, "settle"], capture_output=True)
     before = []
     while True:
         games = processes.games() or gamemoderun(session, dbus)
+        try:
+            doctor.look(processes.steam)
+        except (OSError, ImportError) as e:
+            print("Game doctor:", e, file=sys.stderr, flush=True)
         # Twice in a row either way: launchers start short helpers the same way, and some
         # games are replaced by another program as they start.
         if not switched_on():

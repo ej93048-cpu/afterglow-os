@@ -381,5 +381,180 @@ class GameMode(unittest.TestCase):
             self.assertEqual(self.gm.title("steam", "1"), "")
 
 
+class GameDoctor(unittest.TestCase):
+    TOOL = ROOT / "cachyos/overlay/usr/libexec/halflight-game-doctor"
+    P10 = {"id": "proton_10", "name": "Proton 10", "version": "proton-10.0-3"}
+    P11 = {"id": "proton_11", "name": "Proton 11", "version": "proton-11.0-1"}
+    CONFIG = ('"InstallConfigStore"\n{\n\t"Software"\n\t{\n\t\t"Valve"\n\t\t{\n\t\t\t"Steam"\n\t\t\t{\n'
+              '\t\t\t\t"Note"\t\t"a \\"{\\" in a value"\n'
+              '\t\t\t\t"CompatToolMapping"\n\t\t\t\t{\n'
+              '\t\t\t\t\t"0"\n\t\t\t\t\t{\n\t\t\t\t\t\t"name"\t\t"proton_11"\n\t\t\t\t\t}\n'
+              '\t\t\t\t}\n\t\t\t\t"cip"\t\t"1"\n\t\t\t}\n\t\t}\n\t}\n}\n')
+
+    def setUp(self):
+        loader = importlib.machinery.SourceFileLoader("game_doctor", str(self.TOOL))
+        self.gd = importlib.util.module_from_spec(importlib.util.spec_from_loader("game_doctor", loader))
+        with mock.patch.object(sys, "dont_write_bytecode", True):
+            loader.exec_module(self.gd)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / "Steam"
+        (self.root / "config").mkdir(parents=True)
+        (self.root / "steamapps/shadercache/620").mkdir(parents=True)
+        (self.root / "steamapps/shadercache/620/old").touch()
+        self.config = self.root / "config/config.vdf"
+        self.config.write_text(self.CONFIG)
+        self.gd.HOME = Path(tmp.name)                   # no steam.pid here: Steam is closed
+        self.gd.STATE = Path(tmp.name) / "state/game-doctor.json"
+        self.note = {"title": "Saltmere", "root": str(self.root)}
+
+    def ran(self, lasted, kind="", tool=None, at=1000000, **more):
+        now = {"appid": "620", "at": at, "lasted": lasted, "tool": tool or self.P11, "driver": "mesa 1", "kind": kind,
+               "detail": "", "full": False, "anti_cheat": "", **more}
+        return self.gd.judge(self.note, now, self.root, [self.P11, self.P10])
+
+    def test_a_proton_choice_is_changed_and_put_back_exactly(self):
+        gd = self.gd
+        self.assertIsNone(gd.set_mapping(self.root, "620", gd.choice("proton_10")))
+        text = self.config.read_text()
+        self.assertIn('"name"\t\t"proton_10"', gd.mapping(text, "620"))
+        self.assertIn('"proton_11"', gd.mapping(text, "0"))
+        before = gd.set_mapping(self.root, "620", gd.choice("proton_9"))
+        gd.set_mapping(self.root, "620", before)
+        self.assertEqual(self.config.read_text(), text)
+        gd.set_mapping(self.root, "620", None)
+        self.assertEqual(self.config.read_text(), self.CONFIG)
+
+    def test_a_first_choice_and_a_strange_file(self):
+        gd = self.gd
+        bare = '"InstallConfigStore"\n{\n"Software"\n{\n"valve"\n{\n"Steam"\n{\n"cip" "1"\n}\n}\n}\n}\n'
+        self.assertIn("proton_10", gd.mapping(gd.with_mapping(bare, "620", gd.choice("proton_10")), "620"))
+        self.config.write_text('"Something" { "else" "1" }')
+        with self.assertRaises(ValueError):
+            gd.set_mapping(self.root, "620", gd.choice("proton_10"))
+        self.assertEqual(self.config.read_text(), '"Something" { "else" "1" }')
+
+    def test_protons_are_known_by_steams_names(self):
+        for folder, ident in (("Proton 10.0", "proton_10"), ("Proton 9.0 (Beta)", "proton_9"), ("Proton 6.3", "proton_63"),
+                              ("Proton 5.0", "proton_5"), ("Proton 5.13", "proton_513"), ("Proton - Experimental", "proton_experimental")):
+            self.assertEqual(self.gd.tool_at(self.root / folder)["id"], ident)
+        ge = self.root / "compatibilitytools.d/GE"
+        ge.mkdir(parents=True)
+        (ge / "proton").touch()
+        (ge / "version").write_text("1700000000 GE-Proton11-1\n")
+        (ge / "compatibilitytool.vdf").write_text('"compatibilitytools"\n{\n"compat_tools"\n{\n// "no"\n"GE-Proton11-1" // name\n{\n"install_path" "."\n"display_name" "GE 11"\n}\n}\n}')
+        self.assertEqual(self.gd.tools(self.root, "/nonexistent"), [{"id": "GE-Proton11-1", "name": "GE 11", "version": "GE-Proton11-1"}])
+        self.assertEqual(self.gd.tool_of(["reaper", "--", str(ge / "proton"), "waitforexitandrun", "x.exe"])["name"], "GE 11")
+        self.assertIsNone(self.gd.tool_of(["reaper", "--", "/games/hl2.sh"]))
+
+    def test_quitting_is_not_a_crash(self):
+        self.assertEqual(self.ran(3000), "")
+        self.assertEqual(self.ran(60), "")
+        self.assertNotIn("trouble", self.note)
+        self.assertEqual(self.note["good"]["tool"], self.P11)
+
+    def test_not_starting_takes_two_tries(self):
+        self.assertEqual(self.ran(5), "")
+        self.assertEqual(self.ran(5, at=1000000 + 3600), "")
+        self.assertEqual(self.ran(5, at=1000000 + 3660), "crashed")
+        self.assertEqual(self.note["trouble"]["title"], "Saltmere didn't start")
+
+    def test_a_new_proton_that_crashes_goes_back_and_the_fix_stays(self):
+        self.ran(3000, tool=self.P10)
+        self.assertEqual(self.ran(40, "crash"), "crashed")
+        t = self.note["trouble"]
+        self.assertEqual((t["title"], t["why"], t["fix"]["id"]),
+                         ("Saltmere stopped after 40 seconds", "It last ran well with Proton 10. Now it runs with Proton 11.", "proton:proton_10"))
+        self.note["trial"] = {"change": self.gd.apply(self.note, "620", t["fix"]), "fix": t["fix"], "needs": 600}
+        self.note.pop("trouble")
+        self.assertEqual(self.ran(60, tool=self.P10), "")               # too short to tell
+        self.assertEqual(self.ran(2000, tool=self.P10), "kept")
+        self.assertIn("proton_10", self.gd.mapping(self.config.read_text(), "620"))
+
+    def test_a_fix_that_does_not_help_is_undone_and_not_offered_again(self):
+        self.ran(40, "crash")
+        fix = self.note["trouble"]["fix"]
+        self.assertEqual(fix["id"], "shaders")
+        self.note["trial"] = {"change": self.gd.apply(self.note, "620", fix), "fix": fix, "needs": 600}
+        self.assertFalse((self.root / "steamapps/shadercache/620").exists())
+        self.ran(5)
+        self.assertTrue((self.root / "steamapps/shadercache/620/old").exists())
+        fix = self.note["trouble"]["fix"]
+        self.assertEqual(fix["id"], "proton:proton_10")
+        self.note["trial"] = {"change": self.gd.apply(self.note, "620", fix), "fix": fix, "needs": 600}
+        self.ran(40, "crash", tool=self.P10)
+        self.assertEqual(self.config.read_text(), self.CONFIG)
+        self.assertIsNone(self.gd.next_fix({**self.note, "failed": ["shaders", "proton:proton_10"]},
+                                           {"appid": "620", "tool": self.P11, "kind": "crash", "lasted": 40}, self.root, [self.P11, self.P10], 0))
+
+    def test_while_steam_runs_undoing_waits(self):
+        with mock.patch.object(self.gd, "steam_pid", return_value=1):
+            self.gd.give_up(self.note, "620", {"id": "proton:proton_10", "before": None})
+        self.assertIn("undo", self.note)
+        self.gd.set_mapping(self.root, "620", self.gd.choice("proton_10"))
+        self.gd.settle_all({"620": self.note})
+        self.assertEqual(self.config.read_text(), self.CONFIG)
+        self.assertNotIn("undo", self.note)
+
+    def fix_for(self, **more):
+        now = {"appid": "620", "tool": self.P11, "kind": "crash", "lasted": 40, **more}
+        found = self.gd.next_fix(self.note, now, self.root, [self.P11, self.P10], more.get("today", 0))
+        return found and found["id"]
+
+    def test_what_is_never_done(self):
+        self.assertEqual(self.fix_for(), "shaders")
+        self.assertIsNone(self.fix_for(tool=None))                      # a Linux game isn't moved to Proton
+        self.assertIsNone(self.fix_for(anti_cheat="BattlEye"))
+        self.assertIsNone(self.fix_for(full=True))
+        self.assertIsNone(self.fix_for(kind="memory"))
+        self.note["failed"] = ["shaders"]
+        self.assertEqual(self.fix_for(), "proton:proton_10")
+        self.assertIsNone(self.fix_for(today=3))                        # Denuvo counts Proton changes
+
+    def test_traces_of_a_crash(self):
+        gd = self.gd
+        (self.root / "logs").mkdir()
+        out = self.root / "logs/console-linux.txt"
+        out.write_text("wine: Unhandled page fault on read access to 0\n")
+        offset = out.stat().st_size
+        self.assertIsNone(gd.from_output(self.root, offset))            # an earlier game's
+        with out.open("a") as f:
+            f.write("info: fine\nerr: DxvkSubmissionQueue: VK_ERROR_DEVICE_LOST\n")
+        self.assertEqual(gd.from_output(self.root, offset)[0], "gpu")
+        self.assertEqual(gd.from_output(self.root, 0)[0], "gpu")
+        self.assertEqual(gd.from_kernel(0, "NVRM: Xid (PCI:0000:01:00): 109, pid=1")[0], "gpu")
+        self.assertIsNone(gd.from_kernel(0, "usb 1-1: new device"))
+        dump = {"uid": os.getuid(), "exe": "/home/me/.local/share/Steam/steamapps/common/Saltmere/game"}
+        self.assertEqual(gd.from_core_dumps(0, json.dumps([dump]))[0], "crash")
+        self.assertIsNone(gd.from_core_dumps(0, json.dumps([{**dump, "exe": "/home/me/.local/share/Steam/ubuntu12_32/steam"}])))
+        self.assertIsNone(gd.from_core_dumps(0, "No coredumps found."))
+        crashes = self.root / "steamapps/compatdata/620/pfx/drive_c/users/steamuser/AppData/Local/Salt/Saved/Crashes/UECC-1"
+        crashes.mkdir(parents=True)
+        (crashes / "CrashReportClient.ini").write_text("x")
+        self.assertIsNone(gd.from_crash_files(self.root, "620", 0))
+        (crashes / "UE4Minidump.dmp").write_text("x")
+        self.assertEqual(gd.from_crash_files(self.root, "620", 0)[0], "crash")
+        self.assertIsNone(gd.from_crash_files(self.root, "620", (crashes / "UE4Minidump.dmp").stat().st_mtime + 5))
+
+    def test_steams_log_finds_games_that_ended_at_once(self):
+        mode = GameMode("setUp"); mode.setUp(); self.addCleanup(mode.doCleanups)
+        logs = self.root / "logs"
+        logs.mkdir()
+        doctor, followed = mode.gm.Doctor([logs]), []
+        doctor.follow = lambda *a: followed.append(a[:2] + a[3:])
+        (logs / "console-linux.txt").write_text("12345")
+        log = logs / "gameprocess_log.txt"
+        line = '[2026-12-24 10:00:00] AppID {} adding PID {} as a tracked process{}\n'
+        reaper = ' "/home/me/.local/share/Steam/ubuntu12_32/reaper SteamLaunch AppId=620 -- /home/me'
+        log.write_text(line.format(620, 1, reaper))
+        doctor.look([])
+        self.assertEqual(followed, [])                                  # from before
+        with log.open("a") as f:
+            f.write(line.format(620, 41, reaper) + line.format(620, 42, "") + "[x] AppID 620 no longer tracking PID 41, exit code 0\n")
+        doctor.look([])
+        doctor.look([("620", 41), ("400", 50)])
+        self.assertEqual(followed, [("620", 41, 5), ("400", 50, 5)])
+
+
 if __name__ == "__main__":
     unittest.main()

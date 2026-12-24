@@ -86,6 +86,47 @@ afterglow-settings games > /tmp/games.log 2>&1 & sleep 12; for _ in 1 2 3; do sa
 check "the Games page has no errors" bash -c 'cat /tmp/games.log; ! grep -i "GamesPage.*\(error\|not defined\|undefined\)" /tmp/games.log'
 rm -r /tmp/game "$g/steamapps/appmanifest_900000.acf"; [ "$had" ] || rm -r "$g"
 sudo rm -r /run/systemd/system/power-profiles-daemon.service.d; sudo systemctl daemon-reload; sudo systemctl restart power-profiles-daemon
+# ---- Game doctor, with a pretend Steam, two pretend Protons and a game that crashes.
+s=~/.local/share/Steam; d=/tmp/doctor; had=$([ -e "$s" ] && echo yes); had2=$([ -e ~/.steam ] && echo yes); mkdir -p $d "$s/logs" "$s/config" "$s/appcache/librarycache/900000" ~/.steam ~/.local/state/halflight
+for v in 10 11; do mkdir -p "$s/steamapps/common/Proton $v.0"; touch "$s/steamapps/common/Proton $v.0/proton"; echo "1 proton-$v.0-1" > "$s/steamapps/common/Proton $v.0/version"; done
+printf '"appid" "900000"\n"name" "Saltmere"\n"installdir" "Saltmere"\n' > "$s/steamapps/appmanifest_900000.acf"
+cp /usr/local/share/covers/0.jpg "$s/appcache/librarycache/900000/library_hero.jpg"
+printf '"InstallConfigStore"\n{\n\t"Software"\n\t{\n\t\t"Valve"\n\t\t{\n\t\t\t"Steam"\n\t\t\t{\n\t\t\t\t"cip"\t\t"1"\n\t\t\t}\n\t\t}\n\t}\n}\n' > "$s/config/config.vdf"; cp "$s/config/config.vdf" $d/config.before
+touch "$s/logs/console-linux.txt"
+echo "{\"900000\": {\"title\": \"Saltmere\", \"root\": \"$s\", \"good\": {\"at\": $(($(date +%s) - 260000)), \"tool\": {\"id\": \"proton_10\", \"name\": \"Proton 10\", \"version\": \"proton-10.0-1\"}, \"driver\": \"\"}}}" > ~/.local/state/halflight/game-doctor.json
+cat > $d/SteamLaunch <<'G'
+sleep "$(cat /tmp/doctor/seconds)"; [ -e /tmp/doctor/crash ] && echo "wine: Unhandled page fault on read access to 0000000000000000" >> ~/.local/share/Steam/logs/console-linux.txt; exit 0
+G
+cp "$(command -v sleep)" $d/steam
+# It starts the game with the Proton in config.vdf, 11 when there is none.
+sudo tee /usr/local/bin/steam > /dev/null <<'G'
+#!/usr/bin/bash
+echo "$*" >> /tmp/doctor/asked; s=~/.local/share/Steam
+[ "$1" = -shutdown ] && { sleep 2; kill "$(cat ~/.steam/steam.pid)"; exit; }
+/tmp/doctor/steam 9999 & echo $! > ~/.steam/steam.pid
+v=$(grep -o 'proton_1[01]' "$s/config/config.vdf" | head -1); v=${v#proton_}
+cd /tmp/doctor; exec -a "$s/ubuntu12_32/reaper" bash SteamLaunch AppId=900000 -- "$s/steamapps/common/Proton ${v:-11}.0/proton" waitforexitandrun game.exe &
+wait
+G
+sudo chmod +x /usr/local/bin/steam
+begin() { (steam steam://rungameid/900000 > /dev/null 2>&1 &); }
+doctor() { /usr/libexec/halflight-game-doctor status | tee /tmp/doctor/status; }
+export s d; export -f doctor
+echo 25 > $d/seconds; begin; sleep 30
+check "quitting a game shows nothing" bash -c 'sleep 8; doctor | grep "\"trouble\": \[\]"'
+kill "$(cat ~/.steam/steam.pid)"; sleep 2
+touch $d/crash; begin; sleep 41; shot 3k-doctor-card
+check "a crash is explained, with a fix" bash -c 'doctor; grep "It last ran well with Proton 10" $d/status && grep "\"fixable\": true" $d/status'
+say "CLICK 1335 803"; sleep 6; shot 3l-doctor-why
+start; sleep 6; shot 3m-doctor-start; start; sleep 3
+/usr/libexec/halflight-game-doctor why 900000 & sleep 5; : > $d/asked; say "CLICK 1165 803"; sleep 6; shot 3n-doctor-fixing; sleep 6
+check "the fix closes Steam, picks Proton 10 and starts the game" bash -c 'cat $d/asked "$s/config/config.vdf"; grep -q -- -shutdown $d/asked && grep -q rungameid/900000 $d/asked && grep -q proton_10 "$s/config/config.vdf" && pgrep -af "Proton 10.0/proton"'
+sleep 32; shot 3o-doctor-again
+check "when that didn't help, it says so" bash -c 'doctor; grep "didn.t help" $d/status'
+kill "$(cat ~/.steam/steam.pid)"; sleep 8
+check "and Steam's settings are as they were" cmp "$s/config/config.vdf" $d/config.before
+journalctl --user -b --no-pager -o cat | grep -i "doctor" | tail -30 | sed 's/^/doctor: /' > /dev/ttyS0
+sudo rm /usr/local/bin/steam; rm -r $d ~/.local/state/halflight/game-doctor.json "$s/steamapps/common/Proton 1"[01].0 "$s/steamapps/appmanifest_900000.acf"; [ "$had" ] || rm -r "$s"; [ "$had2" ] || rm -r ~/.steam
 # ----
 sudo rm /run/afterglow/updating; pkill dolphin; pkill konsole; sleep 8
 app 4-updates afterglow-updates
