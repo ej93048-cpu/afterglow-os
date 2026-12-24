@@ -378,7 +378,7 @@ def main(repo, dest):
     shutil.copytree(here / "overlay", dest, symlinks=True, dirs_exist_ok=True)
     (dest / "usr/share/afterglow/image-info.json").write_text(json.dumps(
         {"name": edition["OS_NAME"], "edition": "cachyos", "base": "cachyos",
-         "release": release["RELEASE"], "codename": release["CODENAME"]}) + "\n")
+         "release": release["RELEASE"], "codename": edition["CODENAME"]}) + "\n")
     for folder in ("usr/bin", "usr/libexec"):
         for path in (dest / folder).iterdir():
             if path.is_file() and not path.is_symlink():
