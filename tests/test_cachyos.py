@@ -513,7 +513,7 @@ class GameDoctor(unittest.TestCase):
         gd.CARD.write_text("5")
         with mock.patch.dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}"):
             self.assertEqual(gd.card("Title", "Text", ("fix", "Fix")), "fix")
-        self.assertTrue((bin_ / "closed").read_text().strip().endswith("CloseNotification 5"))
+            self.assertTrue((bin_ / "closed").read_text().strip().endswith("CloseNotification 5"))
             self.assertFalse(gd.CARD.exists())
             (bin_ / "notify-send").write_text("#!/bin/sh\necho 8\n")
             self.assertEqual(gd.card("Going back", "Text", sub=True), "")
