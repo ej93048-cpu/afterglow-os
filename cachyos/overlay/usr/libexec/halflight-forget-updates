@@ -1,0 +1,8 @@
+#!/usr/bin/bash
+# "Restart to finish updating" is over once the PC has restarted. Runs just before the desktop
+# starts, so its icon isn't there again; the check a few minutes later saves what is waiting now.
+set -euo pipefail
+state="${XDG_CACHE_HOME:-$HOME/.cache}/afterglow/updates-state.json"
+[ -e "$state" ] || exit 0
+booted="$(sed -n 's/^btime //p' /proc/stat)"
+if [ "$(stat -c %Y "$state")" -lt "$booted" ]; then rm "$state"; fi

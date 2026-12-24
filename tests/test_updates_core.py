@@ -233,3 +233,29 @@ class EndOfLife(unittest.TestCase):
         self.assertEqual(core.runtime_label("org.gnome.Platform/x86_64/49"), "GNOME 49")
         self.assertEqual(core.runtime_label("org.kde.Platform/x86_64/6.10"), "KDE 6.10")
         self.assertEqual(core.runtime_label("org.freedesktop.Platform/x86_64/25.08"), "Freedesktop 25.08")
+
+
+class SavedStatusTests(unittest.TestCase):
+    """The taskbar shows the saved status, so it must not outlive the updates it is about."""
+
+    def outdated(self, state, changed):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "state.json"
+            if state is not None:
+                path.write_text(state)
+            with mock.patch.object(core, "STATE", path), \
+                    mock.patch.object(core, "installed_since", lambda when: changed > when):
+                return core.state_outdated()
+
+    def test_update_installed_some_other_way(self):
+        self.assertTrue(self.outdated('{"available": true, "time": 100}', changed=200))
+
+    def test_nothing_installed_since(self):
+        self.assertFalse(self.outdated('{"available": true, "time": 100}', changed=50))
+
+    def test_nothing_was_waiting(self):
+        self.assertFalse(self.outdated('{"available": false, "time": 100}', changed=200))
+
+    def test_no_saved_status(self):
+        self.assertTrue(self.outdated(None, changed=0))
+        self.assertTrue(self.outdated("broken", changed=0))

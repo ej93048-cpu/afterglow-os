@@ -23,7 +23,8 @@ LOG = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "afterglo
 def background_check(force=False):
     conf = core.load()
     # Checks run even with notifications off: the taskbar icon still shows what's waiting.
-    if not force and time.time() - conf["last_check"] < core.FREQUENCIES[conf["frequency"]]:
+    recent = time.time() - conf["last_check"] < core.FREQUENCIES[conf["frequency"]]
+    if recent and not force and not core.state_outdated():
         return 0
     result = core.check_all(conf["seen_deployment"])
     conf["last_check"] = result["time"]

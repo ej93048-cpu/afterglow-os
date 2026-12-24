@@ -129,6 +129,16 @@ journalctl --user -b --no-pager -o cat | grep -i "doctor" | tail -30 | sed 's/^/
 sudo rm /usr/local/bin/steam; rm -r $d ~/.local/state/halflight/game-doctor.json "$s/steamapps/common/Proton 1"[01].0 "$s/steamapps/appmanifest_900000.acf"; [ "$had" ] || rm -r "$s"; [ "$had2" ] || rm -r ~/.steam
 # ----
 sudo rm /run/afterglow/updating; pkill dolphin; pkill konsole; sleep 8
+# ---- The updates icon: there while something waits, and nowhere when nothing does.
+state=~/.cache/afterglow/updates-state.json; mkdir -p ~/.cache/afterglow; systemctl --user stop afterglow-updates-check.timer
+waiting='{"available": true, "restart": true, "summary": "Restart to finish updating.", "time": 1}'
+echo "$waiting" > $state; sleep 65; shot 4a-update-waiting
+touch -d yesterday $state; systemctl --user restart plasma-plasmashell; sleep 20
+check "a restart clears the updates icon" bash -c "! ls $state"
+say "CLICK 1257 880"; sleep 4; shot 4b-no-updates; say "PRESS esc"; sleep 2
+echo "$waiting" > $state; mkdir -p ~/.config/afterglow; afterglow-updates --check > /tmp/background 2>&1 & sleep 60
+check "an old result is checked again" bash -c "cat $state /tmp/background; ! grep '\"time\": 1}' $state"
+systemctl --user start afterglow-updates-check.timer
 app 4-updates afterglow-updates
 app 5-storage afterglow-storage
 app 6-settings afterglow-settings

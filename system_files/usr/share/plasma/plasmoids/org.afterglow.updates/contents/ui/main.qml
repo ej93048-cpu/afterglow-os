@@ -1,7 +1,7 @@
 /*
- * Afterglow Updates in the system tray. Hidden while everything is up to date; shows
- * (with a violet dot) when an Afterglow OS or app update is waiting, or a restart is
- * needed to finish one. Click to open Afterglow Updates.
+ * Afterglow Updates in the system tray. Hidden while everything is up to date, also behind
+ * the tray's arrow; shows (with a violet dot) when an Afterglow OS or app update is waiting,
+ * or a restart is needed to finish one. Click to open Afterglow Updates.
  *
  * It never checks the network itself: it reads the status the update check saves
  * (~/.cache/afterglow/updates-state.json, written by afterglow-updates).
@@ -20,7 +20,7 @@ PlasmoidItem {
     readonly property string readCommand: "cat \"${XDG_CACHE_HOME:-$HOME/.cache}/afterglow/updates-state.json\" 2>/dev/null"
     property var info: ({ available: false, restart: false, summary: "" })
 
-    Plasmoid.status: info.available ? PlasmaCore.Types.ActiveStatus : PlasmaCore.Types.PassiveStatus
+    Plasmoid.status: info.available ? PlasmaCore.Types.ActiveStatus : PlasmaCore.Types.HiddenStatus
     Plasmoid.icon: "afterglow-updates"
     toolTipMainText: info.restart ? i18n("Restart to finish updating") : info.available ? i18n("Updates available") : i18n("Afterglow OS is up to date")
     toolTipSubText: info.summary ? info.summary + "\n" + i18n("Click to open Afterglow Updates") : ""

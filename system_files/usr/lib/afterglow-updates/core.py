@@ -374,6 +374,27 @@ def save_state(result):
         pass
 
 
+def installed_since(when):
+    """True if packages or apps changed after `when`, here or in another program."""
+    for path in (Path("/var/lib/pacman/local"), Path("/var/lib/flatpak/.changed"),
+                 Path.home() / ".local/share/flatpak/.changed"):
+        try:
+            if path.stat().st_mtime > when:
+                return True
+        except OSError:
+            pass
+    return False
+
+
+def state_outdated():
+    """True if the taskbar may show an update that is already installed, or has no saved status."""
+    try:
+        state = json.loads(STATE.read_text())
+        return bool(state["available"]) and installed_since(state["time"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return True
+
+
 def check_all(seen="", packages=False):
     """Everything Afterglow Updates shows. `seen`/`packages` are for the What's new card
     (the package count runs `rpm-ostree db diff`, so only the window asks for it)."""
