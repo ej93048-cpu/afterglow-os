@@ -45,9 +45,9 @@ start; sleep 6; shot 3m-doctor-start; start; sleep 3
 /usr/libexec/halflight-game-doctor why 900000 & sleep 5; : > $d/asked; say "CLICK 1165 803"; sleep 6; shot 3n-doctor-fixing; sleep 6
 check "the fix closes Steam, picks Proton 10 and starts the game" bash -c 'cat $d/asked "$s/config/config.vdf"; grep -q -- -shutdown $d/asked && grep -q rungameid/900000 $d/asked && grep -q proton_10 "$s/config/config.vdf" && pgrep -af "Proton 10.0/proton"'
 sleep 32; shot 3o-doctor-again
-check "when that didn't help, it says so" bash -c 'doctor; grep "didn.t help" $d/status'
+check "when that didn't help, it says so" bash -c 'doctor; grep "didn.t help" $d/status && ! grep "Trying Proton 11" $d/status'
 kill "$(cat ~/.steam/steam.pid)"; sleep 8
-check "and Steam's settings are as they were" cmp "$s/config/config.vdf" $d/config.before
+check "and Steam's settings are as they were" diff $d/config.before "$s/config/config.vdf"
 journalctl --user -b --no-pager -o cat | grep -i "doctor" | tail -30 | sed 's/^/doctor: /' > /dev/ttyS0
 sudo rm /usr/local/bin/steam; rm -r $d ~/.local/state/halflight/game-doctor.json "$s/steamapps/common/Proton 1"[01].0 "$s/steamapps/appmanifest_900000.acf"; [ "$had" ] || rm -r "$s"; [ "$had2" ] || rm -r ~/.steam
 # ----

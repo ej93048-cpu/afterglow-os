@@ -429,6 +429,7 @@ class GameDoctor(unittest.TestCase):
         gd = self.gd
         bare = '"InstallConfigStore"\n{\n"Software"\n{\n"valve"\n{\n"Steam"\n{\n"cip" "1"\n}\n}\n}\n}\n'
         self.assertIn("proton_10", gd.mapping(gd.with_mapping(bare, "620", gd.choice("proton_10")), "620"))
+        self.assertEqual(gd.with_mapping(gd.with_mapping(bare, "620", gd.choice("proton_10")), "620", None), bare)
         self.config.write_text('"Something" { "else" "1" }')
         with self.assertRaises(ValueError):
             gd.set_mapping(self.root, "620", gd.choice("proton_10"))
@@ -486,6 +487,33 @@ class GameDoctor(unittest.TestCase):
         self.assertEqual(self.config.read_text(), self.CONFIG)
         self.assertIsNone(self.gd.next_fix({**self.note, "failed": ["shaders", "proton:proton_10"]},
                                            {"appid": "620", "tool": self.P11, "kind": "crash", "lasted": 40}, self.root, [self.P11, self.P10], 0))
+
+    def test_the_proton_it_crashed_on_first_is_not_the_next_fix(self):
+        (self.root / "steamapps/shadercache/620/old").unlink()
+        (self.root / "steamapps/shadercache/620").rmdir()
+        self.ran(3000, tool=self.P10)
+        self.ran(40, "crash")
+        fix = self.note["trouble"]["fix"]
+        self.note["trial"] = {"change": self.gd.apply(self.note, "620", fix), "fix": fix, "needs": 600}
+        self.ran(40, "crash", tool=self.P10)
+        t = self.note["trouble"]
+        self.assertIsNone(t["fix"])
+        self.assertEqual(t["why"], "Going back to Proton 10 didn't help, so it's being undone. I have nothing else to try.")
+        self.P11 = {**self.P11, "version": "proton-11.0-2"}             # an update gets a new chance
+        self.assertEqual(self.fix_for(tool=self.P10), "proton:proton_11")
+
+    def test_a_card_gives_its_button_and_only_one_stays(self):
+        gd, bin_ = self.gd, self.root / "bin"
+        bin_.mkdir()
+        for name, does in (("notify-send", "echo 7; sleep 0.2; echo fix"), ("gdbus", f'echo "$*" >> {bin_}/closed')):
+            (bin_ / name).write_text(f"#!/bin/sh\n{does}\n")
+            (bin_ / name).chmod(0o755)
+        gd.CARD = self.root / "card"
+        gd.CARD.write_text("5")
+        with mock.patch.dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}"):
+            self.assertEqual(gd.card("Title", "Text", ("fix", "Fix")), "fix")
+        self.assertTrue((bin_ / "closed").read_text().strip().endswith("CloseNotification 5"))
+        self.assertFalse(gd.CARD.exists())
 
     def test_while_steam_runs_undoing_waits(self):
         with mock.patch.object(self.gd, "steam_pid", return_value=1):
