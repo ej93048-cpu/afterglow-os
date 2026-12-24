@@ -55,6 +55,7 @@ if n != 1:
 open(sys.argv[1], "w").write(new)
 P
 fi
+"$here/match-boost.sh" "$root/usr/lib"
 # Keep that tested pair: CachyOS's script would fetch a newer installer each time.
 swap "$root/usr/local/bin/calamares-online.sh" '    sudo pacman -Sy --noconfirm cachyos-calamares cachyos-installer-libs' \
     '    # Halflight keeps the installer this image was tested with.'
