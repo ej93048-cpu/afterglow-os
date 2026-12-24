@@ -1,10 +1,10 @@
 # Builds Halflight OS (cachyos/) on CachyOS, tests it there, and publishes the packages as
 # a pacman repository in the "halflight" release. Installed PCs get their updates from it.
-name: Build Halflight OS
+name: Try Halflight's desktop (temporary)
 
 on:
   push:
-    branches: [main, cachyos-edition]
+    branches: [cachyos-try-doctor]
     paths: ["cachyos/**", "system_files/**", "build_files/release.conf",
             "tests/**", ".github/workflows/halflight.yml"]
   pull_request:
@@ -76,73 +76,3 @@ jobs:
 
   # The USB installer. It downloads the packages from the "halflight" release while it
   # installs, so it only works once main has been published.
-  iso:
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Free disk space
-        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/share/swift /usr/local/.ghcup
-      - uses: actions/checkout@v4
-      - name: Build the image
-        run: |
-          docker run --rm --privileged -v "$PWD:/src" -w /src cachyos/cachyos:latest bash -euxc '
-            pacman -Syu --noconfirm --needed archiso binutils mkinitcpio-archiso git squashfs-tools grub sudo python-yaml librsvg python-pillow
-            cachyos/iso/build-iso.sh iso'
-          sudo chown -R "$(id -u)" iso; ls -la iso
-      - uses: actions/upload-artifact@v4
-        with: { name: iso, path: iso, compression-level: 0, retention-days: 7 }
-
-  # Install from the USB image onto an empty disk, restart and sign in.
-  install:
-    needs: [build, iso]
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { path: got }
-      - name: Install, restart and sign in
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc &
-          sudo apt-get update -q && sudo apt-get install -qy qemu-system-x86 ovmf imagemagick tesseract-ocr >/dev/null
-          sudo python3 cachyos/iso/install-test.py got/iso/*.iso got/repo install-pictures
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: install-pictures, path: install-pictures, if-no-files-found: ignore }
-
-  # Only main is published, like the image-based OS.
-  publish:
-    needs: [build, desktop, install]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: repo, path: repo }
-      - uses: actions/download-artifact@v4
-        with: { name: iso, path: iso }
-      - name: Publish the packages
-        run: |
-          gh release view halflight >/dev/null 2>&1 || gh release create halflight --latest=false \
-              --title "Halflight OS packages" --notes "The pacman repository installed PCs update from. Replaced by every build."
-          # Packages first, then the list that names them, so the list never points at a
-          # package that isn't there yet. Then older packages go.
-          gh release upload halflight --clobber repo/*.pkg.tar.*
-          gh release upload halflight --clobber repo/halflight.db repo/halflight.files
-          . cachyos/edition.conf
-          if [ "$OFFER" = yes ]; then
-              cp cachyos/offer.json repo/; gh release upload halflight --clobber repo/offer.json
-          fi
-          gh release view halflight --json assets --jq '.assets[].name' | while read -r name; do
-              [ -e "repo/$name" ] || gh release delete-asset halflight "$name" --yes
-          done
-      - name: Publish the USB image
-        run: |
-          mv iso/*.iso iso/halflight-os.iso; (cd iso && sha256sum halflight-os.iso > halflight-os.iso.sha256)
-          gh release view halflight-usb >/dev/null 2>&1 || gh release create halflight-usb --latest=false \
-              --title "Halflight OS USB installer" --notes "Write halflight-os.iso to a USB stick and start the PC from it. Replaced by every build."
-          gh release upload halflight-usb --clobber iso/halflight-os.iso iso/halflight-os.iso.sha256
