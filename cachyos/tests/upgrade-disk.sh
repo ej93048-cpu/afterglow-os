@@ -19,6 +19,8 @@ podman pull -q "$image"
 podman run --rm --privileged --pid=host --security-opt label=disable -v /dev:/dev -v /var/lib/containers:/var/lib/containers \
     -v $m:/target:rshared "$image" bootc install to-filesystem --skip-fetch-check --root-mount-spec "UUID=$root" --boot-mount-spec "UUID=$boot" \
     --karg rootflags=subvol=root --karg rw --karg rhgb --karg quiet --karg vconsole.keymap=gb --karg console=tty0 --karg console=ttyS0 /target
+# It leaves the filesystems read-only.
+for f in /mnt/top $m $m/boot $m/boot/efi; do mount -o remount,rw $f; done
 deploy=$(echo $m/ostree/deploy/default/deploy/*.0); etc="$deploy/etc"
 cp -a "$m/ostree/deploy/default/var/." /mnt/top/var/
 
