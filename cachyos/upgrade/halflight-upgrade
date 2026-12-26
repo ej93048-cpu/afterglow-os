@@ -292,9 +292,11 @@ def tailscale(var=Path("/var")):
     return (var / "lib/tailscale/tailscaled.state").is_file()
 
 
-def extra_packages(var=Path("/var"), homes=Path("/var/home")):
+def extra_packages(var=Path("/var"), homes=Path("/var/home"), etc=Path("/etc")):
     """Programs that came with Afterglow, for PCs where they are in use."""
     out = ["podman", "distrobox"] if any(homes.glob("*/.local/share/containers/storage")) else []
+    if (etc / "cups/printers.conf").exists():
+        out += ["cups", "cups-filters", "ghostscript", "system-config-printer"]
     return out + (["tailscale"] if tailscale(var) else [])
 
 

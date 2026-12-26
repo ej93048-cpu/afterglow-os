@@ -58,6 +58,4 @@ jobs:
             -e ROOT_UUID=$(blkid -s UUID -o value b.img) -e ESP_UUID=$(blkid -s UUID -o value e.img) \
             -e "EXTRA_PACKAGES=podman distrobox linux-cachyos-nvidia-open nvidia-utils lib32-nvidia-utils" cachyos/cachyos:latest /src/upgrade/build.sh $1 > $1.log; }
           run packages || { grep -n -i -m 40 "error\|Trying again\|@@\|conflict" packages.log; tail -60 packages.log; exit 1; }
-          tail -5 packages.log; echo KEYMAP=gb | sudo tee /mnt/@/etc/vconsole.conf
-          run boot || { cat boot.log | tail -150; exit 1; }
-          tail -90 boot.log; sudo du -sh /mnt/@ | cat; df -h /mnt
+          tail -5 packages.log; df -h /mnt          # the start menu needs a real EFI PC: see the other job
