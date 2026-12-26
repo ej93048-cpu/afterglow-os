@@ -1,0 +1,722 @@
+#!/usr/bin/python3
+"""Move a PC from Afterglow OS to Halflight OS without erasing it.
+
+    halflight-upgrade check          can this PC do it? Changes nothing
+    halflight-upgrade install        put Halflight beside Afterglow, and try it at the next restart
+    halflight-upgrade try            in Afterglow: start Halflight at the next restart, once
+    halflight-upgrade go-back        start Afterglow from now on (run it in either system)
+    halflight-upgrade remove         in Afterglow: delete Halflight again
+    halflight-upgrade finish         in Halflight: delete Afterglow and free its space
+
+How it works. Afterglow keeps the system, its data (/var) and the home folders in separate Btrfs
+subvolumes of one partition. Halflight gets subvolumes of its own (@, @log, ...) in the same
+partition and uses the same home subvolume, so the files don't move and aren't copied. Halflight
+is only started once, as a try-out; it becomes the default after someone has signed in to it. If
+it doesn't get that far, turning the PC off and on starts Afterglow.
+
+The two desktops can't use each other's look, so each has its own copy of the desktop's settings
+(DESKTOP below); "arrive" swaps them when the PC starts the other system.
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+IMAGE = "docker.io/cachyos/cachyos:latest"
+STATE = Path("/var/lib/halflight-upgrade")       # in both systems
+WORK = Path("/run/halflight-upgrade")
+TOP = WORK / "top"                               # the whole Btrfs partition
+LOG = Path("/var/log/halflight-upgrade.log")
+SUBVOLUMES = {"@": "/", "@root": "/root", "@srv": "/srv", "@cache": "/var/cache", "@tmp": "/var/tmp", "@log": "/var/log"}
+SAFETY = "home-before-halflight"                 # a snapshot of the home folders
+NEED_GB, NEED_ESP_MB = 25, 400
+LOADER = r"\EFI\limine\limine_x64.efi"
+# Folders of Afterglow's /var that Halflight gets a copy of. On Btrfs a copy takes no space
+# until one of the two changes.
+CARRY = ["lib/flatpak", "lib/bluetooth", "lib/AccountsService", "lib/afterglow"]
+# The desktop's own settings, in the home folder. App settings aren't here: those are shared.
+DESKTOP = [".config/" + p for p in (
+    "plasma*", "kdeglobals", "kdedefaults", "kwin*", "kglobalshortcutsrc", "ksplashrc", "kscreenlockerrc",
+    "kcminputrc", "kactivitymanagerd*", "krunnerrc", "ksmserverrc", "ktimezonedrc", "breezerc", "powerdevilrc",
+    "powermanagementprofilesrc", "gtk-3.0", "gtk-4.0", "gtkrc", "gtkrc-2.0", "xsettingsd", "Trolltech.conf",
+    "afterglow/dusk-applied", "mimeapps.list")] + [
+    ".local/share/kactivitymanagerd", ".local/share/plasma", ".gtkrc-2.0"]
+
+
+class Stop(Exception):
+    """Something the person has to know; the message is shown as it is."""
+
+
+def run(cmd, check=True, **kw):
+    p = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, **kw)
+    if check and p.returncode:
+        raise Stop(f"{' '.join(map(str, cmd))} failed: {(p.stderr or p.stdout).strip()}")
+    return p.stdout.strip()
+
+
+def say(text=""):
+    print(text, flush=True)
+
+
+# ---------------------------------------------------------------- reading the PC
+
+def os_info(root="/"):
+    try:
+        return json.loads((Path(root) / "usr/share/afterglow/image-info.json").read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def this_system():
+    info = os_info()
+    return "halflight" if info.get("base") == "cachyos" else "afterglow" if info else ""
+
+
+def mount_of(path):
+    out = run(["findmnt", "-J", "-T", path, "-o", "TARGET,SOURCE,FSTYPE,UUID,FSROOT"], check=False)
+    try:
+        return json.loads(out)["filesystems"][0]
+    except (ValueError, KeyError, IndexError):
+        return {}
+
+
+def secure_boot(folder="/sys/firmware/efi/efivars"):
+    for f in Path(folder).glob("SecureBoot-*"):
+        return f.read_bytes()[-1:] == b"\x01"
+    return False
+
+
+def encrypted(device):
+    return "crypt" in run(["lsblk", "-nso", "TYPE", device], check=False).split()
+
+
+def free_gb(path):
+    s = os.statvfs(path)
+    return s.f_bavail * s.f_frsize / 1e9
+
+
+def layout():
+    """Where everything is on this Afterglow PC."""
+    system, home, var, esp = (mount_of(p) for p in ("/sysroot", "/var/home", "/var", "/boot/efi"))
+    return {"system": system, "home": home, "var": var, "esp": esp}
+
+
+def subvolume(mount):
+    return mount.get("fsroot", "").strip("/")
+
+
+def problems(l, efi, secure, crypt, free, esp_free, machine, others=()):
+    """Reasons this PC can't be upgraded: [(what, what to do)]."""
+    out = []
+    if machine != "x86_64":
+        out.append(("Halflight only runs on 64-bit Intel and AMD PCs.", ""))
+    if not efi:
+        out.append(("This PC starts in the old BIOS way.", "The upgrade needs UEFI."))
+    if secure:
+        out.append(("Secure Boot is on.", "Halflight can't start with it. Turn it off in the PC's firmware (BIOS) settings; "
+                    "Afterglow works without it too."))
+    if l["system"].get("fstype") != "btrfs":
+        out.append(("The system drive isn't Btrfs.", "Halflight can only be put beside Afterglow on Btrfs."))
+    elif crypt:
+        out.append(("The system drive is encrypted.", "The upgrade can't do that yet."))
+    elif not subvolume(l["home"]) or l["home"].get("uuid") != l["system"].get("uuid") \
+            or subvolume(l["home"]) == subvolume(l["system"]) or subvolume(l["home"]) == subvolume(l["var"]):
+        out.append(("The home folders aren't in a subvolume of their own on the system drive.", "The upgrade can't share them."))
+    if l["esp"].get("fstype") != "vfat":
+        out.append(("The EFI partition wasn't found at /boot/efi.", ""))
+    elif esp_free < NEED_ESP_MB / 1000:
+        out.append((f"The EFI partition has {esp_free * 1000:.0f} MB free.", f"Halflight's start files need {NEED_ESP_MB} MB."))
+    if free < NEED_GB:
+        out.append((f"The system drive has {free:.0f} GB free.", f"Free up space until it has {NEED_GB} GB."))
+    if others:
+        out.append((f"The system drive already has {', '.join(others)}, which this upgrade didn't make.", ""))
+    return out
+
+
+def check_pc():
+    l = layout()
+    source = l["system"].get("source", "").split("[")[0]
+    esp = mount_of("/boot/efi")
+    out = problems(l, Path("/sys/firmware/efi").is_dir(), secure_boot(), encrypted(source) if source else False,
+                   free_gb("/var/home"), free_gb("/boot/efi") if esp.get("target") == "/boot/efi" else 0, os.uname().machine)
+    if not shutil.which("podman"):
+        out.append(("Podman isn't installed.", "It comes with Afterglow; the upgrade uses it to put Halflight together."))
+    return l, out
+
+
+# ---------------------------------------------------------------- what is carried over
+
+def people(etc):
+    """The accounts on this PC: [{passwd fields, "hash", "groups"}], from /etc of Afterglow."""
+    shadow = dict(line.split(":", 1) for line in (etc / "shadow").read_text().splitlines() if ":" in line)
+    groups = [line.split(":") for line in (etc / "group").read_text().splitlines() if line.count(":") == 3]
+    out = []
+    for line in (etc / "passwd").read_text().splitlines():
+        f = line.split(":")
+        if len(f) == 7 and f[2].isdigit() and 1000 <= int(f[2]) < 60000:
+            out.append({"line": f, "shadow": shadow.get(f[0], "!:::::::"),
+                        "gid_line": next((g for g in groups if g[2] == f[3]), [f[0], "x", f[3], ""]),
+                        "groups": [g[0] for g in groups if f[0] in g[3].split(",")]})
+    return out
+
+
+def add_people(target, users, root_shadow=None):
+    """Write them into Halflight's /etc, with the same numbers, folders and passwords."""
+    etc = target / "etc"
+    lines = {n: (etc / n).read_text().splitlines() for n in ("passwd", "shadow", "group", "gshadow")}
+    basic = ["wheel", "sys", "lp", "video", "network", "storage", "audio", "rfkill", "users"]
+    for u in users:
+        f, gid = list(u["line"]), u["gid_line"]
+        name = f[0]
+        if not (target / f[6].lstrip("/")).exists():
+            f[6] = "/bin/bash"
+        for n in ("passwd", "shadow", "gshadow"):
+            lines[n] = [x for x in lines[n] if not x.startswith(name + ":")]
+        lines["passwd"].append(":".join(f))
+        lines["shadow"].append(f"{name}:{u['shadow']}")
+        if not any(x.split(":")[2] == gid[2] for x in lines["group"]):
+            lines["group"].append(f"{gid[0]}:x:{gid[2]}:")
+            lines["gshadow"].append(f"{gid[0]}:!::")
+        admin = "wheel" in u["groups"]
+        for wanted in [g for g in basic if g != "wheel" or admin] + u["groups"]:
+            for i, x in enumerate(lines["group"]):
+                g = x.split(":")
+                if g[0] == wanted and name not in g[3].split(","):
+                    g[3] = ",".join(filter(None, [g[3], name]))
+                    lines["group"][i] = ":".join(g)
+            for i, x in enumerate(lines["gshadow"]):
+                g = x.split(":")
+                if g[0] == wanted and len(g) == 4 and name not in g[3].split(","):
+                    g[3] = ",".join(filter(None, [g[3], name]))
+                    lines["gshadow"][i] = ":".join(g)
+    if root_shadow:
+        lines["shadow"] = [f"root:{root_shadow}" if x.startswith("root:") else x for x in lines["shadow"]]
+    for n, text in lines.items():
+        path = etc / n
+        mode = path.stat().st_mode
+        path.write_text("\n".join(text) + "\n")
+        path.chmod(mode)
+
+
+def drives(fstab):
+    """Other drives in Afterglow's fstab: [(line for Halflight, folder, link)]. Afterglow's /mnt
+    is a link to /var/mnt; both names keep working."""
+    system = {"/", "/boot", "/boot/efi", "/efi", "/var", "/home", "/var/home", "/sysroot", "/tmp", "/var/tmp", "/root"}
+    out = []
+    for line in fstab.splitlines():
+        f = line.split()
+        if len(f) < 4 or f[0].startswith("#") or not f[1].startswith("/") or f[1] in system or f[2] == "swap":
+            continue
+        folder, link = f[1], ""
+        if folder.startswith(("/mnt/", "/var/mnt/")):
+            rest = folder.split("/mnt/", 1)[1]
+            folder, link = "/var/mnt/" + rest, "/mnt/" + rest.split("/")[0]
+        # Without nofail, a drive that isn't there would stop the PC from starting.
+        options = [o for o in f[3].split(",") if not re.match(r"(\w*context=|seclabel)", o)]
+        if "nofail" not in options:
+            options.append("nofail")
+        f[1], f[3] = folder, ",".join(options)
+        f += ["0", "0"][len(f) - 4:] if len(f) < 6 else []
+        out.append(("  ".join(f), folder, link))
+    return out
+
+
+def fstab_text(uuid, home, esp_uuid, extra, options="noatime,compress=zstd:1"):
+    lines = ["# Written by halflight-upgrade. Halflight's own parts, then the home folders it shares with",
+             "# Afterglow OS (under both names Afterglow uses for them), then your other drives."]
+    lines += [f"UUID={uuid}  {where}  btrfs  subvol=/{name},{options}  0  0" for name, where in SUBVOLUMES.items()]
+    lines += [f"UUID={uuid}  {where}  btrfs  subvol=/{home},{options}  0  0" for where in ("/home", "/var/home")]
+    lines += [f"UUID={esp_uuid}  /boot  vfat  defaults,umask=0077  0  2"]
+    return "\n".join(lines + [line for line, _, _ in extra]) + "\n"
+
+
+def carry_over(l, target, etc=Path("/etc"), var=Path("/var"), cmdline=None):
+    """Accounts, drives, networks, language and apps, into Halflight's own folders."""
+    uuid = l["system"]["uuid"]
+    root = dict(x.split(":", 1) for x in (etc / "shadow").read_text().splitlines() if ":" in x).get("root")
+    add_people(target, people(etc), root)
+    extra = drives((etc / "fstab").read_text())
+    (target / "etc/fstab").write_text(fstab_text(uuid, subvolume(l["home"]), l["esp"]["uuid"], extra))
+    (target / "var/home").mkdir(parents=True, exist_ok=True)
+    for _, folder, link in extra:
+        (target / folder.lstrip("/")).mkdir(parents=True, exist_ok=True)
+        if link and not os.path.lexists(target / link.lstrip("/")):
+            (target / link.lstrip("/")).symlink_to("/var" + link)
+    for name in ("hostname", "locale.conf", "vconsole.conf", "adjtime", "subuid", "subgid",
+                 "X11/xorg.conf.d/00-keyboard.conf", "cups/printers.conf"):
+        if (etc / name).is_file():
+            (target / "etc" / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(etc / name, target / "etc" / name)
+    # The keyboard layout of the console can also be on the kernel's command line.
+    keymap = re.search(r"\bvconsole\.keymap=(\S+)", Path("/proc/cmdline").read_text() if cmdline is None else cmdline)
+    vconsole = target / "etc/vconsole.conf"
+    text = vconsole.read_text() if vconsole.exists() else ""
+    if keymap and "KEYMAP=" not in text:
+        vconsole.write_text(text + f"KEYMAP={keymap[1]}\n")
+    elif not text:
+        vconsole.write_text("KEYMAP=us\n")
+    if (etc / "localtime").is_symlink():
+        zone = os.readlink(etc / "localtime").split("zoneinfo/")[-1]
+        (target / "etc/localtime").unlink(missing_ok=True)
+        (target / "etc/localtime").symlink_to("/usr/share/zoneinfo/" + zone)
+    locale = target / "etc/locale.conf"
+    wanted = set(re.findall(r'^L\w+="?([\w@.-]+)', locale.read_text(), re.M)) if locale.exists() else set()
+    if not wanted:
+        locale.write_text("LANG=en_US.UTF-8\n")
+        wanted = {"en_US.UTF-8"}
+    names = sorted(w for w in wanted | {"en_US.UTF-8"} if w.lower().endswith(("utf-8", "utf8")) and not w.startswith("C."))
+    with open(target / "etc/locale.gen", "a") as f:
+        f.writelines(re.sub(r"(?i)utf-?8$", "UTF-8", n) + " UTF-8\n" for n in names)
+    for src, dest in [(etc / "NetworkManager/system-connections", "etc/NetworkManager/system-connections"),
+                      (etc / "cups/ppd", "etc/cups/ppd")] + [(var / c, "var/" + c) for c in carried(var)]:
+        if src.is_dir():
+            shutil.rmtree(target / dest, ignore_errors=True)
+            (target / dest).parent.mkdir(parents=True, exist_ok=True)
+            run(["cp", "-a", "--reflink=auto", "--no-preserve=context", src, target / dest])
+
+
+def carried(var):
+    out = list(CARRY)
+    if tailscale(var):
+        out.append("lib/tailscale")
+    return out
+
+
+def tailscale(var=Path("/var")):
+    return (var / "lib/tailscale/tailscaled.state").is_file()
+
+
+def extra_packages(var=Path("/var"), homes=Path("/var/home")):
+    """Programs that came with Afterglow, for PCs where they are in use."""
+    out = ["podman", "distrobox"] if any(homes.glob("*/.local/share/containers/storage")) else []
+    return out + (["tailscale"] if tailscale(var) else [])
+
+
+# ---------------------------------------------------------------- the desktop's settings
+
+def desktop_files(home):
+    return sorted({p.relative_to(home) for pattern in DESKTOP for p in home.glob(pattern)})
+
+
+def swap_desktop(home, old, new):
+    """Keep the desktop settings of the system that was used last, and put back this one's. The
+    first time there are none for this one: they stay as they are, and Halflight's first sign-in
+    turns them into its own look."""
+    store = home / ".local/state/halflight-upgrade"
+    keep, back = store / old, store / new
+    fresh = store / (old + ".new")
+    shutil.rmtree(fresh, ignore_errors=True)
+    fresh.mkdir(parents=True)
+    names = desktop_files(home)
+    for rel in names:
+        (fresh / rel).parent.mkdir(parents=True, exist_ok=True)
+        run(["cp", "-a", "--reflink=auto", home / rel, fresh / rel])
+    shutil.rmtree(keep, ignore_errors=True)
+    fresh.rename(keep)
+    if not back.is_dir():
+        return False
+    for rel in names:
+        path = home / rel
+        shutil.rmtree(path) if path.is_dir() and not path.is_symlink() else path.unlink()
+    for rel in desktop_files(back):
+        (home / rel).parent.mkdir(parents=True, exist_ok=True)
+        run(["cp", "-a", "--reflink=auto", back / rel, home / rel])
+    return True
+
+
+def arrive(system):
+    """At every start of either system, before anyone can sign in."""
+    homes = Path("/var/home")
+    marker = homes / ".halflight-upgrade"
+    last = marker.read_text().strip() if marker.exists() else "afterglow"
+    if last == system:
+        return
+    if system == "halflight" and not (STATE / "first-start").exists():
+        # The files as Afterglow left them, instead of as they were during the install.
+        with whole_partition(mount_of("/var/home")["uuid"]):
+            new = TOP / (SAFETY + ".new")
+            if new.exists():
+                run(["btrfs", "subvolume", "delete", new])
+            run(["btrfs", "subvolume", "snapshot", "-r", TOP / state()["home"], new])
+            if (TOP / SAFETY).exists():
+                run(["btrfs", "subvolume", "delete", TOP / SAFETY])
+            new.rename(TOP / SAFETY)
+        (STATE / "first-start").touch()
+    failed = False
+    for line in Path("/etc/passwd").read_text().splitlines():
+        f = line.split(":")
+        home = homes / Path(f[5]).name
+        if 1000 <= int(f[2]) < 60000 and home.is_dir() and home.stat().st_uid == int(f[2]):
+            p = subprocess.run(["runuser", "-u", f[0], "--", "/usr/bin/python3", Path(__file__).resolve(),
+                                "swap-desktop", home, last, system])
+            failed = failed or p.returncode != 0
+            if system == "afterglow":
+                # Halflight doesn't label files for SELinux: first what signing in needs.
+                run(["restorecon", "-RF", home / ".config", home / ".local/share/kactivitymanagerd"], check=False)
+    marker.write_text(system + "\n")
+    if system == "afterglow":
+        subprocess.run(["systemd-run", "--no-block", "--nice=19", "--unit=halflight-upgrade-labels", "restorecon", "-R", "/var/home"])
+    if failed:
+        sys.exit("Some desktop settings couldn't be swapped.")
+
+
+# ---------------------------------------------------------------- the firmware's list of systems
+
+def boot_entries(text=None):
+    """(order, next, {number: rest of the line})."""
+    text = run(["efibootmgr"]) if text is None else text
+    order = re.search(r"^BootOrder: *([\w,]+)", text, re.M)
+    following = re.search(r"^BootNext: *(\w+)", text, re.M)
+    found = dict(re.findall(r"^Boot([0-9A-Fa-f]{4})\*? +(.*)$", text, re.M))
+    return order[1].split(",") if order else [], following[1] if following else "", found
+
+
+def ours(entries):
+    """The number of Halflight's entry."""
+    return next((n for n, line in entries.items() if "limine_x64.efi" in line.lower()), "")
+
+
+def fedora(entries):
+    return [n for n, line in entries.items() if re.search(r"[\\/]efi[\\/]fedora[\\/]", line, re.I)]
+
+
+def put_first(numbers):
+    order, _, _ = boot_entries()
+    run(["efibootmgr", "-o", ",".join(numbers + [n for n in order if n not in numbers])])
+
+
+# ---------------------------------------------------------------- the steps
+
+class whole_partition:
+    """The top of the Btrfs partition, mounted at TOP."""
+    def __init__(self, uuid):
+        self.uuid = uuid
+
+    def __enter__(self):
+        TOP.mkdir(parents=True, exist_ok=True)
+        if not os.path.ismount(TOP):
+            run(["mount", "-t", "btrfs", "-o", "subvolid=5,compress=zstd:1", "UUID=" + self.uuid, TOP])
+
+    def __exit__(self, *_):
+        run(["umount", TOP], check=False)
+        if os.path.ismount(TOP):
+            run(["umount", "-l", TOP], check=False)
+
+
+def state():
+    try:
+        return json.loads((STATE / "state.json").read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def save_state(folder, data):
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "state.json").write_text(json.dumps(data, indent=1) + "\n")
+
+
+def delete_subvolumes(names):
+    """Delete them with everything inside, also subvolumes inside them."""
+    for name in names:
+        top = TOP / name
+        if not top.exists():
+            continue
+        listed = run(["btrfs", "subvolume", "list", TOP]).splitlines()
+        inside = [line.split(" path ", 1)[1] for line in listed if " path " in line]
+        for path in sorted((p for p in inside if p.startswith(name + "/")), key=len, reverse=True):
+            run(["btrfs", "property", "set", "-f", TOP / path, "ro", "false"], check=False)
+            run(["btrfs", "subvolume", "delete", TOP / path])
+        run(["btrfs", "subvolume", "delete", top])
+
+
+def container(step, uuid, esp_uuid, log):
+    cmd = ["podman", "run", "--rm", "--privileged", "--network=host", "--security-opt", "label=disable",
+           "--name", "halflight-upgrade", "-v", "/dev:/dev", "-v", f"{HERE.parent}:/src:ro",
+           "-e", f"ROOT_UUID={uuid}", "-e", f"ESP_UUID={esp_uuid}", "-e", "SUBVOLUMES=" + " ".join(
+               f"{n}:{w}" for n, w in SUBVOLUMES.items()),
+           "-e", "EXTRA_PACKAGES=" + " ".join(extra_packages() + os.environ.get("HALFLIGHT_EXTRA_PACKAGES", "").split()),
+           IMAGE, "/src/upgrade/build.sh", step]
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace") as p:
+        for line in p.stdout:
+            log.write(line)
+            log.flush()
+            if line.startswith("==> "):
+                say("   " + line[4:].strip())
+    if p.returncode:
+        raise Stop(f"Putting Halflight together failed. The details are at the end of {LOG}.")
+
+
+UNIT = """[Unit]
+Description=Use {name}'s desktop settings after the other system was running
+RequiresMountsFor=/var/home
+Before=display-manager.service systemd-user-sessions.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 {script} arrive
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target
+"""
+CONFIRM = """[Unit]
+Description=Make Halflight the system this PC starts, once someone has signed in
+After=display-manager.service
+ConditionPathExists=!/var/lib/halflight-upgrade/confirmed
+
+[Service]
+ExecStart=/usr/bin/python3 {script} confirm
+
+[Install]
+WantedBy=graphical.target
+"""
+
+
+def put_tool(root, name):
+    """This script and the service that runs "arrive", in one of the two systems."""
+    folder = root / "var/lib/halflight-upgrade"
+    folder.mkdir(parents=True, exist_ok=True)
+    script = folder / "halflight-upgrade"
+    if script.resolve() != Path(__file__).resolve():
+        shutil.copy(__file__, script)
+    units, where = root / "etc/systemd/system", "/var/lib/halflight-upgrade/halflight-upgrade"
+    texts = {"halflight-upgrade-arrive.service": (UNIT, "multi-user.target")}
+    if name == "Halflight":
+        texts["halflight-upgrade-confirm.service"] = (CONFIRM, "graphical.target")
+    for unit, (text, target) in texts.items():
+        (units / f"{target}.wants").mkdir(parents=True, exist_ok=True)
+        (units / unit).write_text(text.format(name=name, script=where))
+        link = units / f"{target}.wants" / unit
+        link.unlink(missing_ok=True)
+        link.symlink_to("/etc/systemd/system/" + unit)
+
+
+def install(yes):
+    if this_system() != "afterglow":
+        raise Stop("This upgrades a PC that runs Afterglow OS, and this isn't one.")
+    if state().get("installed"):
+        raise Stop("Halflight is already on this PC. Restart and choose it, or delete it with: halflight-upgrade remove")
+    l, wrong = check_pc()
+    if wrong:
+        report(l, wrong)
+        raise Stop("Nothing was changed.")
+    uuid, home = l["system"]["uuid"], subvolume(l["home"])
+    say("Halflight will be put beside Afterglow. Your files stay where they are, and Afterglow stays")
+    say("on this PC until you delete it. A backup of anything you can't lose is still a good idea.")
+    say("It downloads several GB and takes a while; you can keep using the PC.")
+    if not yes and input("Type yes to start: ").strip().lower() != "yes":
+        raise Stop("Nothing was changed.")
+    had_image = subprocess.run(["podman", "image", "exists", IMAGE]).returncode == 0
+    order, _, entries = boot_entries()
+    loose = [p for p in ("limine.conf", "EFI/limine") if (Path("/boot/efi") / p).exists()]
+    data = {"uuid": uuid, "home": home, "system": subvolume(l["system"]), "var": subvolume(l["var"]),
+            "esp_uuid": l["esp"]["uuid"], "installed": False}
+    with whole_partition(uuid), open(LOG, "a") as log:
+        there = [n for n in [*SUBVOLUMES, SAFETY] if (TOP / n).exists()]
+        if (there or loose) and not state():
+            raise Stop(f"This PC already has {', '.join(there + loose)}, which this upgrade didn't make. Nothing was changed.")
+        save_state(STATE, data)                  # from here on, what is there is ours
+        delete_subvolumes([*SUBVOLUMES, SAFETY])
+        try:
+            say("1. Downloading and installing Halflight")
+            for name in SUBVOLUMES:
+                run(["btrfs", "subvolume", "create", TOP / name])
+            (TOP / "@tmp").chmod(0o1777)
+            container("packages", uuid, l["esp"]["uuid"], log)
+            say("2. Bringing over your account, drives, networks and apps")
+            carry_over(l, TOP / "@")
+            put_tool(TOP / "@", "Halflight")
+            save_state(TOP / "@/var/lib/halflight-upgrade", data)
+            say("3. Adding it to the start menu")
+            container("boot", uuid, l["esp"]["uuid"], log)
+            _, _, entries = boot_entries()
+            number = ours(entries)
+            if not number:
+                raise Stop("The PC's firmware didn't accept the new start entry.")
+            run(["btrfs", "subvolume", "snapshot", "-r", TOP / home, TOP / SAFETY])
+            put_tool(Path("/"), "Afterglow")
+            (Path("/var/home") / ".halflight-upgrade").write_text("afterglow\n")
+            # Afterglow stays the default. Only the next start goes to Halflight.
+            run(["efibootmgr", "-o", ",".join([n for n in order if n != number] + [number])])
+            run(["efibootmgr", "-n", number])
+            data["installed"] = True
+            save_state(STATE, data)
+            save_state(TOP / "@/var/lib/halflight-upgrade", data)
+        except BaseException:
+            say("It didn't work. Taking the unfinished parts off again; Afterglow stays as it was.")
+            clean_up(order)
+            raise
+        finally:
+            if not had_image:
+                run(["podman", "rmi", IMAGE], check=False)
+    say()
+    say("Halflight is ready. Restart to try it, and sign in with your usual password.")
+    say("If it doesn't start, turn the PC off and on again: that starts Afterglow.")
+
+
+def clean_up(order=None):
+    """Take Halflight off again. Needs TOP."""
+    esp = Path("/boot/efi")
+    _, _, entries = boot_entries()
+    number = ours(entries)
+    if number:
+        run(["efibootmgr", "-b", number, "-B"], check=False)
+    if order:
+        run(["efibootmgr", "-o", ",".join(n for n in order if n != number)], check=False)
+    machine = TOP / "@/etc/machine-id"
+    ident = machine.read_text().strip() if machine.is_file() else ""
+    if re.fullmatch(r"[0-9a-f]{32}", ident):
+        shutil.rmtree(esp / ident, ignore_errors=True)
+    shutil.rmtree(esp / "EFI/limine", ignore_errors=True)
+    for f in [esp / "halflight.jpg", *esp.glob("limine.conf*"), *esp.glob("limine_history*")]:
+        shutil.rmtree(f) if f.is_dir() else f.unlink()
+    delete_subvolumes([*SUBVOLUMES, SAFETY])
+    for unit in ("halflight-upgrade-arrive.service",):
+        for f in (f"multi-user.target.wants/{unit}", unit):
+            (Path("/etc/systemd/system") / f).unlink(missing_ok=True)
+    (Path("/var/home") / ".halflight-upgrade").unlink(missing_ok=True)
+    (STATE / "state.json").unlink(missing_ok=True)
+
+
+def signed_in():
+    """Someone is using a desktop here, not just looking at the sign-in screen."""
+    for line in run(["loginctl", "list-sessions", "--no-legend"], check=False).splitlines():
+        s = run(["loginctl", "show-session", line.split()[0], "-p", "Class", "-p", "Type", "-p", "State"], check=False)
+        if "Class=user\n" in s + "\n" and re.search(r"Type=(wayland|x11)", s) and "State=active" in s:
+            return True
+    return False
+
+
+def confirm():
+    """The try-out worked once someone has had a desktop for a minute."""
+    since = None
+    while since is None or time.monotonic() - since < 60:
+        since = (since or time.monotonic()) if signed_in() else None
+        time.sleep(5)
+    number = ours(boot_entries()[2])
+    if number:
+        put_first([number])
+        (STATE / "confirmed").touch()
+
+
+def try_again():
+    number = ours(boot_entries()[2])
+    if not number or not state().get("installed"):
+        raise Stop("Halflight isn't on this PC.")
+    run(["efibootmgr", "-n", number])
+    say("The next restart starts Halflight, once.")
+
+
+def go_back():
+    _, _, entries = boot_entries()
+    old = [n for n in boot_entries()[0] if n in fedora(entries)] or fedora(entries)
+    if not old:
+        raise Stop("Afterglow isn't on this PC any more.")
+    put_first(old)
+    run(["efibootmgr", "-N"], check=False)
+    say("This PC starts Afterglow from now on. Restart to go there; Halflight stays in the PC's start menu.")
+
+
+def remove(yes):
+    if this_system() != "afterglow":
+        raise Stop("Restart into Afterglow first (halflight-upgrade go-back), then run this again.")
+    s = state()
+    if not s:
+        raise Stop("Halflight isn't on this PC.")
+    say("This deletes Halflight, with any apps you added to it. Your files stay.")
+    if not yes and input("Type yes to delete Halflight: ").strip().lower() != "yes":
+        raise Stop("Nothing was changed.")
+    with whole_partition(s["uuid"]):
+        clean_up()
+    say("Halflight is gone.")
+
+
+def finish(yes):
+    if this_system() != "halflight" or not (STATE / "confirmed").exists():
+        raise Stop("Run this in Halflight, once you have used it.")
+    s = state()
+    if s.get("finished"):
+        raise Stop("Afterglow is already gone.")
+    say("This deletes Afterglow OS and the safety copy of your files from the day you moved. Your files stay.")
+    say("After this there is no way back except installing Afterglow again.")
+    if not yes and input("Type yes to delete Afterglow: ").strip().lower() != "yes":
+        raise Stop("Nothing was changed.")
+    before = free_gb("/home")
+    with whole_partition(s["uuid"]):
+        delete_subvolumes([s["system"], s["var"], SAFETY])
+    esp, (_, _, entries) = Path("/boot"), boot_entries()
+    for number in fedora(entries):
+        run(["efibootmgr", "-b", number, "-B"], check=False)
+    conf = esp / "limine.conf"
+    conf.write_text(re.sub(r"(?m)^/Afterglow OS.*\n(?:[ \t]+.*\n)*", "", conf.read_text()))
+    shutil.rmtree(esp / "EFI/fedora", ignore_errors=True)
+    # The fallback start file was Afterglow's too.
+    run(["limine-install", "--fallback"], check=False)
+    run(["systemctl", "disable", "halflight-upgrade-arrive.service", "halflight-upgrade-confirm.service"], check=False)
+    (Path("/var/home") / ".halflight-upgrade").unlink(missing_ok=True)
+    save_state(STATE, dict(s, finished=True))
+    subprocess.run(["btrfs", "filesystem", "sync", "/"])
+    say(f"Afterglow is gone. Space that is freed shows up over the next minutes ({before:.0f} GB was free before).")
+
+
+def report(l, wrong):
+    say("Halflight upgrade check")
+    if wrong:
+        say("This PC can't be upgraded yet:")
+        for what, todo in wrong:
+            say(f"  - {what}{' ' + todo if todo else ''}")
+    else:
+        say("This PC can be upgraded.")
+    names = [p["line"][0] for p in people(Path("/etc"))]
+    say(f"  Free space: {free_gb('/var/home'):.0f} GB (needs {NEED_GB})")
+    if names:
+        say("  Accounts that come over: " + ", ".join(names))
+    try:
+        others = [folder for _, folder, _ in drives(Path("/etc/fstab").read_text())]
+        say("  Other drives that come over: " + (", ".join(others) or "none"))
+    except OSError:
+        pass
+    added = [str(p) for p in map(Path, ("/var/usrlocal/bin", "/var/opt", "/var/lib/extensions")) if p.is_dir() and any(p.iterdir())]
+    if added:
+        say("  Programs here don't come over: " + ", ".join(added))
+
+
+def main():
+    p = argparse.ArgumentParser(description="Move this PC from Afterglow OS to Halflight OS without erasing it.")
+    p.add_argument("command", choices=["check", "install", "try", "go-back", "remove", "finish", "arrive", "confirm", "swap-desktop"],
+                   metavar="check | install | try | go-back | remove | finish")
+    p.add_argument("rest", nargs="*", help=argparse.SUPPRESS)
+    p.add_argument("--yes", action="store_true", help="don't ask")
+    a = p.parse_args()
+    if a.command == "swap-desktop":
+        swap_desktop(Path(a.rest[0]), a.rest[1], a.rest[2])
+        return
+    if os.geteuid() != 0:
+        raise Stop(f"Run it with sudo: sudo {sys.argv[0]} {a.command}")
+    if a.command == "check":
+        l, wrong = check_pc()
+        report(l, wrong)
+        sys.exit(1 if wrong else 0)
+    os.environ["LC_ALL"] = "C.UTF-8"
+    if a.command in ("install", "remove", "finish") and not os.environ.get("HALFLIGHT_INHIBITED"):
+        # The PC must not fall asleep half way through.
+        os.environ["HALFLIGHT_INHIBITED"] = "1"
+        os.execvp("systemd-inhibit", ["systemd-inhibit", "--what=shutdown:sleep:idle", "--who=Halflight upgrade",
+                                      "--why=Changing the system", sys.executable, *sys.argv])
+    {"install": lambda: install(a.yes), "try": try_again, "go-back": go_back, "remove": lambda: remove(a.yes), "finish": lambda: finish(a.yes),
+     "arrive": lambda: arrive(this_system()), "confirm": confirm}[a.command]()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Stop as e:
+        sys.exit(str(e))
+    except KeyboardInterrupt:
+        sys.exit("Stopped.")

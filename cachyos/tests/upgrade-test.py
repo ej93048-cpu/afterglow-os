@@ -1,0 +1,246 @@
+#!/usr/bin/python3
+"""Upgrade an installed Afterglow OS to Halflight in a virtual machine, start it, fail a start, go
+back, and finish: upgrade-test.py VM OUT      (VM comes from upgrade-disk.sh)"""
+import json
+import shlex
+import shutil
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+VM, OUT = (Path(a).resolve() for a in sys.argv[1:3])
+OUT.mkdir(parents=True, exist_ok=True)
+SRC = Path(__file__).resolve().parents[1]
+PASSWORD = "dusk-4821-pass"
+SSH = ["-i", str(VM / "key"), "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR",
+       "-o", "ConnectTimeout=5", "-o", "ServerAliveInterval=15"]
+TOOL = "sudo /home/sam/cachyos/upgrade/halflight-upgrade"
+failed = []
+
+
+class Machine:
+    def __init__(self):
+        shutil.copy("/usr/share/OVMF/OVMF_VARS_4M.fd", VM / "efivars.fd")
+        self.proc = subprocess.Popen([
+            "qemu-system-x86_64", "-enable-kvm", "-machine", "q35", "-cpu", "host", "-m", "8G", "-smp", "4",
+            "-vga", "none", "-device", "virtio-vga,xres=1280,yres=800", "-display", "none",
+            "-drive", "if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd",
+            "-drive", f"if=pflash,format=raw,file={VM}/efivars.fd",
+            "-drive", f"file={VM}/disk.img,if=none,id=hd,format=raw,cache=unsafe,discard=unmap", "-device", "nvme,drive=hd,serial=one,bootindex=0",
+            "-drive", f"file={VM}/second.img,if=virtio,format=raw", "-device", "virtio-rng-pci",
+            "-nic", "user,model=virtio,hostfwd=tcp:127.0.0.1:2222-:22", "-qmp", "unix:/tmp/qmp,server,nowait",
+            "-serial", f"file:{OUT}/serial.log"])
+        for _ in range(50):
+            try:
+                self.sock = socket.socket(socket.AF_UNIX)
+                self.sock.connect("/tmp/qmp")
+                break
+            except OSError:
+                time.sleep(.2)
+        self.lines = self.sock.makefile()
+        self.lines.readline()
+        self.qmp("qmp_capabilities")
+
+    def qmp(self, command, **args):
+        self.sock.sendall(json.dumps({"execute": command, "arguments": args}).encode() + b"\n")
+        while True:
+            answer = json.loads(self.lines.readline())
+            if "error" in answer:
+                raise RuntimeError(answer["error"])
+            if "return" in answer:
+                return answer["return"]
+
+    def shot(self, name):
+        self.qmp("screendump", filename="/tmp/screen.ppm")
+        subprocess.run(["convert", "/tmp/screen.ppm", OUT / f"{name}.png"], check=True)
+        print("picture:", name, flush=True)
+
+    def keys(self, *names):
+        self.qmp("send-key", keys=[{"type": "qcode", "data": n} for n in names])
+        time.sleep(.15)
+
+    def type(self, text):
+        # The PC has a British keyboard; these characters are in the same place on it.
+        for c in text:
+            self.keys("minus" if c == "-" else c)
+
+
+def ssh(command, check=True, timeout=120, show=False):
+    p = subprocess.run(["ssh", *SSH, "-p", "2222", "sam@127.0.0.1", command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                       text=True, timeout=timeout)
+    if show or (check and p.returncode):
+        print(f"$ {command}\n{p.stdout}", flush=True)
+    if check and p.returncode:
+        raise SystemExit(f"FAILED: {command}")
+    return p.stdout.strip()
+
+
+def ok(what, command, want=None):
+    """One check; the test goes on when it fails and fails at the end."""
+    out = subprocess.run(["ssh", *SSH, "-p", "2222", "sam@127.0.0.1", command], capture_output=True, text=True, timeout=180)
+    good = out.returncode == 0 and (want is None or out.stdout.strip() == want)
+    print(f"{'ok' if good else 'NOT OK'}: {what}" + ("" if good else f"\n    {out.stdout[-1500:]}{out.stderr[-500:]}"), flush=True)
+    if not good:
+        failed.append(what)
+
+
+def wait_for(system, old_boot="", seconds=300):
+    """Wait until the PC has started again and answers; stop if it is the wrong system."""
+    end = time.time() + seconds
+    while time.time() < end:
+        try:
+            out = ssh("cat /proc/sys/kernel/random/boot_id; python3 -c \"import json; print(json.load(open('/usr/share/afterglow/image-info.json'))['name'])\"", check=False, timeout=20)
+        except subprocess.TimeoutExpired:
+            continue
+        got = out.splitlines()
+        if len(got) == 2 and got[0] != old_boot:
+            print("Started:", got[1], flush=True)
+            if got[1] != system:
+                raise SystemExit(f"FAILED: {got[1]} started instead of {system}")
+            return got[0]
+        time.sleep(3)
+    pc.shot("stuck")
+    raise SystemExit(f"FAILED: {system} didn't start")
+
+
+def restart(system, boot):
+    ssh("sudo systemctl reboot", check=False)
+    return wait_for(system, boot)
+
+
+def sign_in(name):
+    time.sleep(25)
+    pc.shot(f"{name}-sign-in")
+    pc.keys("ctrl")
+    pc.type(PASSWORD)
+    pc.keys("ret")
+    time.sleep(60)
+    pc.shot(f"{name}-desktop")
+    ok(f"signed in with the same password ({name})", "loginctl show-user sam -p Display --value | xargs -I{} loginctl show-session {} -p Type --value", "wayland")
+
+
+def files(when):
+    ok(f"every file is the same ({when})", "cd ~ && sha256sum --quiet -c ~/files.sha256 && git -C 'Documents/Unreal Projects/FastFoodSim' log --oneline | grep 'Day 8'")
+
+
+def first(which):
+    return f"n=$(sudo efibootmgr | sed -n 's/^BootOrder: *\\([0-9A-F]*\\).*/\\1/p'); sudo efibootmgr | grep -i \"^Boot$n.*{which}\""
+
+
+def test():
+    boot = wait_for("Afterglow OS")
+    print(ssh("cat /proc/cmdline; findmnt -t btrfs,vfat,ext4; getenforce; df -h /var/home; sudo efibootmgr"), flush=True)
+    subprocess.run(["scp", *SSH, "-P", "2222", "-rpq", SRC, "sam@127.0.0.1:cachyos"], check=True)
+    subprocess.run(["scp", *SSH, "-P", "2222", "-q", VM / "files.sha256", "sam@127.0.0.1:"], check=True)
+    files("at the start")
+    sign_in("1-afterglow")
+    ssh("sudo systemctl start --no-block afterglow-flatpak-setup.service")
+    ssh("for i in $(seq 90); do flatpak info com.github.tchx84.Flatseal >/dev/null 2>&1 && exit 0; sleep 5; done; exit 1", timeout=600)
+    ssh("cp -r ~/.config /tmp/config-before; mkdir -p ~/.config/someapp; echo one > ~/.config/someapp/settings")
+    ssh("sha256sum ~/.config/kdeglobals ~/.config/plasma-org.kde.plasma.desktop-appletsrc > ~/desktop.sha256", check=False)
+    ssh(f"{TOOL} check", show=True)
+
+    started = time.time()
+    extra = "HALFLIGHT_EXTRA_PACKAGES='linux-cachyos-nvidia-open nvidia-utils lib32-nvidia-utils'"      # the biggest case
+    ssh(f"sudo {extra} {TOOL.removeprefix('sudo ')} install --yes", check=False, timeout=5400, show=True)
+    print(f"The install took {(time.time() - started) / 60:.0f} minutes", flush=True)
+    log = ssh("sudo tail -n 150 /var/log/halflight-upgrade.log", check=False)
+    print(log, flush=True)
+    ssh("sudo grep -q '\"installed\": true' /var/lib/halflight-upgrade/state.json")
+    print(ssh("df -h /var/home /boot/efi; sudo btrfs filesystem usage /var/home | head -8; sudo efibootmgr"), flush=True)
+    ok("Afterglow is still what the PC starts", first("fedora"))
+    ok("the space it needs is what the check asks for", "test $(df --output=avail -BG /var/home | tail -1 | tr -dc 0-9) -gt 20")
+    # Only for this test: let it into the new system without a password or firewall.
+    ssh("sudo mkdir -p /run/t && sudo mount -o subvol=@ /dev/disk/by-label/ao_fedora /run/t && "
+        "echo 'sam ALL=(ALL) NOPASSWD: ALL' | sudo tee /run/t/etc/sudoers.d/test && sudo sed -i s/ENABLED=yes/ENABLED=no/ /run/t/etc/ufw/ufw.conf && "
+        "sudo ln -sf /usr/lib/systemd/system/sshd.service /run/t/etc/systemd/system/multi-user.target.wants/ && sudo umount /run/t")
+
+    print("--- a first start that is cut off before anyone signs in", flush=True)
+    ssh("sudo systemctl reboot", check=False)
+    for i in range(8):
+        time.sleep(3)
+        pc.shot(f"2-start-{i}")
+    boot = wait_for("Halflight OS", boot)
+    ok("nobody signed in, so Afterglow is still what the PC starts", first("fedora"))
+    files("in Halflight")
+    time.sleep(10)
+    pc.qmp("system_reset")
+    boot = wait_for("Afterglow OS", boot)
+    ok("Afterglow's desktop settings are back", "sha256sum --quiet -c ~/desktop.sha256")
+    files("back in Afterglow")
+
+    print("--- the real try-out", flush=True)
+    ssh(f"{TOOL} try", show=True)
+    boot = restart("Halflight OS", boot)
+    sign_in("3-halflight")
+    pc.keys("esc")
+    ok("no part of the system failed to start", "systemctl --failed --no-legend; test -z \"$(systemctl --failed --no-legend)\"")
+    ok("the name of the PC", "cat /etc/hostname", "sofa")
+    ok("the keyboard", "grep -h KEYMAP /etc/vconsole.conf", "KEYMAP=gb")
+    ok("the saved network", "sudo nmcli -t -f NAME connection | grep -x 'Kept network'")
+    ok("the apps from Flathub", "flatpak info com.github.tchx84.Flatseal")
+    ok("the second drive, under both names", "mountpoint /var/mnt/build && test \"$(readlink -f /mnt/build)\" = /var/mnt/build")
+    ok("both names of the home folder", "ls ~/Documents /home/sam/Documents /var/home/sam/Documents")
+    ok("app settings are shared", "cat ~/.config/someapp/settings", "one")
+    ok("it has Halflight's look", "kreadconfig6 --file kdeglobals --group General --key ColorScheme", "HalflightDusk")
+    ok("restore points work", "sudo snapper -c root create -d test && sudo snapper -c root list | tail -3")
+    ok("updates work", "sudo pacman -Sy && pacman -Q halflight-desktop", None)
+    time.sleep(45)
+    ok("someone signed in, so the PC starts Halflight now", first("limine"))
+    print(ssh("findmnt -t btrfs,vfat,ext4; sudo cat /boot/limine.conf; df -h / /boot; sudo journalctl -b -p err -q --no-pager | tail -30; sudo journalctl -b -q -u 'halflight-upgrade*' --no-pager", check=False), flush=True)
+
+    print("--- a normal restart, then Afterglow from the start menu", flush=True)
+    boot = restart("Halflight OS", boot)
+    ssh("echo made in Halflight > ~/Documents/new.txt; echo two > ~/.config/someapp/settings")
+    ssh("sudo systemctl reboot", check=False)
+    # Entries under Halflight, up to the one for Afterglow; the first kernel is picked already.
+    time.sleep(2)
+    for _ in range(200):               # hold the menu as soon as it is there
+        pc.keys("down")
+        if _ == 120:
+            break
+    pc.shot("4-menu")
+    for _ in range(12):
+        pc.keys("down")
+    pc.shot("4-menu-end")
+    pc.keys("ret")
+    boot = wait_for("Afterglow OS", boot)
+    ok("the new file came along", "cat ~/Documents/new.txt", "made in Halflight")
+    ok("and the app's settings", "cat ~/.config/someapp/settings", "two")
+    sign_in("5-afterglow-again")
+    time.sleep(20)
+    ok("the new file has its SELinux label", "ls -Z ~/Documents/new.txt | grep user_home_t")
+    files("in Afterglow again")
+    ok("SELinux is on and quiet about the home folder", "test $(getenforce) = Enforcing; sudo ausearch -m avc -ts boot 2>/dev/null | grep unlabeled_t | grep -c home; true")
+
+    print("--- finish", flush=True)
+    ssh(f"{TOOL} try", show=True)
+    boot = restart("Halflight OS", boot)
+    ok("Halflight kept its own look", "kreadconfig6 --file kdeglobals --group General --key ColorScheme", "HalflightDusk")
+    ssh("sudo /var/lib/halflight-upgrade/halflight-upgrade go-back", show=True)
+    ok("go-back makes Afterglow the default", first("fedora"))
+    ssh("sudo efibootmgr -o $(sudo efibootmgr | sed -n 's/^Boot\\([0-9A-F]*\\).*limine.*/\\1/p')")
+    ssh("sudo /var/lib/halflight-upgrade/halflight-upgrade finish --yes", show=True, timeout=600)
+    boot = restart("Halflight OS", boot)
+    time.sleep(30)
+    print(ssh("sudo btrfs subvolume list /; sudo efibootmgr; df -h /; sudo ls -R /boot | head -40", check=False), flush=True)
+    ok("Afterglow is gone", "! sudo btrfs subvolume list / | grep -E 'path (root|var|home-before-halflight)$'")
+    files("after Afterglow is gone")
+    sign_in("6-halflight-only")
+
+
+pc = Machine()
+try:
+    test()
+    print("FAILED: " + "; ".join(failed) if failed else "TEST passed", flush=True)
+finally:
+    try:
+        pc.shot("9-last")
+    except Exception as e:
+        print(e)
+    pc.proc.kill()
+    subprocess.run(["bash", "-c", f"tail -c 6000 {shlex.quote(str(OUT / 'serial.log'))} | tr -d '\\r'"])
+    subprocess.run([SRC / "tests/show-pictures.sh", OUT])
+sys.exit(1 if failed else 0)

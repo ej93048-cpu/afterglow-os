@@ -1,0 +1,42 @@
+# Tests the in-place upgrade from Afterglow OS to Halflight OS (cachyos/upgrade/) in a virtual
+# machine, with both systems as they are published. Publishes nothing.
+name: Test the upgrade to Halflight
+
+on:
+  push:
+    branches: [main, upgrade-in-place]
+    paths: ["cachyos/upgrade/**", "cachyos/tests/upgrade-*", ".github/workflows/halflight-upgrade.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: halflight-upgrade-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: python3 -m unittest tests.test_upgrade
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift /usr/local/.ghcup
+          sudo docker image prune -af >/dev/null 2>&1 || true
+          sudo apt-get update -q; sudo apt-get install -qy qemu-system-x86 ovmf imagemagick btrfs-progs gdisk attr podman >/dev/null
+          df -h / /mnt
+      - name: Install Afterglow OS on a disk
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
+          sudo -E cachyos/tests/upgrade-disk.sh "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/afterglow:latest" vm
+          df -h / /mnt
+      - name: Upgrade it, try it, go back and finish
+        run: sudo python3 cachyos/tests/upgrade-test.py vm pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: upgrade-pictures, path: pictures, if-no-files-found: ignore }
