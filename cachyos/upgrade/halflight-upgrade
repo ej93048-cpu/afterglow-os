@@ -365,6 +365,7 @@ def arrive(system):
     marker.write_text(system + "\n")
     if system == "afterglow":
         subprocess.run(["systemd-run", "--no-block", "--nice=19", "--unit=halflight-upgrade-labels", "restorecon", "-R", "/var/home"])
+    os.sync()                   # people who only have a look may switch the PC off at any moment
     if failed:
         sys.exit("Some desktop settings couldn't be swapped.")
 

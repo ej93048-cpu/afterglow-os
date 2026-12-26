@@ -97,6 +97,8 @@ packages() {
     find $target/boot -mindepth 1 -delete
     install -Dm755 /tmp/calamares/src/scripts/bootloader-post-setup $target/root/bootloader-post-setup
     arch-chroot $target systemd-machine-id-setup
+    # Normally made at the first start. A power cut then leaves them empty, and remote sign-in never works again.
+    if [ -x $target/usr/bin/ssh-keygen ]; then arch-chroot $target ssh-keygen -A; fi
     df -h $target
 }
 

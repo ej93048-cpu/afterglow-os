@@ -105,7 +105,25 @@ def wait_for(system, old_boot="", seconds=300):
     pc.shot("stuck")
     print("The last answer:", out)
     subprocess.run(["ssh", *SSH, "-v", "-o", "LogLevel=DEBUG", "-p", "2222", "sam@127.0.0.1", "id"], timeout=60)
+    look_at_disk()
     raise SystemExit(f"FAILED: {system} didn't start")
+
+
+def look_at_disk():
+    """What the system that didn't answer wrote down. Ends the machine."""
+    pc.shot("9-last")
+    time.sleep(35)                     # Btrfs writes at least every 30 seconds
+    pc.proc.kill()
+    pc.proc.wait()
+    subprocess.run(["bash", "-c", f"""
+        d=$(losetup -fP --show {VM}/disk.img); mkdir -p /tmp/look; mount -o ro,rescue=nologreplay,subvol=@ ${{d}}p3 /tmp/look
+        mount -o ro,rescue=nologreplay,subvol=@log ${{d}}p3 /tmp/look/var/log
+        echo "Empty files in /etc and /var/lib:"; find /tmp/look/etc /tmp/look/var/lib -xdev -type f -empty -newer /tmp/look/etc/fstab | head -40
+        ls -la /tmp/look/etc/ssh
+        journalctl -D /tmp/look/var/log/journal --list-boots
+        journalctl -D /tmp/look/var/log/journal -b -p warning --no-pager | tail -60
+        date; journalctl -D /tmp/look/var/log/journal -b -u sshd -u sshdgenkeys -u NetworkManager --no-pager | tail -60
+        umount -R /tmp/look; losetup -d $d"""], timeout=120)
 
 
 def restart(system, boot):
@@ -179,6 +197,7 @@ def test():
     print("--- the real try-out", flush=True)
     ssh(f"{TOOL} try", show=True)
     boot = restart("Halflight OS", boot)
+    print(ssh("sudo find /etc /var/lib -xdev -type f -empty -newer /etc/fstab | head -30; ls -la /etc/ssh; sudo journalctl -b -u sshd -u sshdgenkeys --no-pager | head -40", check=False), flush=True)
     sign_in("3-halflight")
     pc.keys("esc")
     ok("no part of the system failed to start", "systemctl --failed --no-legend; test -z \"$(systemctl --failed --no-legend)\"")
