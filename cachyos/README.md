@@ -32,6 +32,7 @@ CachyOS's own updates and saves a restore point first. The packages aren't signe
 | `stage.py` | Decides which shared files from `system_files/` are used and changes them for CachyOS |
 | `overlay/` | Files only Halflight has: the pacman backends, the Dusk theme and the taskbar |
 | `PKGBUILD`, `build-repo.sh` | The package and its repository |
+| `upgrade/` | Moves an Afterglow OS PC to Halflight without erasing it (see `MOVING.md`) |
 | `tests/` | Checks that run inside a CachyOS container on GitHub |
 
 Commands, app IDs and settings folders keep the name `afterglow`, so a backup made on

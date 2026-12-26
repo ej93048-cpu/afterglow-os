@@ -257,9 +257,9 @@ def carry_over(l, target, etc=Path("/etc"), var=Path("/var"), cmdline=None):
     keymap = re.search(r"\bvconsole\.keymap=(\S+)", Path("/proc/cmdline").read_text() if cmdline is None else cmdline)
     vconsole = target / "etc/vconsole.conf"
     text = vconsole.read_text() if vconsole.exists() else ""
-    if keymap and "KEYMAP=" not in text:
-        vconsole.write_text(text + f"KEYMAP={keymap[1]}\n")
-    elif not text:
+    if keymap and not re.search(r"^KEYMAP=", text, re.M):
+        vconsole.write_text(text.rstrip("\n") + f"\nKEYMAP={keymap[1]}\n")
+    elif not text.strip():
         vconsole.write_text("KEYMAP=us\n")
     if (etc / "localtime").is_symlink():
         zone = os.readlink(etc / "localtime").split("zoneinfo/")[-1]
@@ -355,7 +355,8 @@ def arrive(system):
         f = line.split(":")
         home = homes / Path(f[5]).name
         if 1000 <= int(f[2]) < 60000 and home.is_dir() and home.stat().st_uid == int(f[2]):
-            p = subprocess.run(["runuser", "-u", f[0], "--", "/usr/bin/python3", Path(__file__).resolve(),
+            # Not runuser: that asks for a session, and nobody can have one yet, so it waits for minutes.
+            p = subprocess.run(["setpriv", "--reuid", f[2], "--regid", f[3], "--init-groups", "/usr/bin/python3", Path(__file__).resolve(),
                                 "swap-desktop", home, last, system])
             failed = failed or p.returncode != 0
             if system == "afterglow":

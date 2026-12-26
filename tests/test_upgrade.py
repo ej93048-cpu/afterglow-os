@@ -74,6 +74,7 @@ class CarryOver(unittest.TestCase):
         self.write(self.old, "etc/shadow", "root:!locked::0:::::\nsam:$y$abc:20000:0:99999:7:::\n")
         self.write(self.old, "etc/group", "wheel:x:10:sam\nsam:x:1000:\ndocker:x:990:sam\n")
         self.write(self.old, "etc/fstab", "UUID=3 /mnt/build ext4 defaults 0 2\n")
+        self.write(self.old, "etc/vconsole.conf", "#KEYMAP=us\nFONT=eurlatgr\n")
         self.write(self.old, "etc/hostname", "sofa\n")
         self.write(self.old, "etc/locale.conf", 'LANG="en_GB.UTF-8"\n')
         self.write(self.old, "etc/NetworkManager/system-connections/home.nmconnection", "[wifi]\n")
@@ -110,7 +111,7 @@ class CarryOver(unittest.TestCase):
     def test_the_rest(self):
         self.assertEqual(self.read("etc/hostname"), "sofa\n")
         self.assertEqual(self.read("etc/locale.gen"), "en_GB.UTF-8 UTF-8\nen_US.UTF-8 UTF-8\n")
-        self.assertIn("KEYMAP=gb", self.read("etc/vconsole.conf"))
+        self.assertEqual(self.read("etc/vconsole.conf"), "#KEYMAP=us\nFONT=eurlatgr\nKEYMAP=gb\n")
         self.assertEqual(str((self.new / "etc/localtime").readlink()), "/usr/share/zoneinfo/Europe/London")
         self.assertEqual(self.read("etc/NetworkManager/system-connections/home.nmconnection"), "[wifi]\n")
         self.assertEqual(self.read("var/lib/flatpak/repo/config"), "x")

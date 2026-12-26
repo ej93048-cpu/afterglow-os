@@ -2,9 +2,31 @@
 
 Moving is optional. Afterglow OS keeps getting updates.
 
-Halflight is a different system underneath, so it can't be installed as an update: it
-**erases the PC** and starts fresh, then puts your things back from a backup. Set aside an
-evening, mostly for game downloads.
+There are two ways. **Upgrading in place** keeps your files where they are and keeps Afterglow
+on the PC until you delete it. **Starting fresh** from a USB stick erases the PC.
+
+## Upgrade in place
+
+`upgrade/halflight-upgrade` puts Halflight beside Afterglow on the same drive. Your account,
+password, files, Flathub apps, networks and other drives come along. It needs 25 GB free, Secure
+Boot off, and an unencrypted drive laid out the way Afterglow's installer does it.
+
+1. **Back up** anything you can't lose, on another drive.
+2. `sudo cachyos/upgrade/halflight-upgrade check` says whether your PC can do it, and changes nothing.
+3. `sudo cachyos/upgrade/halflight-upgrade install`, then restart and sign in. If Halflight doesn't
+   start, turn the PC off and on again: that starts Afterglow.
+4. To go back, choose Afterglow in the start menu, or run
+   `sudo /var/lib/halflight-upgrade/halflight-upgrade go-back`. To take Halflight off again, run it
+   with `remove` in Afterglow.
+5. When you're happy, run it with `finish` in Halflight. That deletes Afterglow and frees its space.
+
+Apps you added to Afterglow outside Flathub, and firewall settings, don't come along. The desktop
+gets Halflight's look, so taskbar pins start fresh.
+
+## Start fresh
+
+This **erases the PC**, then puts your things back from a backup. Set aside an evening, mostly
+for game downloads.
 
 You need a USB stick for the installer (8 GB or more) and a **different** drive or a
 server for the backup.

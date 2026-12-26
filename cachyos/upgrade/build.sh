@@ -124,7 +124,6 @@ boot() {
     cat > $target/boot/limine.conf <<CONF
 timeout: 5
 default_entry: 2
-remember_last_entry: yes
 
 term_palette: 1c2229;e08080;7fb2d9;f3c078;7fb2d9;e6a95c;98c3e4;e6eaee
 term_palette_bright: 4b5663;e08080;98c3e4;f3c078;98c3e4;f3c078;98c3e4;ffffff
@@ -147,6 +146,7 @@ CONF
 TARGET_OS_NAME="$OS_NAME"
 ESP_PATH="/boot"
 UEFI_BOOT_ORDER=last
+FIND_BOOTLOADERS=no
 KERNEL_CMDLINE[default]+="quiet nowatchdog splash rw rootflags=subvol=/@ root=UUID=$ROOT_UUID"
 BOOT_ORDER="*, *lts, *fallback, Snapshots"
 CONF
