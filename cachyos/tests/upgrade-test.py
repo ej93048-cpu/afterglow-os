@@ -88,7 +88,7 @@ def ok(what, command, want=None):
 
 def wait_for(system, old_boot="", seconds=300):
     """Wait until the PC has started again and answers; stop if it is the wrong system."""
-    end = time.time() + seconds
+    end, out = time.time() + seconds, ""
     while time.time() < end:
         try:
             out = ssh("cat /proc/sys/kernel/random/boot_id; python3 -c \"import json; print(json.load(open('/usr/share/afterglow/image-info.json'))['name'])\"", check=False, timeout=20)
@@ -102,6 +102,8 @@ def wait_for(system, old_boot="", seconds=300):
             return got[0]
         time.sleep(3)
     pc.shot("stuck")
+    print("The last answer:", out)
+    subprocess.run(["ssh", *SSH, "-v", "-o", "LogLevel=DEBUG", "-p", "2222", "sam@127.0.0.1", "id"], timeout=60)
     raise SystemExit(f"FAILED: {system} didn't start")
 
 

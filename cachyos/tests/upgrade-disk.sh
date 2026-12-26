@@ -39,14 +39,16 @@ label etc_t "$etc/fstab"
 echo 'sam:x:1000:1000:Sam:/var/home/sam:/bin/bash' >> "$etc/passwd"
 echo "sam:$(openssl passwd -6 dusk-4821-pass):20000:0:99999:7:::" >> "$etc/shadow"
 echo 'sam:x:1000:' >> "$etc/group"; echo 'sam:!::' >> "$etc/gshadow"
-if grep -q '^wheel:' "$etc/group"; then sed -i -E 's/^(wheel:.*:)$/\1sam/; s/^(wheel:.*[^:,])$/\1,sam/' "$etc/group"; else echo 'wheel:x:10:sam' >> "$etc/group"; fi
+if grep -q '^wheel:' "$etc/group"; then sed -i -E '/^wheel:/{s/([^:])$/\1,/; s/$/sam/}' "$etc/group"; else echo 'wheel:x:10:sam' >> "$etc/group"; fi
 label passwd_file_t "$etc/passwd" "$etc/group"; label shadow_t "$etc/shadow" "$etc/gshadow"
 grep sam "$etc/passwd" "$etc/group"
 echo sofa > "$etc/hostname"; label hostname_etc_t "$etc/hostname"
 echo 'sam ALL=(ALL) NOPASSWD: ALL' > "$etc/sudoers.d/test"; label etc_t "$etc/sudoers.d/test"
 ln -sf /usr/lib/systemd/system/sshd.service "$etc/systemd/system/multi-user.target.wants/sshd.service"
-printf '[connection]\nid=Kept network\nuuid=6b1e2a52-37a7-4a52-9d6c-6b2f7a3f9f01\ntype=ethernet\nautoconnect=false\n[ipv4]\nmethod=auto\n' > "$etc/NetworkManager/system-connections/kept.nmconnection"
+printf '[connection]\nid=Kept network\nuuid=6b1e2a52-37a7-4a52-9d6c-6b2f7a3f9f01\ntype=ethernet\nautoconnect=true\n[ipv4]\nmethod=auto\n' > "$etc/NetworkManager/system-connections/kept.nmconnection"
 chmod 600 "$etc/NetworkManager/system-connections/kept.nmconnection"; label NetworkManager_etc_rw_t "$etc/NetworkManager/system-connections/kept.nmconnection"
+# The account exists already, so no first-start setup.
+touch "$etc/plasma-setup-done"; label etc_t "$etc/plasma-setup-done"
 # Only one of the apps from Flathub, to save time.
 mkdir -p /mnt/top/var/lib/afterglow
 sed 's/#.*//; s/ *$//; /^$/d; /Flatseal/d' "$deploy/usr/share/afterglow/flatpaks.list" > /mnt/top/var/lib/afterglow/flatpaks-offered
