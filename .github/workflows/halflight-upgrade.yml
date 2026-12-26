@@ -18,8 +18,13 @@ concurrency:
 
 jobs:
   upgrade:
+    name: ${{ matrix.part == 'remove' && 'remove' || 'upgrade' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [finish, remove]
     steps:
       - uses: actions/checkout@v4
       - name: Unit tests
@@ -36,10 +41,10 @@ jobs:
           sudo -E cachyos/tests/upgrade-disk.sh "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/afterglow:latest" vm
           df -h / /mnt
       - name: Upgrade it, try it, go back and finish
-        run: sudo python3 cachyos/tests/upgrade-test.py vm pictures
+        run: sudo python3 cachyos/tests/upgrade-test.py vm pictures ${{ matrix.part }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: upgrade-pictures, path: pictures, if-no-files-found: ignore }
+        with: { name: "upgrade-pictures-${{ matrix.part }}", path: pictures, if-no-files-found: ignore }
 
   # The same container on an empty disk: finds most mistakes in ten minutes.
   parts:

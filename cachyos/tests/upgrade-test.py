@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Upgrade an installed Afterglow OS to Halflight in a virtual machine, start it, fail a start, go
-back, and finish: upgrade-test.py VM OUT      (VM comes from upgrade-disk.sh)"""
+back, and finish: upgrade-test.py VM OUT      (VM comes from upgrade-disk.sh)
+With "remove" at the end: use Halflight once, go back and take it off again."""
 import json
 import re
 import shlex
@@ -180,6 +181,9 @@ def test():
         "echo 'sam ALL=(ALL) NOPASSWD: ALL' | sudo tee /run/t/etc/sudoers.d/test && sudo sed -i s/ENABLED=yes/ENABLED=no/ /run/t/etc/ufw/ufw.conf && "
         "sudo ln -sf /usr/lib/systemd/system/sshd.service /run/t/etc/systemd/system/multi-user.target.wants/ && sudo umount /run/t")
 
+    if sys.argv[3:] == ["remove"]:
+        return remove(boot)
+
     print("--- a first start that is cut off before anyone signs in", flush=True)
     ssh("sudo systemctl reboot", check=False)
     for i in range(8):
@@ -254,6 +258,29 @@ def test():
     ok("Afterglow is gone", "! sudo btrfs subvolume list / | grep -E 'path (root|var|home-before-halflight)$'")
     files("after Afterglow is gone")
     sign_in("6-halflight-only")
+
+
+def remove(boot):
+    print("--- use Halflight, go back and remove it", flush=True)
+    boot = restart("Halflight OS", boot)
+    sign_in("3-halflight")
+    time.sleep(45)
+    ok("someone signed in, so the PC starts Halflight now", first("limine"))
+    ssh("echo made in Halflight > ~/Documents/new.txt")
+    ssh("sudo /var/lib/halflight-upgrade/halflight-upgrade go-back", show=True)
+    boot = restart("Afterglow OS", boot)
+    ssh(f"{TOOL} remove --yes", show=True, timeout=600)
+    print(ssh("sudo btrfs subvolume list /var/home; sudo efibootmgr; sudo ls -R /boot/efi | head -40; df -h /var/home"), flush=True)
+    ok("Halflight is gone from the disk", "! sudo btrfs subvolume list /var/home | grep -E 'path (@.*|home-before-halflight)$'")
+    ok("and from the list of systems", "! sudo efibootmgr | grep -i limine")
+    ok("and from the EFI partition", "! sudo ls /boot/efi /boot/efi/EFI | grep -i -E 'limine|halflight'")
+    ok("Afterglow is what the PC starts", first("fedora"))
+    boot = restart("Afterglow OS", boot)
+    ok("Afterglow's desktop settings are back", "sha256sum --quiet -c ~/desktop.sha256")
+    ok("no part of the system failed to start", "systemctl --failed --no-legend; test -z \"$(systemctl --failed --no-legend)\"")
+    ok("the new file is still there", "cat ~/Documents/new.txt", "made in Halflight")
+    files("after Halflight is gone")
+    sign_in("4-afterglow-only")
 
 
 pc = Machine()
