@@ -60,11 +60,8 @@ packages() {
     retry pacman -Sy --noconfirm --needed archlinux-keyring cachyos-keyring
     retry pacman -Su --noconfirm --needed arch-install-scripts btrfs-progs git python-yaml \
         cachyos-v3-mirrorlist cachyos-v4-mirrorlist
-    # CachyOS's own servers first: the volunteers' ones can be half way through an update.
-    for list in cachyos:'$arch' cachyos-v3:'$arch_v3' cachyos-v4:'$arch_v4'; do
-        printf 'Server = https://%s/repo/%s/$repo\n' cdn77.cachyos.org "${list#*:}" cdn.cachyos.org "${list#*:}" > /tmp/list
-        cat "/etc/pacman.d/${list%%:*}-mirrorlist" >> /tmp/list; cp /tmp/list "/etc/pacman.d/${list%%:*}-mirrorlist"
-    done
+    # The lists as CachyOS ships them, with its own servers first. The volunteers' ones that
+    # rate-mirrors would pick can be half way through an update.
     calamares
     # The fastest packages this processor can use, and Halflight's own.
     bash /tmp/calamares/src/scripts/detect-architecture /etc/pacman.conf
