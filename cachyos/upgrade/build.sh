@@ -21,7 +21,13 @@ retry() {
     for i in 1 2 3; do
         "$@" && return
         echo "Trying again ($i)"; sleep $((i * 20))
-        # A server that was just being updated can leave lists and signatures that don't match.
+        # A server that was just being updated gives lists and signatures that don't match: ask
+        # another one first, and get everything again.
+        for list in {,$target}/etc/pacman.d/*mirrorlist; do
+            [ -f "$list" ] || continue
+            first="$(grep -m1 '^Server' "$list")" || continue
+            { grep -vxF "$first" "$list"; echo "$first"; } > /tmp/list; cat /tmp/list > "$list"
+        done
         rm -rf /var/lib/pacman/sync/* $target/var/lib/pacman/sync/* $target/var/cache/pacman/pkg/*
     done
     "$@"
