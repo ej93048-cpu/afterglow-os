@@ -2,6 +2,7 @@
 """Upgrade an installed Afterglow OS to Halflight in a virtual machine, start it, fail a start, go
 back, and finish: upgrade-test.py VM OUT      (VM comes from upgrade-disk.sh)"""
 import json
+import re
 import shlex
 import shutil
 import socket
@@ -148,8 +149,10 @@ def test():
     extra = "HALFLIGHT_EXTRA_PACKAGES='linux-cachyos-nvidia-open nvidia-utils lib32-nvidia-utils'"      # the biggest case
     ssh(f"sudo {extra} {TOOL.removeprefix('sudo ')} install --yes", check=False, timeout=5400, show=True)
     print(f"The install took {(time.time() - started) / 60:.0f} minutes", flush=True)
-    log = ssh("sudo tail -n 150 /var/log/halflight-upgrade.log", check=False)
-    print(log, flush=True)
+    log = ssh("sudo cat /var/log/halflight-upgrade.log", check=False)
+    (OUT / "upgrade.log").write_text(log)
+    lines = log.splitlines()
+    print("\n".join([x for x in lines if re.search("error|Trying again|^@@", x, re.I)][:60] + ["..."] + lines[-120:]), flush=True)
     ssh("sudo grep -q '\"installed\": true' /var/lib/halflight-upgrade/state.json")
     print(ssh("df -h /var/home /boot/efi; sudo btrfs filesystem usage /var/home | head -8; sudo efibootmgr"), flush=True)
     ok("Afterglow is still what the PC starts", first("fedora"))

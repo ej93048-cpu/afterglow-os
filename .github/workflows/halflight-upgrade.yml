@@ -40,3 +40,24 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: upgrade-pictures, path: pictures, if-no-files-found: ignore }
+
+  # The same container on an empty disk: finds most mistakes in ten minutes.
+  parts:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Put Halflight together
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          truncate -s 40G b.img; truncate -s 600M e.img; mkfs.btrfs -q b.img; mkfs.vfat e.img >/dev/null
+          sudo losetup -f b.img; sudo losetup -f e.img; sudo udevadm settle
+          sudo mount b.img /mnt; vols="@:/ @root:/root @srv:/srv @cache:/var/cache @tmp:/var/tmp @log:/var/log"
+          for v in $vols; do sudo btrfs -q subvolume create /mnt/${v%%:*}; done
+          sudo mount e.img /media; sudo mkdir -p /media/EFI/fedora; sudo touch /media/EFI/fedora/shimx64.efi; sudo umount /media
+          run() { sudo docker run --rm --privileged --network host -v /dev:/dev -v "$PWD/cachyos:/src:ro" -e "SUBVOLUMES=$vols" \
+            -e ROOT_UUID=$(blkid -s UUID -o value b.img) -e ESP_UUID=$(blkid -s UUID -o value e.img) \
+            -e "EXTRA_PACKAGES=podman distrobox linux-cachyos-nvidia-open nvidia-utils lib32-nvidia-utils" cachyos/cachyos:latest /src/upgrade/build.sh $1 > $1.log; }
+          run packages || { grep -n -i -m 40 "error\|Trying again\|@@\|conflict" packages.log; tail -60 packages.log; exit 1; }
+          tail -5 packages.log; echo KEYMAP=gb | sudo tee /mnt/@/etc/vconsole.conf
+          run boot || { cat boot.log | tail -150; exit 1; }
+          tail -90 boot.log; sudo du -sh /mnt/@ | cat; df -h /mnt

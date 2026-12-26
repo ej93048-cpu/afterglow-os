@@ -446,8 +446,8 @@ def container(step, uuid, esp_uuid, log):
         for line in p.stdout:
             log.write(line)
             log.flush()
-            if line.startswith("==> "):
-                say("   " + line[4:].strip())
+            if line.startswith("@@ "):
+                say("   " + line[3:].strip())
     if p.returncode:
         raise Stop(f"Putting Halflight together failed. The details are at the end of {LOG}.")
 
@@ -575,7 +575,7 @@ def clean_up(order=None):
         shutil.rmtree(esp / ident, ignore_errors=True)
     shutil.rmtree(esp / "EFI/limine", ignore_errors=True)
     for f in [esp / "halflight.jpg", *esp.glob("limine.conf*"), *esp.glob("limine_history*")]:
-        shutil.rmtree(f) if f.is_dir() else f.unlink()
+        shutil.rmtree(f) if f.is_dir() else f.unlink(missing_ok=True)
     delete_subvolumes([*SUBVOLUMES, SAFETY])
     for unit in ("halflight-upgrade-arrive.service",):
         for f in (f"multi-user.target.wants/{unit}", unit):

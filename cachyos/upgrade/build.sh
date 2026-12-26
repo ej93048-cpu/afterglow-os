@@ -3,7 +3,7 @@
 # the PC being upgraded, in two steps:
 #   build.sh packages     the programs, chosen the way the USB installer chooses them
 #   build.sh boot         language, services, and the start menu on the EFI partition
-# Lines that start with "==> " are shown to the person.
+# Lines that start with "@@ " are shown to the person.
 set -euo pipefail
 exec 2>&1
 [ -e /run/.containerenv ] || [ -e /.dockerenv ] || { echo "only for a container"; exit 1; }
@@ -47,7 +47,7 @@ P
 }
 
 packages() {
-    echo "==> Getting ready"
+    echo "@@ Getting ready"
     retry pacman -Sy --noconfirm --needed archlinux-keyring cachyos-keyring
     retry pacman -Su --noconfirm --needed arch-install-scripts btrfs-progs git python-yaml cachyos-rate-mirrors rate-mirrors \
         cachyos-v3-mirrorlist cachyos-v4-mirrorlist
@@ -61,7 +61,7 @@ packages() {
     # The start-up image is made once, at the end, when everything it needs is there.
     mkdir -p $target/etc/pacman.d/hooks
     ln -s /dev/null $target/etc/pacman.d/hooks/90-mkinitcpio-install.hook
-    echo "==> Downloading and installing the base system"
+    echo "@@ Downloading and installing the base system"
     # One kernel: Afterglow is there to fall back on, and the EFI partition is small.
     base=$(choose base); desktop=$(choose desktop)
     pacstrap -K $target $base linux-cachyos linux-cachyos-headers "$ucode" \
@@ -71,10 +71,10 @@ packages() {
     cp /etc/pacman.d/*mirrorlist* $target/etc/pacman.d/
     arch-chroot $target pacman-key --populate
 
-    echo "==> Downloading and installing the desktop, Steam and the other apps (the longest part)"
+    echo "@@ Downloading and installing the desktop, Steam and the other apps (the longest part)"
     retry arch-chroot $target pacman -Syu --noconfirm --needed $desktop $EXTRA_PACKAGES
     rm -rf $target/var/cache/pacman/pkg/*
-    echo "==> Installing the drivers for this PC"
+    echo "@@ Installing the drivers for this PC"
     retry arch-chroot $target chwd --autoconfigure
     rm -rf $target/var/cache/pacman/pkg/*
     # The start files belong on the EFI partition, which gets mounted here.
@@ -87,7 +87,7 @@ packages() {
 enable() { arch-chroot $target systemctl enable "$1" || echo "$1 isn't there."; }
 
 boot() {
-    echo "==> Setting up language, services and accounts"
+    echo "@@ Setting up language, services and accounts"
     pacman -Sy --noconfirm --needed arch-install-scripts btrfs-progs
     arch-chroot $target locale-gen
     echo '%wheel ALL=(ALL:ALL) ALL' > $target/etc/sudoers.d/10-installer; chmod 440 $target/etc/sudoers.d/10-installer
@@ -99,7 +99,7 @@ boot() {
     arch-chroot $target plymouth-set-default-theme halflight || true
     arch-chroot $target pwck -r || true
 
-    echo "==> Making the start menu"
+    echo "@@ Making the start menu"
     mount -t vfat -o umask=0077 "UUID=$ESP_UUID" $target/boot
     [ -e $target/boot/EFI/fedora/shimx64.efi ] || { echo "Afterglow's start file isn't on the EFI partition."; exit 1; }
     sed -i -E 's/^HOOKS=.*/HOOKS=(base systemd autodetect microcode modconf block keyboard sd-vconsole plymouth filesystems)/; s/^MODULES=\(\)/MODULES=(btrfs)/' \
