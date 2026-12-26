@@ -16,7 +16,16 @@ for part in $SUBVOLUMES; do
     mkdir -p "$target${part#*:}"
     mount -t btrfs -o "subvol=/${part%%:*},$options" "UUID=$ROOT_UUID" "$target${part#*:}"
 done
-retry() { local i; for i in 1 2 3; do "$@" && return; echo "Trying again ($i)"; sleep 10; done; "$@"; }
+retry() {
+    local i
+    for i in 1 2 3; do
+        "$@" && return
+        echo "Trying again ($i)"; sleep $((i * 20))
+        # A server that was just being updated can leave lists and signatures that don't match.
+        rm -rf /var/lib/pacman/sync/* $target/var/lib/pacman/sync/* $target/var/cache/pacman/pkg/*
+    done
+    "$@"
+}
 
 calamares() {
     # The USB installer's choices: CachyOS's own lists with Halflight's changes.
@@ -49,9 +58,13 @@ P
 packages() {
     echo "@@ Getting ready"
     retry pacman -Sy --noconfirm --needed archlinux-keyring cachyos-keyring
-    retry pacman -Su --noconfirm --needed arch-install-scripts btrfs-progs git python-yaml cachyos-rate-mirrors rate-mirrors \
+    retry pacman -Su --noconfirm --needed arch-install-scripts btrfs-progs git python-yaml \
         cachyos-v3-mirrorlist cachyos-v4-mirrorlist
-    timeout 180 cachyos-rate-mirrors || echo "Keeping the usual download servers."
+    # CachyOS's own servers first: the volunteers' ones can be half way through an update.
+    for list in cachyos:'$arch' cachyos-v3:'$arch_v3' cachyos-v4:'$arch_v4'; do
+        printf 'Server = https://%s/repo/%s/$repo\n' cdn77.cachyos.org "${list#*:}" cdn.cachyos.org "${list#*:}" > /tmp/list
+        cat "/etc/pacman.d/${list%%:*}-mirrorlist" >> /tmp/list; cp /tmp/list "/etc/pacman.d/${list%%:*}-mirrorlist"
+    done
     calamares
     # The fastest packages this processor can use, and Halflight's own.
     bash /tmp/calamares/src/scripts/detect-architecture /etc/pacman.conf
@@ -64,7 +77,7 @@ packages() {
     echo "@@ Downloading and installing the base system"
     # One kernel: Afterglow is there to fall back on, and the EFI partition is small.
     base=$(choose base); desktop=$(choose desktop)
-    pacstrap -K $target $base linux-cachyos linux-cachyos-headers "$ucode" \
+    retry pacstrap -K $target $base linux-cachyos linux-cachyos-headers "$ucode" \
         limine limine-entry-tool snapper btrfs-assistant limine-snapper-sync
     pacman -r $target -Scc --noconfirm >/dev/null || true; rm -rf $target/var/cache/pacman/pkg/*
     cp /etc/pacman.conf $target/etc/pacman.conf
