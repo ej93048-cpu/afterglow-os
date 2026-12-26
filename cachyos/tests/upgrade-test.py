@@ -24,6 +24,17 @@ FAILED = "systemctl --failed --plain --no-legend | cut -d' ' -f1 | sort"
 failed = []
 
 
+def highlighted(ppm):
+    """The first row of a picture with 60 bright pixels next to each other, or -1."""
+    head = re.match(rb"P6\s+(\d+)\s+(\d+)\s+\d+\s", ppm)
+    start, width = head.end(), int(head[1])
+    for y in range(int(head[2])):
+        row = ppm[start + y * width * 3:start + (y + 1) * width * 3]
+        if re.search(rb"[\xd2-\xff]{180}", row):
+            return y
+    return -1
+
+
 class Machine:
     def __init__(self):
         shutil.copy("/usr/share/OVMF/OVMF_VARS_4M.fd", VM / "efivars.fd")
@@ -60,6 +71,11 @@ class Machine:
         self.qmp("screendump", filename="/tmp/screen.ppm")
         subprocess.run(["convert", "/tmp/screen.ppm", OUT / f"{name}.png"], check=True)
         print("picture:", name, flush=True)
+
+    def picked(self):
+        """How far down the screen the start menu's highlighted line is."""
+        self.qmp("screendump", filename="/tmp/screen.ppm")
+        return highlighted(Path("/tmp/screen.ppm").read_bytes())
 
     def keys(self, *names):
         self.qmp("send-key", keys=[{"type": "qcode", "data": n} for n in names])
@@ -236,8 +252,17 @@ def test():
         if _ == 120:
             break
     pc.shot("4-menu")
-    for _ in range(12):
+    # The menu goes round, so counting keys isn't enough: Afterglow is the lowest line in it.
+    seen = []
+    for _ in range(8):
+        seen.append(pc.picked())
         pc.keys("down")
+        time.sleep(.3)
+    for _ in range(8):
+        if pc.picked() == max(seen):
+            break
+        pc.keys("down")
+        time.sleep(.3)
     pc.shot("4-menu-end")
     pc.keys("ret")
     boot = wait_for("Afterglow OS", boot)
