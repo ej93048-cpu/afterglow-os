@@ -236,6 +236,22 @@ def fstab_text(uuid, home, esp_uuid, extra, options="noatime,compress=zstd:1"):
     return "\n".join(lines + [line for line, _, _ in extra]) + "\n"
 
 
+def keyboard(name, table=None):
+    """(console's name, desktop's layout, desktop's variant) of a keyboard, by systemd's own list."""
+    if table is None:
+        path = Path("/usr/share/systemd/kbd-model-map")
+        table = path.read_text() if path.exists() else ""
+    rows = [[("" if x == "-" else x) for x in line.split()] for line in table.splitlines() if line.strip() and line[0] != "#"]
+    rows = [r for r in rows if len(r) >= 4]
+    for r in rows:
+        if r[0] == name:
+            return name, r[1], r[3]
+    layout, _, variant = name.partition("-")
+    same = [r for r in rows if r[1] == layout]
+    best = next((r for r in same if r[3] == variant), same[0] if same else ["us"])
+    return best[0], layout, variant
+
+
 def carry_over(l, target, etc=Path("/etc"), var=Path("/var"), cmdline=None):
     """Accounts, drives, networks, language and apps, into Halflight's own folders."""
     uuid = l["system"]["uuid"]
@@ -253,14 +269,17 @@ def carry_over(l, target, etc=Path("/etc"), var=Path("/var"), cmdline=None):
         if (etc / name).is_file():
             (target / "etc" / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(etc / name, target / "etc" / name)
-    # The keyboard layout of the console can also be on the kernel's command line.
+    # The keyboard can also be on the kernel's command line. Fedora names the console's keyboards after
+    # the desktop's (gb); here they have their own names (uk), and the desktop needs its own line.
     keymap = re.search(r"\bvconsole\.keymap=(\S+)", Path("/proc/cmdline").read_text() if cmdline is None else cmdline)
     vconsole = target / "etc/vconsole.conf"
     text = vconsole.read_text() if vconsole.exists() else ""
-    if keymap and not re.search(r"^KEYMAP=", text, re.M):
-        vconsole.write_text(text.rstrip("\n") + f"\nKEYMAP={keymap[1]}\n")
-    elif not text.strip():
-        vconsole.write_text("KEYMAP=us\n")
+    found = re.search(r'^KEYMAP="?([^"\s]+)', text, re.M) or keymap
+    console, layout, variant = keyboard(found[1] if found else "us")
+    text = re.sub(r"^KEYMAP=.*\n?", "", text, flags=re.M).rstrip("\n") + f"\nKEYMAP={console}\n"
+    if not re.search(r"^XKBLAYOUT=", text, re.M) and not (etc / "X11/xorg.conf.d/00-keyboard.conf").is_file():
+        text += f"XKBLAYOUT={layout}\n" + (f"XKBVARIANT={variant}\n" if variant else "")
+    vconsole.write_text(text.lstrip("\n"))
     if (etc / "localtime").is_symlink():
         zone = os.readlink(etc / "localtime").split("zoneinfo/")[-1]
         (target / "etc/localtime").unlink(missing_ok=True)

@@ -19,6 +19,8 @@ PASSWORD = "dusk-4821-pass"
 SSH = ["-i", str(VM / "key"), "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR",
        "-o", "ConnectTimeout=5", "-o", "ServerAliveInterval=15"]
 TOOL = "sudo /home/sam/cachyos/upgrade/halflight-upgrade"
+KEYBOARDS = "busctl --user call org.kde.keyboard /Layouts org.kde.KeyboardLayouts getLayoutsList"
+FAILED = "systemctl --failed --plain --no-legend | cut -d' ' -f1 | sort"
 failed = []
 
 
@@ -158,6 +160,9 @@ def test():
     subprocess.run(["scp", *SSH, "-P", "2222", "-q", VM / "files.sha256", "sam@127.0.0.1:"], check=True)
     files("at the start")
     sign_in("1-afterglow")
+    print("The desktop's keyboards:", ssh(KEYBOARDS, check=False), flush=True)
+    before = ssh(f"{FAILED} | tee ~/failed-before")
+    print("Failed parts of Afterglow before the upgrade:", before or "none", flush=True)
     ssh("sudo systemctl start --no-block afterglow-flatpak-setup.service")
     ssh("for i in $(seq 90); do flatpak info com.github.tchx84.Flatseal >/dev/null 2>&1 && exit 0; sleep 5; done; exit 1", timeout=600)
     ssh("cp -r ~/.config /tmp/config-before; mkdir -p ~/.config/someapp; echo one > ~/.config/someapp/settings")
@@ -206,7 +211,8 @@ def test():
     pc.keys("esc")
     ok("no part of the system failed to start", "systemctl --failed --no-legend; test -z \"$(systemctl --failed --no-legend)\"")
     ok("the name of the PC", "cat /etc/hostname", "sofa")
-    ok("the keyboard", "grep -h ^KEYMAP /etc/vconsole.conf", "KEYMAP=gb")
+    ok("the keyboard", "cat /etc/vconsole.conf >&2; localectl status | grep 'X11 Layout: gb' && ! sudo journalctl -b --no-pager | grep \"'loadkeys' failed\"")
+    print("The desktop's keyboards:", ssh(KEYBOARDS, check=False), flush=True)
     ok("the saved network", "sudo nmcli -t -f NAME connection | grep -x 'Kept network'")
     ok("the apps from Flathub", "flatpak info com.github.tchx84.Flatseal")
     ok("the second drive, under both names", "mountpoint /var/mnt/build && test \"$(readlink -f /mnt/build)\" = /var/mnt/build")
@@ -256,6 +262,7 @@ def test():
     time.sleep(30)
     print(ssh("sudo btrfs subvolume list /; sudo efibootmgr; df -h /; sudo ls -R /boot | head -40", check=False), flush=True)
     ok("Afterglow is gone", "! sudo btrfs subvolume list / | grep -E 'path (root|var|home-before-halflight)$'")
+    ok("the fallback start file is Halflight's", "sudo cmp /boot/EFI/BOOT/BOOTX64.EFI /boot/EFI/limine/limine_x64.efi")
     files("after Afterglow is gone")
     sign_in("6-halflight-only")
 
@@ -277,7 +284,7 @@ def remove(boot):
     ok("Afterglow is what the PC starts", first("fedora"))
     boot = restart("Afterglow OS", boot)
     ok("Afterglow's desktop settings are back", "sha256sum --quiet -c ~/desktop.sha256")
-    ok("no part of the system failed to start", "systemctl --failed --no-legend; test -z \"$(systemctl --failed --no-legend)\"")
+    ok("no more parts fail to start than before", f"{FAILED} | diff ~/failed-before -")
     ok("the new file is still there", "cat ~/Documents/new.txt", "made in Halflight")
     files("after Halflight is gone")
     sign_in("4-afterglow-only")

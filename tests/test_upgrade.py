@@ -65,6 +65,17 @@ UUID=4 /mnt/games/big ntfs3 defaults,context=system_u:object_r:x:s0
         self.assertIn("/boot", [x[1] for x in lines])
 
 
+class Keyboard(unittest.TestCase):
+    TABLE = "# console layout model variant options\nuk gb pc105 - terminate:ctrl_alt_bksp\nus us pc105+inet - x\n" \
+            "de de pc105 - x\nde-latin1-nodeadkeys de pc105 nodeadkeys x\n"
+
+    def test_names(self):
+        for name, want in {"gb": ("uk", "gb", ""), "uk": ("uk", "gb", ""), "us": ("us", "us", ""),
+                           "de-nodeadkeys": ("de-latin1-nodeadkeys", "de", "nodeadkeys"),
+                           "gb-dvorak": ("uk", "gb", "dvorak"), "xx": ("us", "xx", "")}.items():
+            self.assertEqual(up.keyboard(name, self.TABLE), want)
+
+
 class CarryOver(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -111,7 +122,7 @@ class CarryOver(unittest.TestCase):
     def test_the_rest(self):
         self.assertEqual(self.read("etc/hostname"), "sofa\n")
         self.assertEqual(self.read("etc/locale.gen"), "en_GB.UTF-8 UTF-8\nen_US.UTF-8 UTF-8\n")
-        self.assertEqual(self.read("etc/vconsole.conf"), "#KEYMAP=us\nFONT=eurlatgr\nKEYMAP=gb\n")
+        self.assertEqual(self.read("etc/vconsole.conf"), "#KEYMAP=us\nFONT=eurlatgr\nKEYMAP=uk\nXKBLAYOUT=gb\n")
         self.assertEqual(str((self.new / "etc/localtime").readlink()), "/usr/share/zoneinfo/Europe/London")
         self.assertEqual(self.read("etc/NetworkManager/system-connections/home.nmconnection"), "[wifi]\n")
         self.assertEqual(self.read("var/lib/flatpak/repo/config"), "x")
