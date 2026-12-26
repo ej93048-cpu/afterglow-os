@@ -438,7 +438,8 @@ def delete_subvolumes(names):
 
 
 def container(step, uuid, esp_uuid, log):
-    cmd = ["podman", "run", "--rm", "--privileged", "--network=host", "--security-opt", "label=disable",
+    # pacman keeps files open for each package whose signature it checks: 1024 isn't enough.
+    cmd = ["podman", "run", "--rm", "--privileged", "--pids-limit=-1", "--ulimit=nofile=65536:65536", "--network=host", "--security-opt", "label=disable",
            "--name", "halflight-upgrade", "-v", "/dev:/dev", "-v", f"{HERE.parent}:/src:ro",
            "-e", f"ROOT_UUID={uuid}", "-e", f"ESP_UUID={esp_uuid}", "-e", "SUBVOLUMES=" + " ".join(
                f"{n}:{w}" for n, w in SUBVOLUMES.items()),

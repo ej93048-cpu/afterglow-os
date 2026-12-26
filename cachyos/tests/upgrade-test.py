@@ -152,7 +152,7 @@ def test():
     log = ssh("sudo cat /var/log/halflight-upgrade.log", check=False)
     (OUT / "upgrade.log").write_text(log)
     lines = log.splitlines()
-    print("\n".join([x for x in lines if re.search("error|Trying again|^@@", x, re.I)][:60] + ["..."] + lines[-120:]), flush=True)
+    print("\n".join(list(dict.fromkeys(x for x in lines if re.search("error:|warning:|Trying again|^@@", x, re.I)))[:80] + ["..."] + lines[-120:]), flush=True)
     ssh("sudo grep -q '\"installed\": true' /var/lib/halflight-upgrade/state.json")
     print(ssh("df -h /var/home /boot/efi; sudo btrfs filesystem usage /var/home | head -8; sudo efibootmgr"), flush=True)
     ok("Afterglow is still what the PC starts", first("fedora"))
