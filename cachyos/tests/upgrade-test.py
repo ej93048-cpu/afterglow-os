@@ -182,6 +182,8 @@ def test():
     ssh("sudo systemctl start --no-block afterglow-flatpak-setup.service")
     ssh("for i in $(seq 90); do flatpak info com.github.tchx84.Flatseal >/dev/null 2>&1 && exit 0; sleep 5; done; exit 1", timeout=600)
     ssh("cp -r ~/.config /tmp/config-before; mkdir -p ~/.config/someapp; echo one > ~/.config/someapp/settings")
+    # A copy of the Start menu that an older version left in the home folder.
+    ssh("mkdir -p ~/.local/share/plasma/plasmoids && cp -r /usr/share/plasma/plasmoids/org.afterglow.launcher ~/.local/share/plasma/plasmoids/")
     ssh("sha256sum ~/.config/kdeglobals ~/.config/plasma-org.kde.plasma.desktop-appletsrc > ~/desktop.sha256", check=False)
     ssh(f"{TOOL} check", show=True)
 
@@ -231,6 +233,7 @@ def test():
     pc.qmp("system_reset")
     boot = wait_for("Afterglow OS", boot)
     ok("Afterglow's desktop settings are back", "sha256sum --quiet -c ~/desktop.sha256")
+    ok("and its widgets", "test -e ~/.local/share/plasma/plasmoids/org.afterglow.launcher/metadata.json")
     files("back in Afterglow")
 
     print("--- the real try-out", flush=True)
@@ -249,6 +252,8 @@ def test():
     ok("both names of the home folder", "ls ~/Documents /home/sam/Documents /var/home/sam/Documents")
     ok("app settings are shared", "cat ~/.config/someapp/settings", "one")
     ok("it has Halflight's look", "cat ~/.config/kdedefaults/kdeglobals ~/.config/kdeglobals | tee /dev/stderr | grep -q HalflightDusk")
+    ok("Halflight's Start menu and notifications", "f=~/.config/plasma-org.kde.plasma.desktop-appletsrc; grep '^plugin=' $f | sort | uniq -c >&2; "
+       "! test -e ~/.local/share/plasma/plasmoids/org.afterglow.launcher && grep -q '^plugin=org.afterglow.notifications' $f && ! grep -qE '^plugin=org.(afterglow.welcome|kde.plasma.notifications)' $f")
     ok("restore points work", "sudo snapper -c root create -d test && sudo snapper -c root list | tail -3")
     ok("updates work", "sudo pacman -Sy && pacman -Q halflight-desktop", None)
     time.sleep(45)
@@ -323,6 +328,7 @@ def remove(boot):
     ok("Afterglow is what the PC starts", first("fedora"))
     boot = restart("Afterglow OS", boot)
     ok("Afterglow's desktop settings are back", "sha256sum --quiet -c ~/desktop.sha256")
+    ok("and its widgets", "test -e ~/.local/share/plasma/plasmoids/org.afterglow.launcher/metadata.json")
     ok("no more parts fail to start than before", f"{FAILED} | diff ~/failed-before -")
     ok("the new file is still there", "cat ~/Documents/new.txt", "made in Halflight")
     files("after Halflight is gone")

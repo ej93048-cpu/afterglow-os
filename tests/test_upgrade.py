@@ -139,14 +139,23 @@ class Desktop(unittest.TestCase):
             (conf / "kdeglobals").write_text("violet")
             (conf / "plasmarc").write_text("old")
             (conf / "discord.json").write_text("one")
+            (conf / "plasma-org.kde.plasma.desktop-appletsrc").write_text("old taskbar")
+            widgets = home / ".local/share/plasma/plasmoids"
+            for name in ("org.afterglow.launcher", "org.someone.clock"):
+                (widgets / name).mkdir(parents=True)
             self.assertFalse(up.swap_desktop(home, "afterglow", "halflight"))
             self.assertEqual((conf / "kdeglobals").read_text(), "violet")     # converted at the first sign-in
+            # The old taskbar and widgets would hide Halflight's; others stay.
+            self.assertFalse((conf / "plasma-org.kde.plasma.desktop-appletsrc").exists())
+            self.assertEqual([p.name for p in widgets.iterdir()], ["org.someone.clock"])
             (conf / "kdeglobals").write_text("dusk")
             (conf / "kwinrc").write_text("new")
             (conf / "discord.json").write_text("two")
             self.assertTrue(up.swap_desktop(home, "halflight", "afterglow"))
             self.assertEqual((conf / "kdeglobals").read_text(), "violet")
             self.assertFalse((conf / "kwinrc").exists())
+            self.assertEqual((conf / "plasma-org.kde.plasma.desktop-appletsrc").read_text(), "old taskbar")
+            self.assertTrue((widgets / "org.afterglow.launcher").is_dir())
             self.assertEqual((conf / "discord.json").read_text(), "two")      # app settings are shared
             self.assertTrue(up.swap_desktop(home, "afterglow", "halflight"))
             self.assertEqual((conf / "kdeglobals").read_text(), "dusk")

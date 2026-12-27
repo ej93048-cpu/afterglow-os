@@ -328,8 +328,8 @@ def desktop_files(home):
 
 def swap_desktop(home, old, new):
     """Keep the desktop settings of the system that was used last, and put back this one's. The
-    first time there are none for this one: they stay as they are, and Halflight's first sign-in
-    turns them into its own look."""
+    first time there are none for this one: they stay as they are, except for the taskbar and widgets,
+    and Halflight's first sign-in turns them into its own look."""
     store = home / ".local/state/halflight-upgrade"
     keep, back = store / old, store / new
     fresh = store / (old + ".new")
@@ -342,6 +342,13 @@ def swap_desktop(home, old, new):
     shutil.rmtree(keep, ignore_errors=True)
     fresh.rename(keep)
     if not back.is_dir():
+        # Afterglow's own taskbar, and copies of its widgets that older versions left here, would hide
+        # Halflight's. They are in the store now. Without them the desktop starts with the right ones;
+        # changing them after it has started leaves KDE's notifications running.
+        if new == "halflight":
+            for path in [home / ".config" / n for n in ("plasma-org.kde.plasma.desktop-appletsrc", "plasmashellrc")] \
+                    + list((home / ".local/share/plasma/plasmoids").glob("org.afterglow.*")):
+                shutil.rmtree(path) if path.is_dir() and not path.is_symlink() else path.unlink(missing_ok=True)
         return False
     for rel in names:
         path = home / rel
