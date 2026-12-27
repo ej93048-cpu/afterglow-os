@@ -186,8 +186,20 @@ def test():
     ssh(f"{TOOL} check", show=True)
 
     started = time.time()
-    extra = "HALFLIGHT_EXTRA_PACKAGES='linux-cachyos-nvidia-open nvidia-utils lib32-nvidia-utils'"      # the biggest case
-    ssh(f"sudo {extra} {TOOL.removeprefix('sudo ')} install --yes", check=False, timeout=5400, show=True)
+    # What people may have: a distrobox and a printer, which bring packages of their own.
+    ssh("mkdir -p ~/.local/share/containers/storage; sudo touch /etc/cups/printers.conf")
+    if sys.argv[3:] != ["remove"]:
+        # An NVIDIA card, for the step that picks the drivers: the PC's own graphics card says it is one.
+        fake = ("for d in /sys/bus/pci/devices/*; do grep -q ^0x0300 $d/class || continue; "
+                "echo 0x10de > /tmp/vendor; echo 0x2f04 > /tmp/device; "
+                "mount --bind /tmp/vendor $d/vendor; mount --bind /tmp/device $d/device; done; chwd --autoconfigure")
+        script = Path(VM / "build.sh")
+        text = (SRC / "upgrade/build.sh").read_text()
+        assert text.count("chwd --autoconfigure") == 1
+        script.write_text(text.replace("chwd --autoconfigure", f"bash -c '{fake}'"))
+        subprocess.run(["scp", *SSH, "-P", "2222", "-pq", script, "sam@127.0.0.1:cachyos/upgrade/build.sh"], check=True)
+        ssh("chmod +x ~/cachyos/upgrade/build.sh")
+    ssh(f"{TOOL} install --yes", check=False, timeout=5400, show=True)
     print(f"The install took {(time.time() - started) / 60:.0f} minutes", flush=True)
     log = ssh("sudo cat /var/log/halflight-upgrade.log", check=False)
     (OUT / "upgrade.log").write_text(log)
@@ -197,6 +209,8 @@ def test():
     print(ssh("df -h /var/home /boot/efi; sudo btrfs filesystem usage /var/home | head -8; sudo efibootmgr"), flush=True)
     ok("Afterglow is still what the PC starts", first("fedora"))
     ok("the space it needs is what the check asks for", "test $(df --output=avail -BG /var/home | tail -1 | tr -dc 0-9) -gt 20")
+    ok("it has the drivers this PC asked for, and nothing unfinished", "grep -a -E 'installing (nvidia-utils|lib32-nvidia-utils|linux-cachyos-nvidia-open|vulkan-virtio|podman|distrobox)|-git' /var/log/halflight-upgrade.log >&2; "
+       f"grep -aq 'installing {'vulkan-virtio' if sys.argv[3:] == ['remove'] else 'linux-cachyos-nvidia-open'}' /var/log/halflight-upgrade.log && ! grep -a 'installing .*mesa-git' /var/log/halflight-upgrade.log")
     # Only for this test: let it into the new system without a password or firewall.
     ssh("sudo mkdir -p /run/t && sudo mount -o subvol=@ /dev/disk/by-label/ao_fedora /run/t && "
         "echo 'sam ALL=(ALL) NOPASSWD: ALL' | sudo tee /run/t/etc/sudoers.d/test && sudo sed -i s/ENABLED=yes/ENABLED=no/ /run/t/etc/ufw/ufw.conf && "

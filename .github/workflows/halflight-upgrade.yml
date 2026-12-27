@@ -61,6 +61,6 @@ jobs:
           sudo mount e.img /media; sudo mkdir -p /media/EFI/fedora; sudo touch /media/EFI/fedora/shimx64.efi; sudo umount /media
           run() { sudo docker run --rm --privileged --network host -v /dev:/dev -v "$PWD/cachyos:/src:ro" -e "SUBVOLUMES=$vols" \
             -e ROOT_UUID=$(blkid -s UUID -o value b.img) -e ESP_UUID=$(blkid -s UUID -o value e.img) \
-            -e "EXTRA_PACKAGES=podman distrobox linux-cachyos-nvidia-open nvidia-utils lib32-nvidia-utils" cachyos/cachyos:latest /src/upgrade/build.sh $1 > $1.log; }
+            -e "EXTRA_PACKAGES=podman distrobox" cachyos/cachyos:latest /src/upgrade/build.sh $1 > $1.log; }
           run packages || { grep -n -i -m 40 "error\|Trying again\|@@\|conflict" packages.log; tail -60 packages.log; exit 1; }
           tail -5 packages.log; df -h /mnt          # the start menu needs a real EFI PC: see the other job

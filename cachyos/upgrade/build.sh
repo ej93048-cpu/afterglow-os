@@ -61,6 +61,13 @@ else:
 P
 }
 
+drivers() {
+    arch-chroot $target pacman -Sy --noconfirm && arch-chroot $target chwd --autoconfigure || return
+    # A graphics card it doesn't know gets the drivers that work without one.
+    arch-chroot $target pacman -T vulkan-driver lib32-vulkan-driver ||
+        arch-chroot $target pacman -S --noconfirm --needed vulkan-swrast lib32-vulkan-swrast
+}
+
 packages() {
     echo "@@ Getting ready"
     retry pacman -Sy --noconfirm --needed archlinux-keyring cachyos-keyring
@@ -87,11 +94,14 @@ packages() {
     cp /etc/pacman.d/*mirrorlist* $target/etc/pacman.d/
     arch-chroot $target pacman-key --populate
 
+    # Before the desktop, as the USB installer does: Steam needs a Vulkan driver, and pacman's own
+    # first choice is a test version that clashes with the normal one.
+    echo "@@ Installing the drivers for this PC"
+    retry drivers
+    rm -rf $target/var/cache/pacman/pkg/*
+
     echo "@@ Downloading and installing the desktop, Steam and the other apps (the longest part)"
     retry arch-chroot $target pacman -Syu --noconfirm --needed $desktop $EXTRA_PACKAGES
-    rm -rf $target/var/cache/pacman/pkg/*
-    echo "@@ Installing the drivers for this PC"
-    retry arch-chroot $target chwd --autoconfigure
     rm -rf $target/var/cache/pacman/pkg/*
     # The start files belong on the EFI partition, which gets mounted here.
     find $target/boot -mindepth 1 -delete
