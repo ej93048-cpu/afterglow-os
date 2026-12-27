@@ -174,6 +174,12 @@ class Stage(unittest.TestCase):
     def test_a_desktop_that_is_set_up_is_left_alone(self):
         self.assertEqual(self.first_login("HalflightDusk", "[1]\nplugin=org.afterglow.launcher\n"), "")
         self.assertEqual(self.first_login("BreezeDark", look="org.kde.breezedark.desktop"), "")
+        # Halflight's own taskbar, as every new account gets it: resetting it moves the desktop icons.
+        layout = (self.dest / "usr/share/plasma/look-and-feel/org.afterglow.desktop/contents/layouts"
+                  / "org.kde.plasma.desktop-layout.js").read_text()
+        widgets = re.findall(r'addWidget\("([^"]+)"\)', layout)
+        self.assertIn("org.afterglow.nowplaying", widgets)
+        self.assertEqual(self.first_login("HalflightDusk", "".join(f"[{n}]\nplugin={w}\n" for n, w in enumerate(widgets))), "")
 
     def test_admin_helpers_only_take_fixed_actions(self):
         for name in ("afterglow-updates-admin", "afterglow-storage-admin"):

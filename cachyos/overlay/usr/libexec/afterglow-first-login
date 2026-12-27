@@ -5,7 +5,8 @@
 #    Accounts that picked something else keep it.
 # 2. Settings restored from an Afterglow OS backup bring that desktop's colours and
 #    taskbar, which need parts Halflight doesn't have. Those get Halflight's instead; the
-#    rest of what was restored stays.
+#    rest of what was restored stays. This also resets where the desktop icons are, so it
+#    only looks for things that Halflight's own desktop never has.
 # 3. The Welcome tour opens at the first login.
 set -u
 CONF="${XDG_CONFIG_HOME:-$HOME/.config}"
@@ -15,7 +16,7 @@ setting() { kreadconfig6 --file kdeglobals --group "$1" --key "$2" 2>/dev/null; 
 
 apply=
 if [ "$(setting General ColorScheme)" = Afterglow ] \
-        || grep -qsE '^plugin=org\.afterglow\.(welcome|nowplaying)$' "$PANELS"; then
+        || grep -qsx 'plugin=org\.afterglow\.welcome' "$PANELS"; then
     apply=1
     # The old neon violet, unless another accent was picked.
     [ "$(setting General AccentColor)" = 139,92,246 ] \
