@@ -13,12 +13,15 @@ Boot off, and an unencrypted drive laid out the way Afterglow's installer does i
 
 1. **Back up** anything you can't lose, on another drive.
 2. `sudo cachyos/upgrade/halflight-upgrade check` says whether your PC can do it, and changes nothing.
-3. `sudo cachyos/upgrade/halflight-upgrade install`, then restart and sign in. If Halflight doesn't
+3. If Secure Boot is on and the PC has an NVIDIA card, run
+   `sudo rpm-ostree kargs --delete-if-present=lockdown=integrity` before you turn Secure Boot off.
+   Otherwise Afterglow refuses its NVIDIA driver and shows a low resolution. Then turn it off in the BIOS.
+4. `sudo cachyos/upgrade/halflight-upgrade install`, then restart and sign in. If Halflight doesn't
    start, turn the PC off and on again: that starts Afterglow.
-4. To go back, choose Afterglow in the start menu, or run
+5. To go back, choose Afterglow in the start menu, or run
    `sudo /var/lib/halflight-upgrade/halflight-upgrade go-back`. To take Halflight off again, run it
    with `remove` in Afterglow.
-5. When you're happy, run it with `finish` in Halflight. That deletes Afterglow and frees its space.
+6. When you're happy, run it with `finish` in Halflight. That deletes Afterglow and frees its space.
 
 Apps you added to Afterglow outside Flathub, and firewall settings, don't come along. The desktop
 gets Halflight's look, so taskbar pins start fresh.

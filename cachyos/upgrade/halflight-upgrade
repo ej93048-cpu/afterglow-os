@@ -119,8 +119,9 @@ def problems(l, efi, secure, crypt, free, esp_free, machine, others=()):
     if not efi:
         out.append(("This PC starts in the old BIOS way.", "The upgrade needs UEFI."))
     if secure:
-        out.append(("Secure Boot is on.", "Halflight can't start with it. Turn it off in the PC's firmware (BIOS) settings; "
-                    "Afterglow works without it too."))
+        out.append(("Secure Boot is on.", "Halflight can't start with it. Turn it off in the PC's firmware (BIOS) settings. "
+                    "Afterglow works without it too, but with an NVIDIA card first run: "
+                    "sudo rpm-ostree kargs --delete-if-present=lockdown=integrity"))
     if l["system"].get("fstype") != "btrfs":
         out.append(("The system drive isn't Btrfs.", "Halflight can only be put beside Afterglow on Btrfs."))
     elif crypt:
