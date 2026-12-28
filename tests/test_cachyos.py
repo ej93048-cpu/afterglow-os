@@ -122,6 +122,15 @@ class Stage(unittest.TestCase):
         found += [str(p.relative_to(self.dest)) for p in self.dest.rglob("*Afterglow*")]
         self.assertEqual(found, [])
 
+    def test_eclipse_wallpaper_is_packaged(self):
+        folder = self.dest / "usr/share/wallpapers/HalflightEclipse"
+        metadata = json.loads((folder / "metadata.json").read_text())["KPlugin"]
+        self.assertEqual(metadata["Id"], folder.name)
+        self.assertEqual(metadata["Name"], "Halflight Eclipse")
+        for name in ("images/3440x1440.jpg", "images/3840x2160.jpg", "screenshot.jpg"):
+            image = (folder / "contents" / name).read_bytes()
+            self.assertTrue(image.startswith(b"\xff\xd8") and image.endswith(b"\xff\xd9"), name)
+
     def test_backends_are_in_place(self):
         for name in ("afterglow-updates/pacman_updates.py", "afterglow-storage/pacman_storage.py"):
             self.assertTrue((self.dest / "usr/lib" / name).is_file())
