@@ -107,7 +107,7 @@ make iso NVIDIA=1     # make output/nvidia/bootiso/install.iso
 Releases are `YY.MM` plus a codename, e.g. **26.12 "Amethyst"**. Every published change gets a new
 version: `make release` makes the next point release with the same codename (26.12.1, 26.12.2, ...),
 or `YY.MM` in a new month. Only major releases get a new codename: `make release MAJOR=1`
-(latest: 27.04 "Damson"). Images are tagged `latest` and the version.
+(latest: 27.04.2 "Damson"). Images are tagged `latest` and the version.
 Add a few plain-language highlights for each release to
 `system_files/usr/share/afterglow/whats-new.md`: Afterglow Updates shows them after the update.
 

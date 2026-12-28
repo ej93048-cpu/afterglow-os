@@ -36,16 +36,19 @@ PlasmoidItem {
     // its own and still shows.
     Plasmoid.status: editing ? PlasmaCore.Types.ActiveStatus : PlasmaCore.Types.HiddenStatus
     preferredRepresentation: compactRepresentation
+    // The widget's room on the taskbar: a small marker while editing the panel, otherwise none.
+    readonly property int taskbarWidth: editing ? Kirigami.Units.iconSizes.small : 0
+    Layout.minimumWidth: taskbarWidth
+    Layout.preferredWidth: taskbarWidth
+    Layout.maximumWidth: taskbarWidth
 
     readonly property bool editing: Plasmoid.containment && Plasmoid.containment.corona
                                     && Plasmoid.containment.corona.editMode
-    compactRepresentation: Item {
-        readonly property int size: root.editing ? Kirigami.Units.iconSizes.small : 0
-        implicitWidth: size
-        implicitHeight: size
-        Layout.minimumWidth: size
-        Layout.preferredWidth: size
-        Layout.maximumWidth: size
+    // Plasma doesn't build a separate taskbar part for a widget that starts hidden and with
+    // no size, as these do, so there's none: the widget draws its taskbar part itself, below.
+    compactRepresentation: Item {}
+    Item {
+        anchors.fill: parent
         Kirigami.Icon { anchors.fill: parent; visible: root.editing; source: "media-record" }
     }
 
