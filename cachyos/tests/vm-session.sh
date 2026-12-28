@@ -10,6 +10,10 @@ start() { qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.activateLa
 
 sleep 40; shot 1-first-sign-in
 pkill -f afterglow-welcome; sleep 2; shot 2-desktop
+# The performance pill is at the left of the stock panel; the popup must show VM metrics.
+check "one Performance Centre on the taskbar" bash -c 'out=$(qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "print(panels()[0].widgets(\"org.halflight.performance\").length)"); [ "$out" = 1 ]'
+check "performance telemetry returns real CPU and memory readings" bash -c '/usr/libexec/halflight-performance snapshot | python3 -c "import json, sys; x=json.load(sys.stdin); assert 0 <= x[\"cpu\"][\"percent\"] <= 100; assert x[\"memory\"][\"total\"] > 0; assert 0 <= x[\"memory\"][\"percent\"] <= 100; print(x)"'
+say "CLICK 65 875"; sleep 8; shot 2a-performance-centre; say "PRESS esc"; sleep 2
 start; sleep 6; shot 3-start; start; sleep 2
 # Start again with a few pretend games.
 s=~/.local/share/Steam; had=$([ -e "$s" ] && echo yes); now=$(date +%s); n=0; played=""
@@ -177,10 +181,11 @@ app 12-claude claude-desktop
 start; sleep 6; shot 13-start-later; start
 # People who had the first taskbar get the centred one with an update.
 script() { qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$1"; }
-script 'panels().forEach(function (b) { b.widgets().forEach(function (w) { if (w.type == "org.kde.plasma.panelspacer" || w.type == "org.afterglow.nowplaying" || w.type == "org.afterglow.notifications") w.remove(); }); b.addWidget("org.kde.plasma.panelspacer"); b.height = 44; });'
+script 'panels().forEach(function (b) { b.widgets().forEach(function (w) { if (w.type == "org.kde.plasma.panelspacer" || w.type == "org.afterglow.nowplaying" || w.type == "org.afterglow.notifications" || w.type == "org.halflight.performance") w.remove(); }); b.addWidget("org.kde.plasma.panelspacer"); b.height = 44; });'
 sleep 3; shot 14-old-taskbar
-systemctl --user stop plasma-plasmashell; sleep 2; rm ~/.local/state/halflight/taskbar
+systemctl --user stop plasma-plasmashell; sleep 2; rm -f ~/.local/state/halflight/taskbar ~/.local/state/halflight/performance-panel
 systemctl --user start plasma-plasmashell; sleep 20; shot 15-taskbar-update
+check "performance remains on upgraded taskbar" bash -c 'out=$(qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "print(panels()[0].widgets(\"org.halflight.performance\").length)"); [ "$out" = 1 ]'
 # Start and the apps have to be in the middle of the screen, not only in the settings.
 check "the old taskbar gets Start and apps in the middle" bash -c 'out=$(qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "var a, b; panels()[0].widgets().forEach(function (w) { if (w.type == \"org.afterglow.launcher\") a = w.geometry; if (w.type == \"org.kde.plasma.icontasks\") b = w.geometry; }); print(Math.round((a.x + b.x + b.width) / 2 - panels()[0].length / 2) + \" \" + Math.round(b.width))"); echo "off the middle by, width of the apps: $out"; read -r off width <<< "$out"; [ "${off#-}" -le 12 ] && [ "$width" -gt 200 ]'
 start; sleep 5; shot 16-start-updated; start
@@ -191,3 +196,4 @@ check "an update changes the boot splash" bash -c 'sudo pacman -S --noconfirm ha
 check "it leaves the start-up image alone when nothing changed" bash -c 'a=$(stat -c %Y /boot/initramfs-linux-cachyos.img); sudo pacman -S --noconfirm halflight-desktop; [ "$a" = "$(stat -c %Y /boot/initramfs-linux-cachyos.img)" ]'
 journalctl --user -b -u plasma-plasmashell --no-pager -o cat | grep -i "afterglow\|halflight\|error" | sort | uniq -c | tail -25 > /dev/ttyS0
 [ $failed = 0 ] && say "TEST passed" || say "TEST failed"
+

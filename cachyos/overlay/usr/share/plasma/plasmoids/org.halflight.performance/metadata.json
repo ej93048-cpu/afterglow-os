@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "Halflight OS" }],
+        "Category": "System Information",
+        "Description": "Read-only CPU, graphics, memory and game mode monitoring",
+        "Icon": "utilities-system-monitor",
+        "Id": "org.halflight.performance",
+        "License": "GPL-2.0+",
+        "Name": "Halflight Performance Centre",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
