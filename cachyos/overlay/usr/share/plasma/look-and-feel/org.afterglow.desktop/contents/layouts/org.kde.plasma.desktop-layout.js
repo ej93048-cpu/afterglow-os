@@ -1,6 +1,6 @@
 // Halflight Dusk: a still sunset, and a full-width taskbar with Start and the apps in the middle.
 //
-//   (music)                 Start  pinned & open apps                 (downloads)  tray  settings  clock  bell
+//   Performance  (music)                 Start  pinned & open apps                 (downloads)  tray  settings  clock  bell
 
 var desktopsArray = desktopsForActivity(currentActivity());
 for (var j = 0; j < desktopsArray.length; j++) {
@@ -18,7 +18,8 @@ bar.floating = false;
 bar.hiding = "none";
 bar.opacity = "translucent";
 
-// Takes no room until music plays.
+// The left corner: performance stays visible; music only appears while playing.
+bar.addWidget("org.halflight.performance");
 bar.addWidget("org.afterglow.nowplaying");
 // The two spacers keep what is between them in the middle of the screen.
 bar.addWidget("org.kde.plasma.panelspacer");
@@ -77,3 +78,4 @@ clock.writeConfig("fontSize", 10);
 var bell = bar.addWidget("org.afterglow.notifications");
 bell.currentConfigGroup = ["Shortcuts"];
 bell.writeConfig("global", "Meta+N");
+

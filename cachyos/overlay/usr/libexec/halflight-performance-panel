@@ -1,0 +1,97 @@
+#!/usr/bin/python3
+"""Add the performance pill to an existing stock Halflight panel, once.
+
+Runs before plasmashell starts. Only inserts an applet and its order entry;
+preserves pins, existing widgets, desktop icons, and other config verbatim.
+"""
+import os
+import re
+import tempfile
+from pathlib import Path
+
+PLUGIN = "org.halflight.performance"
+START = "org.afterglow.launcher"
+TASKS = "org.kde.plasma.icontasks"
+MUSIC = "org.afterglow.nowplaying"
+SPACER = "org.kde.plasma.panelspacer"
+STOCK = {START, TASKS, MUSIC, SPACER, "org.afterglow.controllers", "org.afterglow.downloads",
+         "org.afterglow.clips", "org.kde.plasma.kimpanel", "org.kde.plasma.systemtray",
+         "org.afterglow.quicksettings", "org.kde.plasma.digitalclock", "org.afterglow.notifications"}
+CONFIG = "plasma-org.kde.plasma.desktop-appletsrc"
+
+
+def migrate(text):
+    sections = {}
+    for m in re.finditer(r"(?m)^\[([^\n]+)\]\s*\n", text):
+        sections[m[1]] = (m.end(), m.start())
+    def section_body(name):
+        start, _ = sections[name]
+        end = min((pos for _, pos in sections.values() if pos >= start), default=len(text))
+        return text[start:end], start
+    def field(name, key):
+        if name not in sections:
+            return ""
+        found = re.search(r"(?m)^" + re.escape(key) + r"=(.*)$", section_body(name)[0])
+        return found[1] if found else ""
+    ids = [int(n) for n in re.findall(r"\[(\d+)\]", text)]
+    newest = max(ids, default=0)
+    edits, added = [], []
+    for name in sections:
+        if not re.fullmatch(r"Containments\]\[\d+", name) or field(name, "plugin") != "org.kde.panel" or field(name, "location") != "4":
+            continue
+        prefix = name + "][Applets]["
+        widgets = {s[len(prefix):]: field(s, "plugin") for s in sections
+                   if s.startswith(prefix) and s[len(prefix):].isdigit()}
+        order_name = name + "][General"
+        order = field(order_name, "AppletOrder").split(";")
+        values = list(widgets.values())
+        # Do not disturb customised panels, or recreate a user-removed widget after migration.
+        if PLUGIN in values or not {START, TASKS, MUSIC, SPACER}.issubset(values) or set(values) - STOCK:
+            continue
+        if set(order) != set(widgets) or len(order) != len(widgets) or values.count(SPACER) != 2:
+            continue
+        if widgets.get(order[0]) != MUSIC:
+            continue
+        newest += 1
+        body, start = section_body(order_name)
+        m = re.search(r"(?m)^AppletOrder=", body)
+        if not m:
+            continue
+        edits.append((start + m.end(), str(newest) + ";"))
+        added.append(f"[{prefix}{newest}]\nimmutability=1\nplugin={PLUGIN}\n")
+    for pos, insert in sorted(edits, reverse=True):
+        text = text[:pos] + insert + text[pos:]
+    if added:
+        text = text.rstrip("\n") + "\n\n" + "\n".join(added)
+    return text
+
+
+def main():
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / CONFIG
+    done = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "halflight/performance-panel"
+    if done.exists() or not config.is_file() or config.is_symlink():
+        return
+    old = config.read_text()
+    new = migrate(old)
+    if new != old:
+        # Preserve the original file's mode; replace atomically, with no resetLayout.
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=config.parent, delete=False) as f:
+            temp = Path(f.name)
+            try:
+                f.write(new)
+                f.flush()
+                os.fchmod(f.fileno(), config.stat().st_mode & 0o777)
+                os.fsync(f.fileno())
+            except BaseException:
+                temp.unlink(missing_ok=True)
+                raise
+        try:
+            temp.replace(config)
+        finally:
+            temp.unlink(missing_ok=True)
+    done.parent.mkdir(parents=True, exist_ok=True)
+    done.touch()
+
+
+if __name__ == "__main__":
+    main()

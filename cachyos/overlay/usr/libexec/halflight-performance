@@ -1,0 +1,171 @@
+#!/usr/bin/python3
+"""Read-only hardware and gaming status for Halflight's Performance Centre."""
+import csv
+import json
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+PROC = Path("/proc")
+SYS = Path("/sys")
+
+
+def read(path):
+    try:
+        return path.read_text().strip()
+    except (OSError, UnicodeError):
+        return ""
+
+
+def number(path):
+    try:
+        return int(read(path))
+    except ValueError:
+        return None
+
+
+def command(*args, timeout=1.5):
+    try:
+        return subprocess.run(args, capture_output=True, text=True, check=True,
+                              timeout=timeout).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def ratio(used, total):
+    return max(0, min(100, round(100 * used / total))) if used is not None and total and total > 0 else None
+
+
+def cpu_times():
+    try:
+        fields = read(PROC / "stat").splitlines()[0].split()
+        if fields[0] != "cpu":
+            return None
+        values = [int(v) for v in fields[1:9]]
+        return sum(values), sum(values[3:5])
+    except (IndexError, ValueError):
+        return None
+
+
+def cpu_load(first, second):
+    if first is None or second is None:
+        return None
+    elapsed = second[0] - first[0]
+    busy = elapsed - (second[1] - first[1])
+    return ratio(busy, elapsed)
+
+
+def temperature(directory, labels=()):
+    sensors = []
+    for sensor in sorted(directory.glob("temp*_input")):
+        label = read(sensor.with_name(sensor.name.replace("_input", "_label"))).lower()
+        value = number(sensor)
+        if value is not None and -40000 <= value <= 150000:
+            sensors.append((label, round(value / 1000)))
+    for label in labels:
+        for found, value in sensors:
+            if found.startswith(label):
+                return value
+    return max((value for _, value in sensors), default=None)
+
+
+def cpu_temperature():
+    for driver in ("k10temp", "zenpower", "coretemp", "cpu_thermal", "x86_pkg_temp"):
+        for hw in sorted((SYS / "class/hwmon").glob("hwmon*")):
+            if read(hw / "name") == driver:
+                value = temperature(hw, ("tctl", "package", "tdie"))
+                if value is not None:
+                    return value
+    for zone in sorted((SYS / "class/thermal").glob("thermal_zone*")):
+        if read(zone / "type") in ("x86_pkg_temp", "cpu-thermal", "cpu_thermal"):
+            value = number(zone / "temp")
+            if value is not None and -40000 <= value <= 150000:
+                return round(value / 1000)
+    return None
+
+
+def memory():
+    values = {}
+    for line in read(PROC / "meminfo").splitlines():
+        fields = line.split()
+        if len(fields) >= 2 and fields[1].isdigit():
+            values[fields[0].rstrip(":")] = int(fields[1]) * 1024
+    total, free = values.get("MemTotal"), values.get("MemAvailable")
+    used = max(0, total - free) if total is not None and free is not None else None
+    return {"used": used, "total": total, "percent": ratio(used, total)}
+
+
+def numeric_field(value):
+    try:
+        return int(value)
+    except ValueError:
+        return None
+
+
+def nvidia_gpus():
+    # Do not query NVIDIA at all while the popup is closed.
+    if not any(read(card / "device/vendor") == "0x10de"
+               for card in (SYS / "class/drm").glob("card[0-9]*") if card.name[4:].isdigit()):
+        return []
+    raw = command("nvidia-smi", "--query-gpu=name,utilization.gpu,temperature.gpu,memory.used,memory.total",
+                  "--format=csv,noheader,nounits")
+    result = []
+    for row in csv.reader(raw.splitlines(), skipinitialspace=True):
+        if len(row) != 5:
+            continue
+        name, busy, temp, used, total = row
+        busy, temp, used, total = map(numeric_field, (busy, temp, used, total))
+        result.append({"name": name, "percent": ratio(busy, 100), "temperature": temp,
+                       "vram": {"used": used * 1048576 if used is not None else None,
+                                "total": total * 1048576 if total is not None else None,
+                                "percent": ratio(used, total)}})
+    return result
+
+
+def amd_gpus():
+    result = []
+    for card in sorted((SYS / "class/drm").glob("card[0-9]*")):
+        if not card.name[4:].isdigit():
+            continue
+        dev = card / "device"
+        if read(dev / "vendor") != "0x1002":
+            continue
+        busy = number(dev / "gpu_busy_percent")
+        used, total = number(dev / "mem_info_vram_used"), number(dev / "mem_info_vram_total")
+        temps = [temperature(hw, ("edge", "junction")) for hw in sorted((dev / "hwmon").glob("hwmon*"))]
+        temp = next((t for t in temps if t is not None), None)
+        result.append({"name": "AMD Radeon · " + card.name, "percent": ratio(busy, 100), "temperature": temp,
+                       "vram": {"used": used, "total": total, "percent": ratio(used, total)}})
+    return result
+
+
+def status():
+    profile = command("powerprofilesctl", "get")
+    if profile not in ("power-saver", "balanced", "performance"):
+        profile = None
+    raw = command("/usr/libexec/halflight-game-mode", "status")
+    try:
+        data = json.loads(raw)
+        game = {"on": bool(data["on"]), "playing": bool(data["playing"]), "game": str(data.get("game", ""))}
+    except (ValueError, KeyError, TypeError, AttributeError):
+        game = None
+    return {"profile": profile, "game": game}
+
+
+def snapshot():
+    first = cpu_times()
+    time.sleep(0.2)
+    second = cpu_times()
+    gpus = nvidia_gpus() + amd_gpus()
+    # Report a single identifiable GPU: the busiest one with measurable load.
+    gpu = max(gpus, key=lambda g: (g["percent"] if g["percent"] is not None else -1,
+                                  g["vram"]["total"] or 0)) if gpus else None
+    return {**status(), "cpu": {"percent": cpu_load(first, second), "temperature": cpu_temperature()},
+            "memory": memory(), "gpu": gpu}
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] not in (["status"], ["snapshot"]):
+        sys.exit(2)
+    print(json.dumps(status() if sys.argv[1] == "status" else snapshot()))
