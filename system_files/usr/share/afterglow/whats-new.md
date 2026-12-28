@@ -5,6 +5,9 @@
 # short, plain-language highlights; releases in between the old and the new version
 # are all shown. A rebuild that keeps the version number needs no new section.
 
+## 27.04.1
+- If an old copy of an Afterglow widget was left in your home folder by a test install, it no longer replaces the one Afterglow OS ships, so you always get the current Start button and taskbar widgets. The old copy is kept in ~/.local/share/afterglow/old-widgets.
+
 ## 27.04 "Damson"
 - Welcome to Afterglow OS Damson. It brings Afterglow's own apps for the everyday things, with a matching look: a sidebar on the left, the sunset line on top.
 - Afterglow Settings takes over from KDE's System Settings. It has new pages for Sound, Network, Bluetooth, Appearance, Notifications, Power and About this PC. Everything else, like the mouse, keyboard and printers, is under More settings, and every Configure button on the desktop opens here.
