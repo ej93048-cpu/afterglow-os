@@ -21,7 +21,7 @@ Item {
     readonly property real screenHeight: Window.height
     readonly property real unit: screenHeight / 1080
     readonly property real edge: Place.left(width, screenHeight)
-    readonly property real boxHeight: Math.max(54 * unit, box ? box.implicitHeight : 0)
+    readonly property real boxHeight: Math.max(40, 48 * unit)
     readonly property real boxWidth: 380 * unit
     readonly property Item box: page.mainPasswordBox || null
     readonly property var people: page.userList
