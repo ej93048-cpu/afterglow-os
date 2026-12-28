@@ -76,11 +76,65 @@ PlasmoidItem {
                                       : i18n("%1 is using the microphone", micAppsText)
     readonly property var profileNames: ({ "power-saver": i18n("Quiet"), "balanced": i18n("Balanced"), "performance": i18n("Fast") })
 
+    property var mixer: ({ available: false, streams: [] })
+    readonly property string mixerCommand: "/usr/libexec/halflight-mixer"
+    function refreshMixer() { exec.connectSource(mixerCommand + " list"); }
+
+    PlasmaComponents3.Dialog {
+        id: mixerDialog
+        title: i18n("Application volumes")
+        standardButtons: PlasmaComponents3.Dialog.Close
+        modal: true
+        width: Kirigami.Units.gridUnit * 24
+        onOpened: root.refreshMixer()
+        ColumnLayout {
+            width: mixerDialog.availableWidth
+            PlasmaComponents3.Label {
+                visible: !root.mixer.available || root.mixer.streams.length === 0
+                text: root.mixer.available ? i18n("No applications are playing audio") : i18n("Audio mixer is unavailable")
+            }
+            PlasmaComponents3.ScrollView {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(mixerItems.implicitHeight, Kirigami.Units.gridUnit * 16)
+                clip: true
+                ColumnLayout {
+                    id: mixerItems
+                    width: parent.width
+                    Repeater {
+                        model: root.mixer.streams
+                        delegate: ColumnLayout {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            PlasmaComponents3.Label {
+                                Layout.fillWidth: true
+                                text: modelData.name
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                            }
+                            Level {
+                                icon: modelData.muted ? "audio-volume-muted" : "audio-volume-high"
+                                name: modelData.name
+                                value: modelData.level
+                                onIconClicked: exec.connectSource(root.mixerCommand + " mute " + modelData.id)
+                                onMoved: v => exec.connectSource(root.mixerCommand + " volume " + modelData.id + " " + v)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Timer { interval: 2000; repeat: true; running: mixerDialog.visible; onTriggered: root.refreshMixer() }
+
     P5Support.DataSource {
         id: exec
         engine: "executable"
         onNewData: (source, data) => {
-            if (source === root.statusCommand) {
+            if (source === root.mixerCommand + " list") {
+                try { root.mixer = JSON.parse(data.stdout); } catch (e) { root.mixer = {available: false, streams: []}; }
+            } else if (source.startsWith(root.mixerCommand + " ")) {
+                root.refreshMixer();
+            } else if (source === root.statusCommand) {
                 try { root.st = JSON.parse(data.stdout); } catch (e) {}
             } else if (source === root.micCommand) {
                 try {
@@ -314,6 +368,12 @@ PlasmoidItem {
                     value: root.st.volume.level || 0
                     onIconClicked: root.act("mute")
                     onMoved: v => root.act("volume " + v)
+                }
+                PlasmaComponents3.Button {
+                    Layout.fillWidth: true
+                    text: i18n("Application volumes")
+                    icon.name: "audio-volume-high"
+                    onClicked: mixerDialog.open()
                 }
                 Level {
                     visible: root.screens.length > 0
