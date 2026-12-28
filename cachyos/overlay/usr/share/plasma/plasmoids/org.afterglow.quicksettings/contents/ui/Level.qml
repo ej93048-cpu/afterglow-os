@@ -8,6 +8,7 @@ RowLayout {
     id: level
     property string icon
     property string name
+    property string actionName: name
     property real value: 0
     property real from: 0
     property color tint: "#7fb2d9"
@@ -18,7 +19,7 @@ RowLayout {
     spacing: Kirigami.Units.largeSpacing
     PC3.ToolButton {
         icon.name: level.icon
-        Accessible.name: level.name
+        Accessible.name: level.actionName
         onClicked: level.iconClicked()
     }
     PC3.Slider {

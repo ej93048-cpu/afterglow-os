@@ -1,0 +1,54 @@
+#!/usr/bin/python3
+"""List and control PulseAudio-compatible playback streams."""
+import json
+import subprocess
+import sys
+
+def run(args):
+    try:
+        return subprocess.run(["pactl", *args], capture_output=True, text=True, timeout=5, check=True).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+def streams():
+    raw = run(["--format=json", "list", "sink-inputs"])
+    if raw is None:
+        return None
+    try:
+        result = []
+        for stream in json.loads(raw):
+            props = stream.get("properties", {})
+            volume = stream.get("volume", {})
+            values = [v.get("value", 0) for v in volume.values() if isinstance(v, dict)]
+            result.append({
+                "id": int(stream["index"]),
+                "name": str(props.get("application.name") or props.get("media.name") or "Application"),
+                "level": round(max(values, default=0) * 100 / 65536),
+                "muted": bool(stream.get("mute", False))
+            })
+        return result
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return None
+
+def main(args):
+    if args == ["list"]:
+        found = streams()
+        print(json.dumps({"available": found is not None, "streams": found or []}))
+        return
+    if len(args) not in (2, 3) or not args[1].isascii() or not args[1].isdigit():
+        raise SystemExit(2)
+    ident = args[1]
+    found = streams()
+    if found is None or int(ident) not in {s["id"] for s in found}:
+        raise SystemExit(1)
+    if args[0] == "mute" and len(args) == 2:
+        command = ["set-sink-input-mute", ident, "toggle"]
+    elif args[0] == "volume" and len(args) == 3 and args[2].isascii() and args[2].isdigit():
+        command = ["set-sink-input-volume", ident, f"{min(100, int(args[2]))}%"]
+    else:
+        raise SystemExit(2)
+    if run(command) is None:
+        raise SystemExit(1)
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

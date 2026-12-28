@@ -37,6 +37,66 @@ qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'prin
 check "one bell, and KDE's notifications are not in the tray" bash -c 'cat /tmp/bell; [ "$(cat /tmp/bell)" = 1 ] && ! grep "^extraItems=.*org.kde.plasma.notifications" ~/.config/plasma-org.kde.plasma.desktop-appletsrc'
 qdbus6 org.kde.kglobalaccel /component/kwin invokeShortcut "Window Minimize"; say "PRESS meta_l-n"; sleep 5; shot 3d-notification-list; say "PRESS meta_l-n"; sleep 2
 say "PRESS meta_l-c"; sleep 7; shot 3e-control-centre; say "PRESS meta_l-c"; sleep 2
+# Exercise real PipeWire/PulseAudio streams in the disposable VM, without moving
+# any stream, setting the default device, or changing the sound card profile.
+mixer_playback_test() {
+    python3 - <<'PY'
+import json
+import subprocess
+import time
+
+def run(*args):
+    return subprocess.check_output(args, text=True, timeout=10).strip()
+
+def routing():
+    cards = json.loads(run("pactl", "--format=json", "list", "cards"))
+    return (run("pactl", "get-default-sink"), run("pactl", "get-default-source"),
+            run("pactl", "get-sink-volume", "@DEFAULT_SINK@"),
+            run("pactl", "get-sink-mute", "@DEFAULT_SINK@"),
+            [(card["name"], card["active_profile"]) for card in cards])
+
+def streams():
+    data = json.loads(run("/usr/libexec/halflight-mixer", "list"))
+    assert data["available"], data
+    return {stream["name"]: stream for stream in data["streams"]}
+
+names = ("Halflight mixer test A", "Halflight mixer test B")
+before = routing()
+players = []
+try:
+    for name in names:
+        players.append(subprocess.Popen(
+            ["pacat", "--playback", "--raw", "--client-name=" + name,
+             "--property=application.name=" + name, "/dev/zero"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+    for _ in range(20):
+        initial = streams()
+        if all(name in initial for name in names):
+            break
+        time.sleep(0.5)
+    else:
+        raise AssertionError("Could not discover both playback streams")
+    first, second = (initial[name] for name in names)
+    run("/usr/libexec/halflight-mixer", "volume", str(first["id"]), "35")
+    run("/usr/libexec/halflight-mixer", "mute", str(first["id"]))
+    updated = streams()
+    assert updated[names[0]]["level"] == 35, updated
+    assert updated[names[0]]["muted"] != first["muted"], updated
+    assert updated[names[1]] == second, updated
+    assert routing() == before, "Default devices, master volume or profiles changed"
+    print("Two playback streams controlled independently; routing unchanged.")
+finally:
+    for player in players:
+        player.terminate()
+    for player in players:
+        try:
+            player.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            player.kill()
+            player.wait()
+PY
+}
+check "per-application mixer leaves other streams and audio routing alone" mixer_playback_test
 check "shortcuts for the control centre and the bell" bash -c 'grep -n "Meta+C\|Meta+N" ~/.config/kglobalshortcutsrc; [ "$(grep -c "^activate widget.*=Meta+[CN]," ~/.config/kglobalshortcutsrc)" = 2 ]'
 check "the FPS switch" bash -c '/usr/libexec/halflight-fps on; /usr/libexec/halflight-fps status | grep "\"on\": true" && /usr/libexec/halflight-fps off; ! /usr/libexec/halflight-fps status | grep "\"on\": true"'
 # ---- Game mode, with a pretend Steam game. A virtual machine has no Fast, so the power
