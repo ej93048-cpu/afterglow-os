@@ -350,6 +350,7 @@ PlasmoidItem {
                 PlasmaComponents3.Button {
                     Layout.fillWidth: true
                     text: i18n("Application volumes")
+                    Accessible.description: root.mixerOpen ? i18n("Hide application volume controls") : i18n("Show application volume controls")
                     icon.name: root.mixerOpen ? "go-up" : "go-down"
                     onClicked: root.mixerOpen = !root.mixerOpen
                 }
@@ -362,6 +363,7 @@ PlasmoidItem {
                 }
                 ListView {
                     id: appVolumes
+                    PlasmaComponents3.ScrollBar.vertical: PlasmaComponents3.ScrollBar {}
                     Layout.fillWidth: true
                     Layout.preferredHeight: Math.min(contentHeight, Kirigami.Units.gridUnit * 10)
                     visible: root.mixerOpen && root.mixerAvailable && mixerStreams.count > 0
@@ -384,6 +386,7 @@ PlasmoidItem {
                         Level {
                             icon: streamMuted ? "audio-volume-muted" : "audio-volume-high"
                             name: appName
+                            actionName: streamMuted ? i18n("Unmute %1", appName) : i18n("Mute %1", appName)
                             value: streamLevel
                             onIconClicked: exec.connectSource(root.mixerCommand + " mute " + streamId)
                             onMoved: v => exec.connectSource(root.mixerCommand + " volume " + streamId + " " + v)
