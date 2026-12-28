@@ -190,4 +190,8 @@ printf '[Daemon]\nTheme=cachyos\nUseSimpledrm=1\n' | sudo tee /etc/plymouth/plym
 check "an update changes the boot splash" bash -c 'sudo pacman -S --noconfirm halflight-desktop && [ "$(plymouth-set-default-theme)" = halflight ] && sudo lsinitcpio /boot/initramfs-linux-cachyos.img | grep -q themes/halflight/halflight.script && grep UseSimpledrm=1 /etc/plymouth/plymouthd.conf'
 check "it leaves the start-up image alone when nothing changed" bash -c 'a=$(stat -c %Y /boot/initramfs-linux-cachyos.img); sudo pacman -S --noconfirm halflight-desktop; [ "$a" = "$(stat -c %Y /boot/initramfs-linux-cachyos.img)" ]'
 journalctl --user -b -u plasma-plasmashell --no-pager -o cat | grep -i "afterglow\|halflight\|error" | sort | uniq -c | tail -25 > /dev/ttyS0
+# Select the new optional wallpaper in this disposable VM only.
+check "Halflight Eclipse can be applied" plasma-apply-wallpaperimage /usr/share/wallpapers/HalflightEclipse/contents/images/3840x2160.jpg
+sleep 8; shot 18-eclipse-wallpaper
+check "Eclipse is the selected desktop wallpaper" grep -F HalflightEclipse ~/.config/plasma-org.kde.plasma.desktop-appletsrc
 [ $failed = 0 ] && say "TEST passed" || say "TEST failed"
